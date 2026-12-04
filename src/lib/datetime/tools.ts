@@ -20,7 +20,7 @@ export const dateTools: readonly DateToolInfo[] = [
     name: "Diferença entre datas",
     description: "Dias corridos, dias úteis e prazos",
     title: "Diferença entre datas e dias úteis",
-    summary: "Calcule anos, meses e dias entre duas datas, dias úteis com feriados nacionais, e prazos: some ou subtraia dias, dias úteis, meses ou anos.",
+    summary: "Calcule anos, meses, dias e horas entre duas datas, dias úteis com feriados nacionais, e prazos: some ou subtraia horas, dias, dias úteis, meses ou anos.",
   },
   {
     slug: "fusos",
