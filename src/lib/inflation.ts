@@ -1,9 +1,14 @@
 // Correção monetária por um índice de inflação — lógica pura, sem DOM e sem
 // imports de dados (testada em inflation.test.ts; também usada por scripts/).
 //
-// Convenção (a mesma da Calculadora do Cidadão do BCB): corrigir de A até B
-// aplica as variações de TODOS os meses entre A e B, inclusive os dois.
-// Ex.: jan/2020 → dez/2020 = IPCA cheio de 2020 (4,52%).
+// Duas convenções para contar o período de A até B (ver Convention em indices.ts):
+// - "inclusive" (Calculadora do Cidadão do BCB, índices brasileiros): aplica as
+//   variações de TODOS os meses entre A e B, inclusive os dois.
+//   Ex.: IPCA jan/2020 → dez/2020 = IPCA cheio de 2020 (4,52%).
+// - "level" (calculadora do BLS, CPI-U e HICP): índice de B ÷ índice de A, ou seja,
+//   aplica os meses depois de A até B. Ex.: CPI-U dez/2019 → dez/2020 = 1,4%.
+
+import { currencyInfo, type Convention, type CurrencyCode } from "./indices.ts";
 
 export type Month = string; // "AAAA-MM"
 export type Series = readonly (readonly [Month, number])[];
@@ -45,6 +50,22 @@ export function reformsBetween(from: Month, to: Month): Currency[] {
   return currencies.filter((c) => c.month > from && c.month <= to);
 }
 
+/** Moeda fixa (US$, €): sem trocas de padrão monetário no período coberto. */
+function fixedCurrency(code: CurrencyCode): Currency {
+  const c = currencyInfo[code];
+  return { code: c.code, name: c.name, since: "", month: "", divisor: 1 };
+}
+
+export function prevMonth(m: Month): Month {
+  const [y, mm] = m.split("-").map(Number);
+  return mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, "0")}`;
+}
+
+export interface Options {
+  convention?: Convention; // padrão: "inclusive"
+  currency?: CurrencyCode; // padrão: "BRL" (com as trocas de moeda)
+}
+
 export interface Row {
   month: Month;
   rate: number; // % no mês
@@ -79,27 +100,33 @@ export function isMonth(s: string): s is Month {
 
 export class InflationError extends Error {}
 
-export function correct(value: number, from: Month, to: Month, s: Series): Correction {
+export function correct(value: number, from: Month, to: Month, s: Series, opts: Options = {}): Correction {
+  const level = opts.convention === "level";
+  const brl = (opts.currency ?? "BRL") === "BRL";
   if (!Number.isFinite(value)) throw new InflationError("Valor inválido.");
   if (!isMonth(from) || !isMonth(to)) throw new InflationError("Mês inválido.");
   if (from > to) throw new InflationError("O mês inicial deve ser anterior ou igual ao final.");
 
-  const first = s[0][0];
+  // Na convenção "level" o mês A é só a base: o primeiro mês aceito é o anterior ao
+  // primeiro da série de variações (é o primeiro número-índice publicado).
+  const first = level ? prevMonth(s[0][0]) : s[0][0];
   const last = s[s.length - 1][0];
   if (from < first) throw new InflationError(`A série começa em ${formatMonth(first)}.`);
   if (to > last) throw new InflationError(`Último mês divulgado: ${formatMonth(last)}.`);
 
-  const start = s.findIndex(([m]) => m === from);
+  // "level": os meses depois de A; "inclusive": a partir de A. Com A = B em "level", nenhum.
+  const start = s.findIndex(([m]) => (level ? m > from : m === from));
   const end = s.findIndex(([m]) => m === to);
 
+  const at = (m: Month) => (brl ? currencyAt(m) : fixedCurrency(opts.currency!));
   const rows: Row[] = [];
   let factor = 1;
   let divisor = 1;
-  for (let i = start; i <= end; i++) {
+  for (let i = Math.max(start, 0); start >= 0 && i <= end; i++) {
     const [month, rate] = s[i];
     factor *= 1 + rate / 100;
-    const currency = currencyAt(month);
-    if (i > start && currency.month === month) divisor *= currency.divisor;
+    const currency = at(month);
+    if (brl && month > from && currency.month === month) divisor *= currency.divisor;
     rows.push({ month, rate, factor, currency, value: (value * factor) / divisor });
   }
 
@@ -107,21 +134,21 @@ export function correct(value: number, from: Month, to: Month, s: Series): Corre
     from,
     to,
     value,
-    fromCurrency: currencyAt(from),
-    toCurrency: currencyAt(to),
+    fromCurrency: at(from),
+    toCurrency: at(to),
     corrected: (value * factor) / divisor,
     factor,
     percent: (factor - 1) * 100,
     divisor,
-    reforms: reformsBetween(from, to),
+    reforms: brl ? reformsBetween(from, to) : [],
     months: rows.length,
     rows,
   };
 }
 
-/** Aceita "1.234,56", "1234,56", "1234.56", "R$ 1.234". */
+/** Aceita "1.234,56", "1234,56", "1234.56", "R$ 1.234", "US$ 10", "€ 5,50". */
 export function parseAmount(input: string): number {
-  let s = input.replace(/[R$\s]/g, "");
+  let s = input.replace(/[^\d.,-]/g, "");
   if (!s) return NaN;
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");

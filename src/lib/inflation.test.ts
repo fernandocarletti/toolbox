@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { indices } from "./indices";
+import { indexBySlug, indices } from "./indices";
 import { byYear, correct as correctIn, currencies, currencyAt, formatMonth, parseAmount, type Month, type Series } from "./inflation";
 import { loadSeries } from "./series";
 
 const all: Record<string, Series> = {};
-for (const i of indices) all[i.slug] = await loadSeries(i.slug);
+const estimated: Record<string, ReadonlySet<string>> = {};
+for (const i of indices) {
+  const l = await loadSeries(i.slug);
+  all[i.slug] = l.months;
+  estimated[i.slug] = l.estimated;
+}
+// corrige com a convenção e a moeda do próprio índice
+const correctBy = (slug: string, v: number, from: Month, to: Month) =>
+  correctIn(v, from, to, all[slug], { convention: indexBySlug(slug)!.convention, currency: indexBySlug(slug)!.currency });
 const series = all.ipca;
 const correct = (v: number, from: Month, to: Month) => correctIn(v, from, to, series);
 
 describe("séries", () => {
-  it.each(indices.map((i) => [i.slug]))("%s existe, é contígua e começa no cruzeiro ou depois", (slug) => {
+  it.each(indices.map((i) => [i.slug]))("%s existe, é contígua e (se em R$) começa no cruzeiro ou depois", (slug) => {
     const s = all[slug];
     expect(s.length).toBeGreaterThan(100);
-    expect(s[0][0] >= currencies[0].month).toBe(true);
+    if (indexBySlug(slug)!.currency === "BRL") expect(s[0][0] >= currencies[0].month).toBe(true);
     for (let i = 1; i < s.length; i++) {
       const [py, pm] = s[i - 1][0].split("-").map(Number);
       const next = pm === 12 ? `${py + 1}-01` : `${py}-${String(pm + 1).padStart(2, "0")}`;
@@ -50,6 +58,54 @@ describe("séries", () => {
     ["incc-m", 8.66],
   ])("%s em 2020 = %s%%", (slug, pct) => {
     expect(correctIn(100, "2020-01", "2020-12", all[slug]).percent).toBeCloseTo(pct, 1);
+  });
+});
+
+describe("US$ e € (convenção do BLS: índice de B ÷ índice de A)", () => {
+  // Variação em 12 meses até dezembro divulgada pelo BLS (CPI-U) e pelo Eurostat (HICP),
+  // arredondada a 1 casa; a tolerância cobre o arredondamento.
+  it.each([
+    ["cpi-u", "2020", 1.4],
+    ["cpi-u", "2021", 7.0],
+    ["cpi-u", "2022", 6.5],
+    ["cpi-u", "2023", 3.4],
+    ["hicp-ea", "2020", -0.3],
+    ["hicp-ea", "2021", 5.0],
+    ["hicp-ea", "2022", 9.2],
+    ["hicp-ea", "2023", 2.9],
+  ])("%s dez/%s em 12 meses = %s%%", (slug, y, pct) => {
+    const c = correctBy(slug, 100, `${Number(y) - 1}-12`, `${y}-12`);
+    expect(c.months).toBe(12);
+    expect(Math.abs(c.percent - pct)).toBeLessThan(0.06);
+  });
+
+  it("CPI-U: US$ 1 de jan/2020 vale o mesmo que US$ 1,014 em jan/2021 (calculadora do BLS)", () => {
+    // números-índice publicados: jan/2020 = 257,971; jan/2021 = 261,582
+    expect(correctBy("cpi-u", 1, "2020-01", "2021-01").corrected).toBeCloseTo(261.582 / 257.971, 5);
+  });
+
+  it("mesmo mês não corrige e o mês-base da série é aceito como início", () => {
+    const same = correctBy("cpi-u", 50, "2024-05", "2024-05");
+    expect(same.months).toBe(0);
+    expect(same.corrected).toBe(50);
+    expect(() => correctBy("cpi-u", 1, "1913-01", "1914-01")).not.toThrow();
+    expect(() => correctBy("cpi-u", 1, "1912-12", "1914-01")).toThrow();
+    expect(() => correctBy("hicp-ea", 1, "1996-01", "1997-01")).not.toThrow();
+  });
+
+  it("sem trocas de moeda e com o símbolo certo", () => {
+    const usd = correctBy("cpi-u", 1, "1980-01", "2026-01");
+    expect(usd.reforms).toEqual([]);
+    expect(usd.divisor).toBe(1);
+    expect(usd.fromCurrency.code).toBe("US$");
+    expect(usd.corrected).toBeCloseTo(usd.factor, 10);
+    expect(correctBy("hicp-ea", 1, "2000-01", "2026-01").toCurrency.code).toBe("€");
+  });
+
+  it("CPI-U out/2025 (sem coleta) é estimado sem mudar set → nov", () => {
+    expect([...estimated["cpi-u"]]).toEqual(["2025-10", "2025-11"]);
+    // números-índice publicados: set/2025 = 324,800; nov/2025 = 324,122
+    expect(correctBy("cpi-u", 1, "2025-09", "2025-11").factor).toBeCloseTo(324.122 / 324.8, 6);
   });
 });
 

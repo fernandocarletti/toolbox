@@ -1,8 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
 import IndexPicker from "../../components/IndexPicker.astro";
-import { DEFAULT_INDEX, indices } from "../../lib/indices";
-import { currencies, formatMonth } from "../../lib/inflation";
+import { DEFAULT_INDEX, currencyInfo, indices } from "../../lib/indices";
+import { currencies, formatMonth, prevMonth } from "../../lib/inflation";
 
 // Só no build (não vai para o bundle): ano mais recente presente em qualquer série.
 const data = import.meta.glob<{ months: [string, number][] }>("../../../data/indices/*.json", {
@@ -10,20 +10,33 @@ const data = import.meta.glob<{ months: [string, number][] }>("../../../data/ind
   import: "default",
 });
 const lastYear = Math.max(...Object.values(data).map((d) => Number(d.months.at(-1)![0].slice(0, 4))));
-const startOf = (slug: string) => data[`../../../data/indices/${slug}.json`].months[0][0];
+// primeiro mês escolhível; na convenção "level" é o número-índice base, um mês antes
+const startOf = (slug: string, convention: "inclusive" | "level") => {
+  const m = data[`../../../data/indices/${slug}.json`].months[0][0];
+  return convention === "level" ? prevMonth(m) : m;
+};
+// primeiro ano escolhível: o mais antigo entre as séries (CPI-U começa em 1913)
+const firstYear = Math.min(
+  Number(currencies[0].month.slice(0, 4)),
+  ...Object.values(data).map((d) => Number(d.months[0][0].slice(0, 4))),
+);
 const years: number[] = [];
-for (let y = lastYear; y >= Number(currencies[0].month.slice(0, 4)); y--) years.push(y);
+for (let y = lastYear; y >= firstYear; y--) years.push(y);
+const conventionText = {
+  inclusive: "Inclui a inflação do mês inicial e a do final, como a Calculadora do Cidadão do Banco Central.",
+  level: "Índice do mês final ÷ índice do mês inicial, como a calculadora do BLS: a inflação do mês inicial não entra.",
+};
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 ---
 
 <Base
   title="Inflação"
   crumb="inflacao"
-  description="Correção monetária por IPCA, IPCA-15, INPC, IPCA-E, IGP-M, IGP-DI, IGP-10, IPC-Brasil, IPC-Fipe e INCC, com detalhamento mês a mês e conversão das moedas antigas."
+  description="Correção monetária pela inflação: IPCA, IPCA-15, INPC, IPCA-E, IGP-M, IGP-DI, IGP-10, IPC-Brasil, IPC-Fipe e INCC no Brasil, CPI-U nos EUA e HICP na zona do euro, com detalhamento mês a mês."
 >
   <h1>Inflação</h1>
   <p class="lede">
-    Atualize um valor por um índice de inflação. Último dado do índice: <strong id="last">—</strong>.
+    Atualize um valor pela inflação do Brasil, dos EUA ou da zona do euro. Último dado do índice: <strong id="last">—</strong>.
   </p>
 
   <form id="form" class="card" novalidate>
@@ -69,6 +82,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
         <div><dt>Meses</dt><dd id="months" class="num">—</dd></div>
       </dl>
       <p id="error" class="error" hidden></p>
+      <p id="convention" class="muted small" hidden></p>
       <div id="reforms" class="reforms small" hidden>
         <span class="muted">Trocas de moeda no período (já aplicadas):</span>
         <ul></ul>
@@ -87,7 +101,9 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
             <div><dt>Quem e onde</dt><dd>{i.coverage}</dd></div>
             <div><dt>Coleta de preços</dt><dd>{i.collection}</dd></div>
             <div><dt>Divulgação</dt><dd>{i.release}</dd></div>
-            <div><dt>Série desde</dt><dd>{formatMonth(startOf(i.slug))}</dd></div>
+            <div><dt>Série desde</dt><dd>{formatMonth(startOf(i.slug, i.convention))}</dd></div>
+            <div><dt>Moeda</dt><dd>{currencyInfo[i.currency].code} ({currencyInfo[i.currency].name})</dd></div>
+            <div class="wide"><dt>Como o período é contado</dt><dd>{conventionText[i.convention]}</dd></div>
             <div class="wide">
               <dt>Usado em</dt>
               <dd><ul>{i.uses.map((u) => <li>{u}</li>)}</ul></dd>
@@ -100,6 +116,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 
     <h2>Mês a mês</h2>
     <div id="years"></div>
+    <p id="estimated-note" class="muted small" hidden></p>
   </section>
 
   <section class="compare">
@@ -117,11 +134,11 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
               <tr>
                 <td>
                   <a href={`?i=${i.slug}`} data-pick={i.slug}>{i.name}</a>
-                  <span class="muted small">{i.publisher}</span>
+                  <span class="muted small">{i.publisher} · {currencyInfo[i.currency].code}</span>
                 </td>
                 <td>{i.description}</td>
                 <td>{i.coverage}</td>
-                <td class="num">{formatMonth(startOf(i.slug))}</td>
+                <td class="num">{formatMonth(startOf(i.slug, i.convention))}</td>
               </tr>
             ))
           }
@@ -132,11 +149,12 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 
   <Fragment slot="footer">
     <p>
-      Fonte: <span id="source">IBGE, FGV e Fipe</span>, via <a href="https://www3.bcb.gov.br/sgspub/">SGS do Banco
-      Central</a>. A correção inclui o mês inicial e o final, como na Calculadora do Cidadão do BCB. Valores anteriores
-      ao real são convertidos pelas trocas de padrão monetário: cruzeiro novo (1967, ÷1.000), cruzeiro (1970, 1:1),
-      cruzado (1986, ÷1.000), cruzado novo (1989, ÷1.000), cruzeiro (1990, 1:1), cruzeiro real (1993, ÷1.000) e real
-      (1994, ÷2.750).
+      Fonte: <span id="source">IBGE, FGV, Fipe, BLS e Eurostat</span>. Índices brasileiros vêm do
+      <a href="https://www3.bcb.gov.br/sgspub/">SGS do Banco Central</a> e incluem o mês inicial e o final, como na
+      Calculadora do Cidadão; valores anteriores ao real são convertidos pelas trocas de padrão monetário: cruzeiro novo
+      (1967, ÷1.000), cruzeiro (1970, 1:1), cruzado (1986, ÷1.000), cruzado novo (1989, ÷1.000), cruzeiro (1990, 1:1),
+      cruzeiro real (1993, ÷1.000) e real (1994, ÷2.750). CPI-U e HICP seguem a calculadora do BLS (índice do mês final ÷
+      índice do mês inicial) e não convertem moeda.
     </p>
   </Fragment>
 </Base>
@@ -149,11 +167,12 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     formatMonth,
     InflationError,
     parseAmount,
+    prevMonth,
     type Currency,
     type Month,
     type Series,
   } from "../../lib/inflation";
-  import { DEFAULT_INDEX, indexBySlug, type IndexInfo } from "../../lib/indices";
+  import { currencyInfo, DEFAULT_INDEX, indexBySlug, sourceLabel, type IndexInfo } from "../../lib/indices";
   import { loadSeries } from "../../lib/series";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -183,6 +202,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 
   let idx: IndexInfo = indexBySlug(DEFAULT_INDEX)!;
   let series: Series | null = null;
+  let estimated: ReadonlySet<Month> = new Set();
   let loading = 0;
 
   // Troca de índice: baixa a série (um chunk por índice) e encaixa os meses no
@@ -191,13 +211,15 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     idx = indexBySlug(slug) ?? indexBySlug(DEFAULT_INDEX)!;
     picker.value = idx.slug;
     for (const a of document.querySelectorAll<HTMLElement>(".about")) a.hidden = a.dataset.index !== idx.slug;
-    $("source").textContent = `${idx.name}/${idx.publisher}, série ${idx.sgs}`;
+    $("source").textContent = sourceLabel(idx);
     const token = ++loading;
     const s = await loadSeries(idx.slug);
     if (token !== loading) return; // outra troca começou nesse meio-tempo
-    series = s;
-    const first = s[0][0];
-    const last = s[s.length - 1][0];
+    series = s.months;
+    estimated = s.estimated;
+    // na convenção "level" o mês anterior ao 1º da série é o número-índice base
+    const first = idx.convention === "level" ? prevMonth(s.months[0][0]) : s.months[0][0];
+    const last = s.months[s.months.length - 1][0];
     $("last").textContent = formatMonth(last);
     if (months === "latest") {
       setMonth("from", last);
@@ -226,11 +248,19 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     const v = parseAmount(value.value);
     const from = getMonth("from");
     const to = getMonth("to");
-    $("from-cur").textContent = `em ${cur(currencyAt(from))}`;
+    const ci = currencyInfo[idx.currency];
+    $("from-cur").textContent = `em ${idx.currency === "BRL" ? cur(currencyAt(from)) : `${ci.code} (${ci.name})`}`;
     try {
       if (Number.isNaN(v)) throw new InflationError("Digite um valor, ex.: 1.234,56");
-      const c = correct(v, from, to, series);
+      const c = correct(v, from, to, series, { convention: idx.convention, currency: idx.currency });
       err.hidden = true;
+      const conv = $("convention");
+      conv.hidden = idx.convention !== "level";
+      conv.textContent = `Índice de ${formatMonth(to)} ÷ índice de ${formatMonth(from)}, como a calculadora do BLS: a inflação de ${formatMonth(from)} não entra.`;
+      const est = c.rows.filter((r) => estimated.has(r.month)).map((r) => formatMonth(r.month));
+      const note = $("estimated-note");
+      note.hidden = est.length === 0;
+      note.textContent = `* ${est.join(" e ")}: variação estimada. Faltou um mês na fonte e a variação entre os meses publicados vizinhos foi dividida igualmente. O resultado entre meses publicados não muda.`;
       $("corrected").textContent = money(c.corrected, c.toCurrency);
       $("percent").textContent = `${pct.format(c.percent)}%`;
       $("factor").textContent = fac.format(c.factor);
@@ -259,7 +289,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
             <table><thead><tr><th>Mês</th><th>${idx.name}</th><th>Acumulado</th><th>Valor</th></tr></thead><tbody>${g.rows
               .map(
                 (r) =>
-                  `<tr${r.month !== from && r.currency.month === r.month ? ` class="reform" title="Troca de moeda: ${cur(r.currency)}"` : ""}><td>${formatMonth(r.month)}</td><td class="num">${pct.format(r.rate)}%</td><td class="num">${pct.format((r.factor - 1) * 100)}%</td><td class="num">${money(r.value, r.currency)}</td></tr>`,
+                  `<tr${r.month !== from && r.currency.month === r.month ? ` class="reform" title="Troca de moeda: ${cur(r.currency)}"` : ""}><td>${formatMonth(r.month)}${estimated.has(r.month) ? "*" : ""}</td><td class="num">${pct.format(r.rate)}%</td><td class="num">${pct.format((r.factor - 1) * 100)}%</td><td class="num">${money(r.value, r.currency)}</td></tr>`,
               )
               .join("")}</tbody></table>`;
           return d;
@@ -274,6 +304,8 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
       err.hidden = false;
       for (const id of ["corrected", "percent", "factor", "months"]) $(id).textContent = "—";
       $("years").replaceChildren();
+      $("convention").hidden = true;
+      $("estimated-note").hidden = true;
     }
   }
 

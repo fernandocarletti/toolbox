@@ -12,6 +12,11 @@ See README.md for layout and commands.
 - Index texts (`measures`, `coverage`, `collection`, `release`, `uses` in `src/lib/indices.ts`) were checked against IBGE/FGV/Fipe in dec/2026. When unsure of a detail, write it generically rather than guess. `description` is the one-liner in the picker; keep it at 45 chars or less (tested).
 - `src/components/IndexPicker.astro` is a custom select-only combobox (WAI-ARIA APG pattern) because a native `<select>` can't show a description per option. It's a custom element with `.value` and a `change` event.
 - Preview: `wrangler dev` (in `.claude/launch.json`) serves `dist/`, but stops finding it after `pnpm build` recreates the folder (404 everywhere). Restart the preview after each build.
+- Two conventions (`convention` per index): Brazilian indices are "inclusive" (BCB rule); CPI-U and HICP are "level" (BLS calculator: level of B ÷ level of A, month A not applied, A may be the base month before the first stored rate). Only BRL indices get currency reforms and the nov/1942 cut.
+- CPI-U comes from the BLS public API v1: no key, but 25 requests/day and 10 years per request. A full download is 12 requests, so the script only fetches the last couple of years and appends to the existing file (CPI-U NSA is never revised). If the limit is hit, `pnpm update:indices cpi-u --levels <csv>` reloads from a "date,level" CSV (e.g. FRED's fredgraph.csv for CPIAUCNS, same data). FRED itself can't be scripted without a key: its CDN stalls any non-browser/non-curl User-Agent, and we don't spoof one.
+- CPI-U has no data for out/2025 (US government shutdown). The updater fills gaps of up to 2 months by geometric interpolation and lists the affected months in the JSON's `estimated`; the page marks them. Results between published months are unaffected.
+- The updater uses `node:https` instead of `fetch`: Node 26's fetch negotiates HTTP/2 and failed against FRED's CDN.
+- Eurostat HICP: the old `prc_hicp_midx` stopped at 2025-12; `prc_hicp_minr` (ECOICOP v2, `coicop18=TOTAL`, `unit=I25`) is current.
 - `src/lib/inflation.ts` and `src/lib/indices.ts` must stay free of JSON/data imports: `scripts/update-indices.ts` imports them under plain Node.
 
 ## Memory

@@ -4,7 +4,7 @@ import { indices, indexBySlug, DEFAULT_INDEX } from "./indices";
 describe("indices", () => {
   it("slugs e códigos SGS são únicos", () => {
     expect(new Set(indices.map((i) => i.slug)).size).toBe(indices.length);
-    expect(new Set(indices.map((i) => i.sgs)).size).toBe(indices.length);
+    expect(new Set(indices.map((i) => JSON.stringify(i.source))).size).toBe(indices.length);
   });
 
   it("o padrão existe", () => {

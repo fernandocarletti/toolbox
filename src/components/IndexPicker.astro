@@ -3,14 +3,14 @@
 // só mostra texto puro). Padrão "select-only combobox" da WAI-ARIA APG:
 // botão com role=combobox + listbox com aria-activedescendant.
 // API: <index-picker>.value (get/set) e o evento "change" (bubbles) ao escolher.
-import { indices, DEFAULT_INDEX } from "../lib/indices";
+import { indices, DEFAULT_INDEX, groupOf } from "../lib/indices";
 
 interface Props {
   id: string;
   labelId: string;
 }
 const { id, labelId } = Astro.props;
-const publishers = [...new Set(indices.map((i) => i.publisher))];
+const groups = [...new Set(indices.map(groupOf))];
 const initial = indices.find((i) => i.slug === DEFAULT_INDEX)!;
 ---
 
@@ -33,11 +33,11 @@ const initial = indices.find((i) => i.slug === DEFAULT_INDEX)!;
   </button>
   <div id={`${id}-list`} class="list" role="listbox" aria-labelledby={labelId} tabindex="-1" hidden>
     {
-      publishers.map((p) => (
-        <div role="group" aria-label={p}>
-          <div class="group" aria-hidden="true">{p}</div>
+      groups.map((g) => (
+        <div role="group" aria-label={g}>
+          <div class="group" aria-hidden="true">{g}</div>
           {indices
-            .filter((i) => i.publisher === p)
+            .filter((i) => groupOf(i) === g)
             .map((i) => (
               <div
                 role="option"

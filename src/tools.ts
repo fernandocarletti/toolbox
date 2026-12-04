@@ -10,7 +10,7 @@ export const tools: Tool[] = [
   {
     slug: "inflacao",
     name: "Inflação",
-    description: "Corrija um valor por IPCA, INPC, IGP-M, INCC e outros índices entre dois meses, com o detalhamento mês a mês.",
+    description: "Corrija um valor pela inflação entre dois meses: IPCA, IGP-M, INCC e outros índices brasileiros, CPI dos EUA e HICP do euro.",
     tags: ["finanças", "inflação"],
   },
 ];

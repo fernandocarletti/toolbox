@@ -1,17 +1,35 @@
 // Índices de inflação suportados. Compartilhado pelo script de atualização
 // (scripts/update-indices.ts) e pela página — por isso sem imports de JSON aqui.
-// Todos vêm do SGS do Banco Central (variação % mensal), que espelha IBGE/FGV/Fipe.
+// Brasil: SGS do Banco Central (variação % mensal, espelha IBGE/FGV/Fipe).
+// EUA: CPI-U direto da API pública do BLS. Zona do euro: HICP do Eurostat. Esses dois são
+// publicados como número-índice; o script converte para variação % mensal.
 //
 // Textos conferidos nas fontes oficiais em dez/2026 (IBGE: notas metodológicas do
-// IPCA/INPC; FGV: Portal da Inflação; Fipe: página do IPC). Ao editar, prefira ser
-// genérico a arriscar um detalhe não confirmado.
+// IPCA/INPC; FGV: Portal da Inflação; Fipe: página do IPC; BLS; Eurostat). Ao
+// editar, prefira ser genérico a arriscar um detalhe não confirmado.
+
+export type CurrencyCode = "BRL" | "USD" | "EUR";
+
+export type Source =
+  | { kind: "sgs"; code: number } // BCB SGS, variação % mensal
+  | { kind: "bls"; series: string } // API pública v1 do BLS, número-índice mensal
+  | { kind: "eurostat"; dataset: string; geo: string; unit: string }; // Eurostat JSON-stat, número-índice
+
+/**
+ * Como contar o período de A até B:
+ * - "inclusive": aplica a variação de todos os meses de A a B (Calculadora do Cidadão, BCB).
+ * - "level": índice de B ÷ índice de A — o mês A não entra (calculadora do BLS e afins).
+ */
+export type Convention = "inclusive" | "level";
 
 export interface IndexInfo {
   slug: string; // nome do arquivo em data/indices/ e valor de ?i= na URL
   name: string;
   fullName: string;
-  publisher: "IBGE" | "FGV" | "Fipe";
-  sgs: number;
+  publisher: "IBGE" | "FGV" | "Fipe" | "BLS" | "Eurostat";
+  currency: CurrencyCode;
+  convention: Convention;
+  source: Source;
   /** Uma linha: para que serve. Aparece na lista de escolha. */
   description: string;
   /** O que o índice mede. */
@@ -34,6 +52,9 @@ const IBGE_IPCA15 = "https://www.ibge.gov.br/estatisticas/economicas/precos-e-cu
 const FGV = "https://portal-da-inflacao-ibre.fgv.br";
 const FIPE = "https://www.fipe.org.br/pt-br/indices/ipc/";
 
+const BLS = "https://www.bls.gov/cpi/";
+const EUROSTAT = "https://ec.europa.eu/eurostat/web/hicp";
+
 const IGP_MEASURES =
   "Média ponderada de três índices: preços ao produtor (IPA, 60%), ao consumidor (IPC, 30%) e da construção civil (INCC, 10%). Por pesar muito o atacado, sente rápido câmbio e commodities.";
 
@@ -43,7 +64,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IPCA",
     fullName: "Índice Nacional de Preços ao Consumidor Amplo",
     publisher: "IBGE",
-    sgs: 433,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 433 },
     description: "Inflação oficial do Brasil",
     measures: "Preços de uma cesta de produtos e serviços consumidos pelas famílias: alimentação, moradia, transporte, saúde, educação etc.",
     coverage: "Famílias com renda de 1 a 40 salários mínimos, em áreas urbanas de regiões metropolitanas e capitais de todo o país.",
@@ -57,7 +80,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IPCA-15",
     fullName: "Índice Nacional de Preços ao Consumidor Amplo 15",
     publisher: "IBGE",
-    sgs: 7478,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 7478 },
     description: "Prévia do IPCA",
     measures: "Mesma cesta e mesmas famílias do IPCA, com a coleta deslocada em meio mês. Sai antes do IPCA e antecipa a tendência.",
     coverage: "Famílias com renda de 1 a 40 salários mínimos, nas mesmas áreas do IPCA.",
@@ -71,7 +96,9 @@ export const indices: readonly IndexInfo[] = [
     name: "INPC",
     fullName: "Índice Nacional de Preços ao Consumidor",
     publisher: "IBGE",
-    sgs: 188,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 188 },
     description: "Salário mínimo, INSS e dissídios",
     measures: "Mesma cesta do IPCA, com pesos das famílias de renda mais baixa (pesa mais alimentação, menos serviços).",
     coverage: "Famílias com renda de 1 a 5 salários mínimos, nas mesmas áreas do IPCA.",
@@ -85,7 +112,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IPCA-E",
     fullName: "IPCA Especial",
     publisher: "IBGE",
-    sgs: 10764,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 10764 },
     description: "Precatórios e débitos judiciais",
     measures: "IPCA-15 acumulado por trimestre. O IPCA-15 usa a cesta do IPCA com coleta deslocada em meio mês.",
     coverage: "Mesma do IPCA: famílias com renda de 1 a 40 salários mínimos.",
@@ -99,7 +128,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IGP-M",
     fullName: "Índice Geral de Preços – Mercado",
     publisher: "FGV",
-    sgs: 189,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 189 },
     description: "Aluguéis e contratos",
     measures: IGP_MEASURES,
     coverage: "Nacional; preços no atacado, no varejo e na construção.",
@@ -113,7 +144,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IGP-DI",
     fullName: "Índice Geral de Preços – Disponibilidade Interna",
     publisher: "FGV",
-    sgs: 190,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 190 },
     description: "Contratos antigos; série desde 1944",
     measures: IGP_MEASURES,
     coverage: "Nacional; preços no atacado, no varejo e na construção.",
@@ -127,7 +160,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IGP-10",
     fullName: "Índice Geral de Preços – 10",
     publisher: "FGV",
-    sgs: 7447,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 7447 },
     description: "IGP com coleta até o dia 10",
     measures: IGP_MEASURES,
     coverage: "Nacional; preços no atacado, no varejo e na construção.",
@@ -141,7 +176,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IPC-Brasil",
     fullName: "Índice de Preços ao Consumidor – Brasil",
     publisher: "FGV",
-    sgs: 191,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 191 },
     description: "Inflação ao consumidor medida pela FGV",
     measures: "Preços de uma cesta de consumo das famílias; é o componente de consumidor (30%) dos IGPs.",
     coverage: "Famílias com renda de 1 a 33 salários mínimos, nas principais capitais do país.",
@@ -155,7 +192,9 @@ export const indices: readonly IndexInfo[] = [
     name: "IPC-Fipe",
     fullName: "Índice de Preços ao Consumidor da Fipe",
     publisher: "Fipe",
-    sgs: 193,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 193 },
     description: "Inflação na cidade de São Paulo",
     measures: "Preços de uma cesta de consumo das famílias paulistanas.",
     coverage: "Famílias com renda de 1 a 10 salários mínimos, só no município de São Paulo.",
@@ -169,7 +208,9 @@ export const indices: readonly IndexInfo[] = [
     name: "INCC-DI",
     fullName: "Índice Nacional de Custo da Construção – Disponibilidade Interna",
     publisher: "FGV",
-    sgs: 192,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 192 },
     description: "Custo da construção; série desde 1944",
     measures: "Custo de construir habitações: materiais, equipamentos, serviços e mão de obra. É o componente de construção (10%) do IGP-DI.",
     coverage: "Principais capitais do país.",
@@ -183,7 +224,9 @@ export const indices: readonly IndexInfo[] = [
     name: "INCC-M",
     fullName: "Índice Nacional de Custo da Construção – Mercado",
     publisher: "FGV",
-    sgs: 7456,
+    currency: "BRL",
+    convention: "inclusive",
+    source: { kind: "sgs", code: 7456 },
     description: "Parcelas de imóveis na planta",
     measures: "Custo de construir habitações: materiais, equipamentos, serviços e mão de obra. É o componente de construção (10%) do IGP-M.",
     coverage: "Principais capitais do país.",
@@ -192,10 +235,66 @@ export const indices: readonly IndexInfo[] = [
     uses: ["Parcelas de imóveis na planta até a entrega das chaves", "Orçamentos e contratos de obras"],
     url: FGV,
   },
+  {
+    slug: "cpi-u",
+    name: "CPI-U",
+    fullName: "Consumer Price Index for All Urban Consumers",
+    publisher: "BLS",
+    currency: "USD",
+    convention: "level",
+    source: { kind: "bls", series: "CUUR0000SA0" },
+    description: "Inflação oficial dos EUA",
+    measures: "Preços de uma cesta de produtos e serviços comprados pelos consumidores urbanos: moradia, alimentação, transporte, saúde etc. Série sem ajuste sazonal.",
+    coverage: "Consumidores de áreas urbanas dos Estados Unidos, mais de 90% da população.",
+    collection: "Ao longo do mês de referência. Out/2025 não foi coletado (paralisação do governo dos EUA); aqui a variação de set a nov/2025 é dividida igualmente entre out e nov.",
+    release: "Por volta da metade do mês seguinte.",
+    uses: ["Referência de inflação nos EUA", "Correção dos títulos TIPS do Tesouro americano", "Reajuste de contratos e aluguéis nos EUA"],
+    url: BLS,
+  },
+  {
+    slug: "hicp-ea",
+    name: "HICP",
+    fullName: "Harmonised Index of Consumer Prices – zona do euro",
+    publisher: "Eurostat",
+    currency: "EUR",
+    convention: "level",
+    source: { kind: "eurostat", dataset: "prc_hicp_minr", geo: "EA", unit: "I25" },
+    description: "Inflação oficial da zona do euro",
+    measures: "Média dos índices harmonizados de preços ao consumidor dos países do euro, com a mesma metodologia em todos eles, ponderada pelo consumo de cada país.",
+    coverage: "Famílias de todos os países da zona do euro, na composição de cada época (11 países em 1999, 21 em 2026). Antes de 1999 o euro não circulava: valores anteriores são teóricos.",
+    collection: "Ao longo do mês de referência; cada país coleta e o Eurostat agrega.",
+    release: "Estimativa rápida no fim do mês; número definitivo por volta da metade do mês seguinte.",
+    uses: ["Meta de inflação do Banco Central Europeu (2%)", "Títulos indexados à inflação da zona do euro", "Reajuste de contratos na Europa"],
+    url: EUROSTAT,
+  },
 ];
 
 export const DEFAULT_INDEX = "ipca";
 
 export function indexBySlug(slug: string): IndexInfo | undefined {
   return indices.find((i) => i.slug === slug);
+}
+
+export const currencyInfo: Record<CurrencyCode, { code: string; name: string; country: string }> = {
+  BRL: { code: "R$", name: "real", country: "Brasil" },
+  USD: { code: "US$", name: "dólar", country: "Estados Unidos" },
+  EUR: { code: "€", name: "euro", country: "Zona do euro" },
+};
+
+/** Rótulo do grupo na lista de escolha: "Brasil · IBGE", "Estados Unidos" etc. */
+export function groupOf(i: IndexInfo): string {
+  const country = currencyInfo[i.currency].country;
+  return i.currency === "BRL" ? `${country} · ${i.publisher}` : country;
+}
+
+/** Texto curto da fonte para o rodapé. */
+export function sourceLabel(i: IndexInfo): string {
+  switch (i.source.kind) {
+    case "sgs":
+      return `${i.name}/${i.publisher}, série ${i.source.code} do SGS do Banco Central`;
+    case "bls":
+      return `${i.name}/${i.publisher}, série ${i.source.series}`;
+    case "eurostat":
+      return `${i.name}/${i.publisher}, tabela ${i.source.dataset}`;
+  }
 }

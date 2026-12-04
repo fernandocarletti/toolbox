@@ -44,7 +44,7 @@ pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:
 
 | Dataset | Source | Refresh |
 |---|---|---|
-| `data/indices/*.json` | BCB SGS, monthly % of IPCA, IPCA-15, INPC, IPCA-E (IBGE), IGP-M, IGP-DI, IGP-10, IPC-Brasil, INCC-DI, INCC-M (FGV), IPC-Fipe. Registry with SGS codes: `src/lib/indices.ts` | `.github/workflows/update-indices.yml`, daily; commits only when something changed |
+| `data/indices/*.json` | Monthly %. Brazil from BCB SGS: IPCA, IPCA-15, INPC, IPCA-E (IBGE), IGP-M, IGP-DI, IGP-10, IPC-Brasil, INCC-DI, INCC-M (FGV), IPC-Fipe. US: CPI-U from the BLS public API (series CUUR0000SA0). Euro area: HICP from Eurostat (`prc_hicp_minr`). CPI-U and HICP come as index levels and are converted. Registry with sources: `src/lib/indices.ts` | `.github/workflows/update-indices.yml`, daily; commits only when something changed |
 
 ## Deploy (one-time setup)
 
