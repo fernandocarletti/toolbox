@@ -1,20 +1,29 @@
 ---
-// Lista de escolha de índice com nome + descrição em cada opção (um <select> nativo
-// só mostra texto puro). Padrão "select-only combobox" da WAI-ARIA APG:
-// botão com role=combobox + listbox com aria-activedescendant.
-// API: <index-picker>.value (get/set) e o evento "change" (bubbles) ao escolher.
-import { indices, DEFAULT_INDEX, groupOf } from "../lib/indices";
+// Lista de escolha com nome + descrição em cada opção (um <select> nativo só
+// mostra texto puro). Padrão "select-only combobox" da WAI-ARIA APG: botão com
+// role=combobox + listbox com aria-activedescendant. Usado pela inflação (índices)
+// e pelos conversores.
+// API: <option-picker>.value (get/set) e o evento "change" (bubbles) ao escolher.
+
+export interface PickerOption {
+  value: string;
+  name: string;
+  description: string;
+  group: string;
+}
 
 interface Props {
   id: string;
   labelId: string;
+  options: PickerOption[];
+  value: string;
 }
-const { id, labelId } = Astro.props;
-const groups = [...new Set(indices.map(groupOf))];
-const initial = indices.find((i) => i.slug === DEFAULT_INDEX)!;
+const { id, labelId, options, value } = Astro.props;
+const groups = [...new Set(options.map((o) => o.group))];
+const initial = options.find((o) => o.value === value) ?? options[0];
 ---
 
-<index-picker id={id} data-value={initial.slug}>
+<option-picker id={id} data-value={initial.value}>
   <button
     type="button"
     class="trigger"
@@ -36,29 +45,29 @@ const initial = indices.find((i) => i.slug === DEFAULT_INDEX)!;
       groups.map((g) => (
         <div role="group" aria-label={g}>
           <div class="group" aria-hidden="true">{g}</div>
-          {indices
-            .filter((i) => groupOf(i) === g)
-            .map((i) => (
+          {options
+            .filter((o) => o.group === g)
+            .map((o) => (
               <div
                 role="option"
-                id={`${id}-opt-${i.slug}`}
-                data-value={i.slug}
-                data-name={i.name}
-                data-desc={i.description}
-                aria-selected={i.slug === initial.slug ? "true" : "false"}
+                id={`${id}-opt-${o.value}`}
+                data-value={o.value}
+                data-name={o.name}
+                data-desc={o.description}
+                aria-selected={o.value === initial.value ? "true" : "false"}
               >
-                <span class="name">{i.name}</span>
-                <span class="desc">{i.description}</span>
+                <span class="name">{o.name}</span>
+                <span class="desc">{o.description}</span>
               </div>
             ))}
         </div>
       ))
     }
   </div>
-</index-picker>
+</option-picker>
 
 <script>
-  class IndexPicker extends HTMLElement {
+  class OptionPicker extends HTMLElement {
     private trigger!: HTMLButtonElement;
     private list!: HTMLElement;
     private options!: HTMLElement[];
@@ -179,11 +188,11 @@ const initial = indices.find((i) => i.slug === DEFAULT_INDEX)!;
       }
     }
   }
-  customElements.define("index-picker", IndexPicker);
+  if (!customElements.get("option-picker")) customElements.define("option-picker", OptionPicker);
 </script>
 
 <style>
-  index-picker { display: block; position: relative; }
+  option-picker { display: block; position: relative; }
   .trigger {
     width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
     font: inherit; color: inherit; cursor: pointer;

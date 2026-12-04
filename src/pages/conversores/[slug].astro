@@ -1,0 +1,317 @@
+---
+// Uma URL por conversor (/conversores/json-yaml/, /conversores/base64/…), todas com a
+// mesma página: o seletor troca de conversor sem recarregar e mantém o texto.
+// O conteúdo digitado nunca vai para a URL nem é salvo; só o conversor e as opções.
+import Base from "../../layouts/Base.astro";
+import Picker from "../../components/Picker.astro";
+import { converters, type ConverterInfo } from "../../lib/converters/registry";
+
+export function getStaticPaths() {
+  return converters.map((c) => ({ params: { slug: c.slug }, props: { info: c } }));
+}
+
+const { info } = Astro.props as { info: ConverterInfo };
+---
+
+<Base title={info.title} crumb="conversores" description={info.summary}>
+  <h1 id="title">{info.title}</h1>
+  <p id="summary" class="lede">{info.summary}</p>
+
+  <div class="card controls">
+    <div class="field">
+      <label id="conv-label">Conversor</label>
+      <Picker
+        id="conv"
+        labelId="conv-label"
+        value={info.slug}
+        options={converters.map((c) => ({ value: c.slug, name: c.name, description: c.description, group: c.group }))}
+      />
+    </div>
+    <div id="options" class="options"></div>
+    <ul id="notes" class="notes muted"></ul>
+  </div>
+
+  <div id="panes" class={`panes${info.wrap ? " wrap" : ""}`}>
+    {
+      (["a", "b"] as const).map((side) => (
+        <section class="pane" data-side={side}>
+          <div class="pane-head">
+            <label for={`ta-${side}`} class="pane-label" id={`label-${side}`}>
+              {info[side].label}
+            </label>
+            <div class="actions">
+              <button type="button" data-act="copy">Copiar</button>
+              <button type="button" data-act="paste" hidden>Colar</button>
+              <button type="button" data-act="clear">Limpar</button>
+            </div>
+          </div>
+          <textarea
+            id={`ta-${side}`}
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            placeholder={info[side].placeholder}
+          />
+          <div class="pane-foot">
+            <div class="status" id={`status-${side}`} aria-live="polite" />
+            <span class="count num" id={`count-${side}`} />
+          </div>
+        </section>
+      ))
+    }
+    <button type="button" id="swap" class="swap" title="Trocar os lados de posição" aria-label="Trocar os lados de posição">⇄</button>
+  </div>
+
+  <Fragment slot="footer">
+    <p>O texto dos conversores não é salvo nem vai para o link: o link guarda só o conversor e as opções.</p>
+  </Fragment>
+</Base>
+
+<script>
+  import { converterBySlug, resolveOptions, type ConverterInfo } from "../../lib/converters/registry";
+  import { loadConverter } from "../../lib/converters/load";
+  import type { Converter, OptionValues, Result } from "../../lib/converters/types";
+
+  type Side = "a" | "b";
+  const other = (s: Side): Side => (s === "a" ? "b" : "a");
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const ta = { a: $<HTMLTextAreaElement>("ta-a"), b: $<HTMLTextAreaElement>("ta-b") };
+  const pane = (s: Side) => document.querySelector<HTMLElement>(`.pane[data-side="${s}"]`)!;
+  const picker = $<HTMLElement & { value: string }>("conv");
+
+  let info: ConverterInfo = converterBySlug(location.pathname.split("/").filter(Boolean)[1] ?? "")!;
+  let opts: OptionValues = resolveOptions(info, Object.fromEntries(new URLSearchParams(location.search)));
+  let impl: Converter | null = null;
+  let source: Side = "a"; // lado que o usuário editou por último
+  let loading = 0;
+
+  const bytes = new TextEncoder();
+  const fmt = new Intl.NumberFormat("pt-BR");
+  function count(s: Side) {
+    const v = ta[s].value;
+    $(`count-${s}`).textContent = v ? `${fmt.format([...v].length)} caract. · ${fmt.format(bytes.encode(v).length)} bytes` : "";
+  }
+
+  function setStatus(s: Side, r: Result | null) {
+    const el = $(`status-${s}`);
+    el.replaceChildren();
+    el.className = "status";
+    if (!r) return;
+    if (!r.ok) {
+      el.classList.add("error");
+      const msg = document.createElement("span");
+      msg.textContent = r.error.message;
+      el.append(msg);
+      if (r.error.line) {
+        const go = document.createElement("button");
+        go.type = "button";
+        go.className = "goto";
+        go.textContent = `linha ${r.error.line}, coluna ${r.error.column}`;
+        go.addEventListener("click", () => jumpTo(s, r.error.line!, r.error.column ?? 1));
+        el.prepend(go, " ");
+      }
+      return;
+    }
+    for (const w of r.warnings) {
+      const p = document.createElement("span");
+      p.className = "warn";
+      p.textContent = w;
+      el.append(p);
+    }
+  }
+
+  function jumpTo(s: Side, line: number, column: number) {
+    const lines = ta[s].value.split("\n");
+    let offset = 0;
+    for (let i = 0; i < line - 1 && i < lines.length; i++) offset += lines[i].length + 1;
+    offset += column - 1;
+    ta[s].focus();
+    ta[s].setSelectionRange(offset, offset + 1);
+  }
+
+  function run() {
+    if (!impl) return;
+    const from = source;
+    const to = other(from);
+    const text = ta[from].value;
+    const r = from === "a" ? impl.toB(text, opts) : impl.toA(text, opts);
+    if (r.ok) {
+      ta[to].value = r.value;
+      pane(to).classList.remove("stale");
+      setStatus(from, r);
+      setStatus(to, null);
+    } else {
+      // mantém o último resultado válido, marcado como desatualizado
+      pane(to).classList.toggle("stale", ta[to].value !== "");
+      setStatus(from, r);
+      setStatus(to, ta[to].value ? ({ ok: true, value: "", warnings: ["Desatualizado: corrija o erro ao lado."] } as Result) : null);
+    }
+    count("a");
+    count("b");
+  }
+
+  function renderOptions() {
+    const box = $("options");
+    box.replaceChildren(
+      ...info.options.map((o) => {
+        const wrap = document.createElement("label");
+        wrap.className = "opt";
+        const span = document.createElement("span");
+        span.textContent = o.label;
+        const sel = document.createElement("select");
+        sel.dataset.key = o.key;
+        for (const c of o.choices) sel.add(new Option(c.label, c.value, false, c.value === opts[o.key]));
+        sel.addEventListener("change", () => {
+          opts = { ...opts, [o.key]: sel.value };
+          syncUrl("replace");
+          run();
+        });
+        wrap.append(span, sel);
+        return wrap;
+      }),
+    );
+    box.hidden = info.options.length === 0;
+    const notes = $("notes");
+    notes.replaceChildren(
+      ...info.notes.map((n) => {
+        const li = document.createElement("li");
+        li.textContent = n;
+        return li;
+      }),
+    );
+  }
+
+  function syncUrl(mode: "push" | "replace") {
+    const q = new URLSearchParams();
+    for (const o of info.options) if (opts[o.key] !== o.default) q.set(o.key, opts[o.key]);
+    const url = `/conversores/${info.slug}/${q.size ? `?${q}` : ""}`;
+    if (url === location.pathname + location.search) return;
+    history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
+  }
+
+  async function select(slug: string, how: "push" | "replace" | "none") {
+    const next = converterBySlug(slug);
+    if (!next) return;
+    const token = ++loading;
+    const nextImpl = await loadConverter(next.slug);
+    if (token !== loading) return; // outra troca começou nesse meio-tempo
+    const changed = next.slug !== info.slug;
+    info = next;
+    impl = nextImpl;
+    if (changed && how !== "none") opts = resolveOptions(info, {});
+    picker.value = info.slug;
+    document.title = `${info.title} · toolbox`;
+    $("title").textContent = info.title;
+    $("summary").textContent = info.summary;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", info.summary);
+    for (const s of ["a", "b"] as const) {
+      $(`label-${s}`).textContent = info[s].label;
+      ta[s].placeholder = info[s].placeholder;
+    }
+    $("panes").classList.toggle("wrap", info.wrap);
+    renderOptions();
+    if (how !== "none") syncUrl(how);
+    // ao trocar de conversor, o lado A (o "humano") é a referência
+    if (changed) source = "a";
+    run();
+  }
+
+  for (const s of ["a", "b"] as const) {
+    ta[s].addEventListener("input", () => {
+      source = s;
+      run(); // síncrono: requestAnimationFrame para quando a aba está em segundo plano
+    });
+    const p = pane(s);
+    p.querySelector<HTMLButtonElement>('[data-act="copy"]')!.addEventListener("click", async (e) => {
+      const b = e.currentTarget as HTMLButtonElement;
+      await navigator.clipboard.writeText(ta[s].value);
+      b.textContent = "Copiado";
+      setTimeout(() => (b.textContent = "Copiar"), 1200);
+    });
+    const paste = p.querySelector<HTMLButtonElement>('[data-act="paste"]')!;
+    if (navigator.clipboard && "readText" in navigator.clipboard) {
+      paste.hidden = false;
+      paste.addEventListener("click", async () => {
+        try {
+          ta[s].value = await navigator.clipboard.readText();
+        } catch {
+          return; // permissão negada: nada a fazer
+        }
+        source = s;
+        run();
+      });
+    }
+    p.querySelector<HTMLButtonElement>('[data-act="clear"]')!.addEventListener("click", () => {
+      ta.a.value = "";
+      ta.b.value = "";
+      source = s;
+      run();
+      ta[s].focus();
+    });
+  }
+
+  $("swap").addEventListener("click", () => $("panes").classList.toggle("swapped"));
+  picker.addEventListener("change", () => void select(picker.value, "push"));
+  window.addEventListener("popstate", () => {
+    const next = converterBySlug(location.pathname.split("/").filter(Boolean)[1] ?? "");
+    if (!next) return;
+    opts = resolveOptions(next, Object.fromEntries(new URLSearchParams(location.search)));
+    void select(next.slug, "none"); // "none": mantém as opções vindas da URL
+  });
+
+  void select(info.slug, "replace");
+</script>
+
+<style>
+  .controls { display: grid; gap: 14px; margin-bottom: 16px; }
+  #conv-label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; }
+  .options { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+  .options :global(.opt) { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--muted); margin: 0; }
+  .options :global(select) {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px;
+  }
+  .notes { margin: 0; padding-left: 18px; font-size: 0.8125rem; }
+  .notes:empty { display: none; }
+
+  .panes { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
+  .pane { display: flex; flex-direction: column; min-width: 0; order: 1; }
+  .pane[data-side="b"] { order: 3; }
+  .swap { order: 2; align-self: center; }
+  .panes.swapped .pane[data-side="a"] { order: 3; }
+  .panes.swapped .pane[data-side="b"] { order: 1; }
+
+  .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .pane-label { font-weight: 500; margin: 0; color: var(--text); font-size: 0.9375rem; }
+  .actions { display: flex; gap: 4px; }
+  button {
+    font: inherit; font-size: 0.8125rem; cursor: pointer;
+    background: transparent; color: var(--accent); border: 1px solid var(--border);
+    border-radius: 7px; padding: 3px 9px;
+  }
+  button:hover { border-color: var(--accent); }
+  .swap { font-size: 1.1rem; padding: 6px 10px; }
+
+  textarea {
+    width: 100%; min-height: 360px; resize: vertical; flex: 1;
+    font: 0.875rem/1.5 var(--mono); color: var(--text); background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 12px;
+    white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2;
+  }
+  .panes.wrap textarea { white-space: pre-wrap; word-break: break-all; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .pane.stale textarea { opacity: 0.55; }
+
+  .pane-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; min-height: 1.4em; font-size: 0.8125rem; }
+  .status { display: grid; gap: 2px; color: var(--muted); }
+  .status.error { color: var(--danger); display: block; }
+  .status :global(.warn) { color: var(--muted); }
+  .status :global(.goto) { color: var(--danger); border-color: currentColor; padding: 0 6px; font-size: 0.75rem; }
+  .count { color: var(--muted); white-space: nowrap; }
+
+  @media (max-width: 760px) {
+    .panes { grid-template-columns: 1fr; }
+    .swap { justify-self: center; transform: rotate(90deg); }
+    textarea { min-height: 200px; }
+  }
+</style>

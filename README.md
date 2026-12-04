@@ -19,6 +19,8 @@ data/                  versioned datasets (e.g. indices/ipca.json), one entry pe
 scripts/update-*.ts    fetch/refresh a dataset (Node runs .ts natively)
 src/lib/<tool>.ts      pure logic + <tool>.test.ts
 src/pages/<tool>/      the tool's page (UI + small client script)
+src/lib/converters/    converters: registry (metadata), one module per converter, tests
+src/components/        shared UI (Picker: dropdown with a description per option)
 src/tools.ts           catalog shown on the home page
 public/_headers        Cloudflare cache headers
 ```

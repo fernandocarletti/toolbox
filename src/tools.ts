@@ -13,4 +13,10 @@ export const tools: Tool[] = [
     description: "Corrija um valor pela inflação entre dois meses: IPCA, IGP-M, INCC e outros índices brasileiros, CPI dos EUA e HICP do euro.",
     tags: ["finanças", "inflação"],
   },
+  {
+    slug: "conversores",
+    name: "Conversores",
+    description: "JSON ↔ YAML, Base64 e URL encode, nos dois sentidos, enquanto você digita.",
+    tags: ["dev", "texto"],
+  },
 ];

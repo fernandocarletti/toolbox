@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
-import IndexPicker from "../../components/IndexPicker.astro";
-import { DEFAULT_INDEX, currencyInfo, indices } from "../../lib/indices";
+import Picker from "../../components/Picker.astro";
+import { DEFAULT_INDEX, currencyInfo, groupOf, indices } from "../../lib/indices";
 import { currencies, formatMonth, prevMonth } from "../../lib/inflation";
 
 // Só no build (não vai para o bundle): ano mais recente presente em qualquer série.
@@ -42,7 +42,12 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   <form id="form" class="card" novalidate>
     <div class="field index">
       <label id="index-label">Índice</label>
-      <IndexPicker id="index" labelId="index-label" />
+      <Picker
+        id="index"
+        labelId="index-label"
+        value={DEFAULT_INDEX}
+        options={indices.map((i) => ({ value: i.slug, name: i.name, description: i.description, group: groupOf(i) }))}
+      />
     </div>
     <div class="field value">
       <label for="value">Valor</label>
