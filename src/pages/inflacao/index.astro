@@ -1,23 +1,50 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { firstMonth, lastMonth, formatMonth } from "../../lib/ipca";
+import { DEFAULT_INDEX, indices } from "../../lib/indices";
+import { currencies } from "../../lib/inflation";
 
+// Só no build (não vai para o bundle): ano mais recente presente em qualquer série.
+const data = import.meta.glob<{ months: [string, number][] }>("../../../data/indices/*.json", {
+  eager: true,
+  import: "default",
+});
+const lastYear = Math.max(...Object.values(data).map((d) => Number(d.months.at(-1)![0].slice(0, 4))));
 const years: number[] = [];
-for (let y = Number(lastMonth.slice(0, 4)); y >= Number(firstMonth.slice(0, 4)); y--) years.push(y);
+for (let y = lastYear; y >= Number(currencies[0].month.slice(0, 4)); y--) years.push(y);
+const publishers = [...new Set(indices.map((i) => i.publisher))];
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 ---
 
 <Base
-  title="Correção pelo IPCA"
-  crumb="ipca"
-  description="Calculadora de correção monetária pelo IPCA, com detalhamento mês a mês. Série oficial desde 1980."
+  title="Inflação"
+  crumb="inflacao"
+  description="Correção monetária por IPCA, INPC, IPCA-E, IGP-M, IGP-DI, IPC-Brasil, IPC-Fipe e INCC, com detalhamento mês a mês e conversão das moedas antigas."
 >
-  <h1>Correção pelo IPCA</h1>
+  <h1>Inflação</h1>
   <p class="lede">
-    Atualize um valor pela inflação oficial. Último IPCA disponível: <strong>{formatMonth(lastMonth)}</strong>.
+    Atualize um valor por um índice de inflação. Último dado do índice: <strong id="last">—</strong>.
   </p>
 
   <form id="form" class="card" novalidate>
+    <div class="field index">
+      <label for="index">Índice</label>
+      <select id="index">
+        {
+          publishers.map((p) => (
+            <optgroup label={p}>
+              {indices
+                .filter((i) => i.publisher === p)
+                .map((i) => (
+                  <option value={i.slug} selected={i.slug === DEFAULT_INDEX}>
+                    {i.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))
+        }
+      </select>
+      <span id="index-desc" class="hint"></span>
+    </div>
     <div class="field value">
       <label for="value">Valor</label>
       <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1,00" />
@@ -52,7 +79,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
       </div>
       <dl>
         <div><dt>Inflação no período</dt><dd id="percent" class="num">—</dd></div>
-        <div><dt>Fator do IPCA</dt><dd id="factor" class="num">—</dd></div>
+        <div><dt>Fator do índice</dt><dd id="factor" class="num">—</dd></div>
         <div><dt>Meses</dt><dd id="months" class="num">—</dd></div>
       </dl>
       <p id="error" class="error" hidden></p>
@@ -70,10 +97,11 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 
   <Fragment slot="footer">
     <p>
-      Fonte: IPCA/IBGE, série 433 do <a href="https://www3.bcb.gov.br/sgspub/">SGS do Banco Central</a>. A correção
-      inclui o mês inicial e o final, como na Calculadora do Cidadão do BCB. Valores anteriores ao real são convertidos
-      pelas trocas de padrão monetário: cruzado (1986, ÷1.000), cruzado novo (1989, ÷1.000), cruzeiro (1990, 1:1),
-      cruzeiro real (1993, ÷1.000) e real (1994, ÷2.750).
+      Fonte: <span id="source">IBGE, FGV e Fipe</span>, via <a href="https://www3.bcb.gov.br/sgspub/">SGS do Banco
+      Central</a>. A correção inclui o mês inicial e o final, como na Calculadora do Cidadão do BCB. Valores anteriores
+      ao real são convertidos pelas trocas de padrão monetário: cruzeiro novo (1967, ÷1.000), cruzeiro (1970, 1:1),
+      cruzado (1986, ÷1.000), cruzado novo (1989, ÷1.000), cruzeiro (1990, 1:1), cruzeiro real (1993, ÷1.000) e real
+      (1994, ÷2.750).
     </p>
   </Fragment>
 </Base>
@@ -84,15 +112,18 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     correct,
     currencyAt,
     formatMonth,
-    IpcaError,
-    lastMonth,
+    InflationError,
     parseAmount,
     type Currency,
     type Month,
-  } from "../../lib/ipca";
+    type Series,
+  } from "../../lib/inflation";
+  import { DEFAULT_INDEX, indexBySlug, type IndexInfo } from "../../lib/indices";
+  import { loadSeries } from "../../lib/series";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const value = $<HTMLInputElement>("value");
+  const indexSel = $<HTMLSelectElement>("index");
   const sel = {
     from: [$<HTMLSelectElement>("from-m"), $<HTMLSelectElement>("from-y")],
     to: [$<HTMLSelectElement>("to-m"), $<HTMLSelectElement>("to-y")],
@@ -115,21 +146,55 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     sel[k][0].value = m.slice(5, 7);
   };
 
-  // Estado inicial: URL (?v=&de=&ate=) ou padrão (R$ 1,00 no último mês com IPCA divulgado).
+  let idx: IndexInfo = indexBySlug(DEFAULT_INDEX)!;
+  let series: Series | null = null;
+  let loading = 0;
+
+  // Troca de índice: baixa a série (um chunk por índice) e encaixa os meses no
+  // intervalo disponível. "url" preserva os meses da URL; "latest" vai para o último mês.
+  async function selectIndex(slug: string, months: "clamp" | "url" | "latest" = "clamp") {
+    idx = indexBySlug(slug) ?? indexBySlug(DEFAULT_INDEX)!;
+    indexSel.value = idx.slug;
+    $("index-desc").textContent = idx.description;
+    $("source").textContent = `${idx.name}/${idx.publisher}, série ${idx.sgs}`;
+    const token = ++loading;
+    const s = await loadSeries(idx.slug);
+    if (token !== loading) return; // outra troca começou nesse meio-tempo
+    series = s;
+    const first = s[0][0];
+    const last = s[s.length - 1][0];
+    $("last").textContent = formatMonth(last);
+    if (months === "latest") {
+      setMonth("from", last);
+      setMonth("to", last);
+    } else if (months === "clamp") {
+      const clamp = (m: Month) => (m < first ? first : m > last ? last : m);
+      setMonth("from", clamp(getMonth("from")));
+      setMonth("to", clamp(getMonth("to")));
+    }
+    render();
+  }
+
+  // Estado inicial: URL (?i=&v=&de=&ate=) ou padrão (1,00 no último mês divulgado do IPCA).
   const q = new URLSearchParams(location.search);
-  setMonth("from", /^\d{4}-\d{2}$/.test(q.get("de") ?? "") ? q.get("de")! : lastMonth);
-  setMonth("to", /^\d{4}-\d{2}$/.test(q.get("ate") ?? "") ? q.get("ate")! : lastMonth);
+  const isM = (x: string | null) => /^\d{4}-\d{2}$/.test(x ?? "");
+  const fromUrl = isM(q.get("de")) && isM(q.get("ate"));
+  if (fromUrl) {
+    setMonth("from", q.get("de")!);
+    setMonth("to", q.get("ate")!);
+  }
   if (q.get("v")) value.value = brl.format(Number(q.get("v")));
 
   function render() {
+    if (!series) return;
     const err = $("error");
     const v = parseAmount(value.value);
     const from = getMonth("from");
     const to = getMonth("to");
     $("from-cur").textContent = `em ${cur(currencyAt(from))}`;
     try {
-      if (Number.isNaN(v)) throw new IpcaError("Digite um valor, ex.: 1.234,56");
-      const c = correct(v, from, to);
+      if (Number.isNaN(v)) throw new InflationError("Digite um valor, ex.: 1.234,56");
+      const c = correct(v, from, to, series);
       err.hidden = true;
       $("corrected").textContent = money(c.corrected, c.toCurrency);
       $("percent").textContent = `${pct.format(c.percent)}%`;
@@ -156,7 +221,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
           const d = document.createElement("details");
           d.open = groups.length <= 2 || i === groups.length - 1;
           d.innerHTML = `<summary><span>${g.year}</span><span class="num">${pct.format(g.percent)}%</span></summary>
-            <table><thead><tr><th>Mês</th><th>IPCA</th><th>Acumulado</th><th>Valor</th></tr></thead><tbody>${g.rows
+            <table><thead><tr><th>Mês</th><th>${idx.name}</th><th>Acumulado</th><th>Valor</th></tr></thead><tbody>${g.rows
               .map(
                 (r) =>
                   `<tr${r.month !== from && r.currency.month === r.month ? ` class="reform" title="Troca de moeda: ${cur(r.currency)}"` : ""}><td>${formatMonth(r.month)}</td><td class="num">${pct.format(r.rate)}%</td><td class="num">${pct.format((r.factor - 1) * 100)}%</td><td class="num">${money(r.value, r.currency)}</td></tr>`,
@@ -166,10 +231,10 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
         }),
       );
 
-      const p = new URLSearchParams({ v: String(v), de: from, ate: to });
+      const p = new URLSearchParams({ i: idx.slug, v: String(v), de: from, ate: to });
       history.replaceState(null, "", `?${p}`);
     } catch (e) {
-      if (!(e instanceof IpcaError)) throw e;
+      if (!(e instanceof InflationError)) throw e;
       err.textContent = e.message;
       err.hidden = false;
       for (const id of ["corrected", "percent", "factor", "months"]) $(id).textContent = "—";
@@ -177,7 +242,10 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     }
   }
 
-  $("form").addEventListener("input", render);
+  $("form").addEventListener("input", (e) => {
+    if (e.target === indexSel) void selectIndex(indexSel.value);
+    else render();
+  });
   $("form").addEventListener("submit", (e) => e.preventDefault());
   value.addEventListener("blur", () => {
     const v = parseAmount(value.value);
@@ -189,11 +257,11 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     b.textContent = "Link copiado";
     setTimeout(() => (b.textContent = "Copiar link"), 1500);
   });
-  render();
+  void selectIndex(q.get("i") ?? DEFAULT_INDEX, fromUrl ? "url" : "latest");
 </script>
 
 <style>
-  form { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   legend { font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; padding: 0; }
   .pair { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; }
@@ -202,8 +270,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     border: 1px solid var(--border); border-radius: 8px; padding: 9px 8px; width: 100%;
   }
   @media (max-width: 600px) {
-    form { grid-template-columns: 1fr 1fr; }
-    .value { grid-column: 1 / -1; }
+    .index, .value, fieldset { grid-column: 1 / -1; }
   }
 
   .summary { display: grid; gap: 14px; }

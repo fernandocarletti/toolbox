@@ -1,25 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { byYear, correct, currencyAt, firstMonth, formatMonth, parseAmount, series } from "./ipca";
+import { indices } from "./indices";
+import { byYear, correct as correctIn, currencies, currencyAt, formatMonth, parseAmount, type Month, type Series } from "./inflation";
+import { loadSeries } from "./series";
 
-describe("série", () => {
-  it("começa em 1980 e é contígua", () => {
-    expect(firstMonth).toBe("1980-01");
-    for (let i = 1; i < series.length; i++) {
-      const [py, pm] = series[i - 1][0].split("-").map(Number);
+const all: Record<string, Series> = {};
+for (const i of indices) all[i.slug] = await loadSeries(i.slug);
+const series = all.ipca;
+const correct = (v: number, from: Month, to: Month) => correctIn(v, from, to, series);
+
+describe("séries", () => {
+  it.each(indices.map((i) => [i.slug]))("%s existe, é contígua e começa no cruzeiro ou depois", (slug) => {
+    const s = all[slug];
+    expect(s.length).toBeGreaterThan(100);
+    expect(s[0][0] >= currencies[0].month).toBe(true);
+    for (let i = 1; i < s.length; i++) {
+      const [py, pm] = s[i - 1][0].split("-").map(Number);
       const next = pm === 12 ? `${py + 1}-01` : `${py}-${String(pm + 1).padStart(2, "0")}`;
-      expect(series[i][0]).toBe(next);
+      expect(s[i][0]).toBe(next);
     }
+  });
+
+  it("início de cada série bate com a calculadora do BCB", () => {
+    const starts = Object.fromEntries(indices.map((i) => [i.slug, all[i.slug][0][0]]));
+    expect(starts).toMatchObject({
+      ipca: "1980-01",
+      inpc: "1979-04",
+      "ipca-e": "1992-01",
+      "igp-m": "1989-06",
+      "igp-di": "1944-02",
+      "ipc-br": "1990-01",
+      "ipc-fipe": "1942-11",
+    });
+  });
+
+  // Variação de 2020 divulgada por IBGE/FGV/Fipe — conferência contra fonte independente
+  // (e garante que cada slug aponta para a série SGS certa).
+  it.each([
+    ["ipca", 4.52],
+    ["inpc", 5.45],
+    ["ipca-e", 4.23],
+    ["igp-m", 23.14],
+    ["igp-di", 23.08],
+    ["ipc-fipe", 5.62],
+    ["incc-di", 8.81],
+    ["incc-m", 8.66],
+  ])("%s em 2020 = %s%%", (slug, pct) => {
+    expect(correctIn(100, "2020-01", "2020-12", all[slug]).percent).toBeCloseTo(pct, 1);
   });
 });
 
 describe("correct", () => {
-  // IPCA anual divulgado pelo IBGE — conferência contra fonte independente.
+  // IPCA anual divulgado pelo IBGE.
   it.each([
     ["2020", 4.52],
     ["2021", 10.06],
     ["2022", 5.79],
     ["2023", 4.62],
-  ])("ano cheio de %s = %s%%", (y, pct) => {
+  ])("IPCA de %s = %s%%", (y, pct) => {
     expect(correct(100, `${y}-01`, `${y}-12`).percent).toBeCloseTo(pct, 1);
   });
 
@@ -38,6 +75,11 @@ describe("correct", () => {
 
 describe("moedas", () => {
   it("usa a moeda vigente no dia 1º do mês", () => {
+    expect(currencyAt("1942-11").code).toBe("Cr$");
+    expect(currencyAt("1967-02").code).toBe("Cr$"); // cruzeiro novo só em 13/02
+    expect(currencyAt("1967-03").code).toBe("NCr$");
+    expect(currencyAt("1970-05").code).toBe("NCr$"); // cruzeiro de novo só em 15/05
+    expect(currencyAt("1970-06").code).toBe("Cr$");
     expect(currencyAt("1980-01").code).toBe("Cr$");
     expect(currencyAt("1986-02").code).toBe("Cr$"); // cruzado só em 28/02
     expect(currencyAt("1986-03").code).toBe("Cz$");
@@ -57,6 +99,12 @@ describe("moedas", () => {
     expect(c.corrected).toBeCloseTo(c.factor / 2.75e12, 12);
     expect(c.corrected).toBeGreaterThan(0.3);
     expect(c.corrected).toBeLessThan(0.4);
+  });
+
+  it("1944 → hoje passa pelas sete trocas", () => {
+    const c = correctIn(1, "1944-02", "2026-01", all["igp-di"]);
+    expect(c.reforms.map((r) => r.code)).toEqual(["NCr$", "Cr$", "Cz$", "NCz$", "Cr$", "CR$", "R$"]);
+    expect(c.divisor).toBe(2.75e15);
   });
 
   it("não converte dentro da mesma moeda", () => {

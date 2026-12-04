@@ -7,7 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "vitest run",
-    "update:ipca": "node scripts/update-ipca.ts",
+    "update:indices": "node scripts/update-indices.ts",
     "deploy": "astro build && wrangler deploy"
   },
   "engines": {

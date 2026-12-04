@@ -1,17 +1,12 @@
-// Correção monetária pelo IPCA — lógica pura, sem DOM (testada em ipca.test.ts).
+// Correção monetária por um índice de inflação — lógica pura, sem DOM e sem
+// imports de dados (testada em inflation.test.ts; também usada por scripts/).
 //
 // Convenção (a mesma da Calculadora do Cidadão do BCB): corrigir de A até B
 // aplica as variações de TODOS os meses entre A e B, inclusive os dois.
 // Ex.: jan/2020 → dez/2020 = IPCA cheio de 2020 (4,52%).
 
-import data from "../../data/ipca.json";
-
 export type Month = string; // "AAAA-MM"
 export type Series = readonly (readonly [Month, number])[];
-
-export const series: Series = data.months as unknown as Series;
-export const firstMonth: Month = series[0][0];
-export const lastMonth: Month = series[series.length - 1][0];
 
 export interface Currency {
   code: string;
@@ -24,11 +19,13 @@ export interface Currency {
   divisor: number;
 }
 
-// Padrões monetários desde 1980. Convenção: a moeda de um mês é a vigente no dia 1º.
+// Padrões monetários desde o cruzeiro (1942). Convenção: a moeda de um mês é a vigente no dia 1º.
 // Assim fev/1986 (cruzado a partir de 28/02) conta como Cr$ e jan/1989 (cruzado novo
 // a partir de 16/01) como Cz$.
 export const currencies: readonly Currency[] = [
-  { code: "Cr$", name: "cruzeiro", since: "1970-05-15", month: "1970-05", divisor: 1 },
+  { code: "Cr$", name: "cruzeiro", since: "1942-11-01", month: "1942-11", divisor: 1000 }, // réis → Cr$
+  { code: "NCr$", name: "cruzeiro novo", since: "1967-02-13", month: "1967-03", divisor: 1000 },
+  { code: "Cr$", name: "cruzeiro", since: "1970-05-15", month: "1970-06", divisor: 1 },
   { code: "Cz$", name: "cruzado", since: "1986-02-28", month: "1986-03", divisor: 1000 },
   { code: "NCz$", name: "cruzado novo", since: "1989-01-16", month: "1989-02", divisor: 1000 },
   { code: "Cr$", name: "cruzeiro", since: "1990-03-16", month: "1990-04", divisor: 1 },
@@ -51,7 +48,7 @@ export function reformsBetween(from: Month, to: Month): Currency[] {
 export interface Row {
   month: Month;
   rate: number; // % no mês
-  factor: number; // fator acumulado do IPCA desde o início até este mês (inclusive)
+  factor: number; // fator acumulado do índice desde o início até este mês (inclusive)
   currency: Currency; // moeda vigente no mês
   value: number; // valor corrigido até este mês, já convertido para `currency`
 }
@@ -64,7 +61,7 @@ export interface Correction {
   toCurrency: Currency;
   /** Valor corrigido na moeda de `to` (já com as trocas de moeda aplicadas). */
   corrected: number;
-  /** Fator do IPCA, sem conversão de moeda. */
+  /** Fator do índice, sem conversão de moeda. */
   factor: number;
   percent: number;
   /** Produto dos divisores das trocas de moeda no período. */
@@ -80,17 +77,17 @@ export function isMonth(s: string): s is Month {
   return MONTH_RE.test(s);
 }
 
-export class IpcaError extends Error {}
+export class InflationError extends Error {}
 
-export function correct(value: number, from: Month, to: Month, s: Series = series): Correction {
-  if (!Number.isFinite(value)) throw new IpcaError("Valor inválido.");
-  if (!isMonth(from) || !isMonth(to)) throw new IpcaError("Mês inválido.");
-  if (from > to) throw new IpcaError("O mês inicial deve ser anterior ou igual ao final.");
+export function correct(value: number, from: Month, to: Month, s: Series): Correction {
+  if (!Number.isFinite(value)) throw new InflationError("Valor inválido.");
+  if (!isMonth(from) || !isMonth(to)) throw new InflationError("Mês inválido.");
+  if (from > to) throw new InflationError("O mês inicial deve ser anterior ou igual ao final.");
 
   const first = s[0][0];
   const last = s[s.length - 1][0];
-  if (from < first) throw new IpcaError(`A série começa em ${formatMonth(first)}.`);
-  if (to > last) throw new IpcaError(`Último IPCA divulgado: ${formatMonth(last)}.`);
+  if (from < first) throw new InflationError(`A série começa em ${formatMonth(first)}.`);
+  if (to > last) throw new InflationError(`Último mês divulgado: ${formatMonth(last)}.`);
 
   const start = s.findIndex(([m]) => m === from);
   const end = s.findIndex(([m]) => m === to);

@@ -15,7 +15,7 @@ included, lives in this repo and is bundled at build time.
 ## Layout
 
 ```
-data/                  versioned datasets (e.g. ipca.json), one entry per line for clean diffs
+data/                  versioned datasets (e.g. indices/ipca.json), one entry per line for clean diffs
 scripts/update-*.ts    fetch/refresh a dataset (Node runs .ts natively)
 src/lib/<tool>.ts      pure logic + <tool>.test.ts
 src/pages/<tool>/      the tool's page (UI + small client script)
@@ -30,7 +30,7 @@ pnpm install
 pnpm dev            # http://localhost:4321
 pnpm test
 pnpm build          # → dist/
-pnpm update:ipca    # refresh data/ipca.json from BCB SGS 433
+pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:indices ipca igp-m)
 ```
 
 ## Adding a tool
@@ -44,7 +44,7 @@ pnpm update:ipca    # refresh data/ipca.json from BCB SGS 433
 
 | Dataset | Source | Refresh |
 |---|---|---|
-| `data/ipca.json` | BCB SGS 433 (IPCA monthly %, IBGE) | `.github/workflows/update-ipca.yml`, daily from the 9th to the 15th of each month; commits only when something changed |
+| `data/indices/*.json` | BCB SGS, monthly % of IPCA, INPC, IPCA-E (IBGE), IGP-M, IGP-DI, IPC-Brasil, INCC-DI, INCC-M (FGV), IPC-Fipe. Registry with SGS codes: `src/lib/indices.ts` | `.github/workflows/update-indices.yml`, daily; commits only when something changed |
 
 ## Deploy (one-time setup)
 

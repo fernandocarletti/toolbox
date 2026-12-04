@@ -8,9 +8,9 @@ export interface Tool {
 
 export const tools: Tool[] = [
   {
-    slug: "ipca",
-    name: "Correção pelo IPCA",
-    description: "Atualize um valor pela inflação oficial entre dois meses, com o detalhamento mês a mês.",
+    slug: "inflacao",
+    name: "Inflação",
+    description: "Corrija um valor por IPCA, INPC, IGP-M, INCC e outros índices entre dois meses, com o detalhamento mês a mês.",
     tags: ["finanças", "inflação"],
   },
 ];

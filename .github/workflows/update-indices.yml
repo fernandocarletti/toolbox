@@ -1,0 +1,29 @@
+# Busca os índices novos e commita data/indices/; o push dispara o deploy no Cloudflare.
+# Cada instituto divulga num dia diferente (IBGE ~10, FGV no fim do mês, Fipe no início),
+# então roda todo dia e só commita quando algo mudou.
+name: update-indices
+on:
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/update-indices.ts
+      - run: |
+          git diff --quiet data/ && exit 0
+          changed=$(git diff --name-only data/indices | xargs -n1 basename | sed 's/\.json$//' | paste -sd, -)
+          git config user.name "toolbox-bot"
+          git config user.email "toolbox-bot@users.noreply.github.com"
+          git add data/indices
+          git commit -m "data: update ${changed}"
+          git push
