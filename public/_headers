@@ -1,0 +1,8 @@
+# Assets com hash no nome (JS/CSS do Astro) são imutáveis.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Páginas mudam a cada deploy (ex.: IPCA novo todo mês); TTL curto.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

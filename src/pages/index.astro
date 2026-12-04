@@ -1,0 +1,31 @@
+---
+import Base from "../layouts/Base.astro";
+import { tools } from "../tools";
+---
+
+<Base title="toolbox" description="Ferramentas simples, rápidas e sem anúncios, que rodam no navegador.">
+  <h1>toolbox</h1>
+  <p class="lede">Ferramentas simples, rápidas e sem anúncios. Tudo roda no navegador.</p>
+
+  <ul class="tools">
+    {
+      tools.map((t) => (
+        <li>
+          <a class="card" href={`/${t.slug}/`}>
+            <strong>{t.name}</strong>
+            <span class="muted">{t.description}</span>
+            <span class="tags">{t.tags.map((tag) => <span>{tag}</span>)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Base>
+
+<style>
+  .tools { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .tools a { display: grid; gap: 4px; text-decoration: none; color: inherit; transition: border-color 0.15s; }
+  .tools a:hover { border-color: var(--accent); }
+  .tags { display: flex; gap: 6px; margin-top: 6px; }
+  .tags span { font-size: 0.75rem; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 99px; }
+</style>

@@ -1,0 +1,43 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  crumb?: string;
+}
+
+const { title, description, crumb } = Astro.props;
+const fullTitle = crumb ? `${title} · toolbox` : title;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="site">
+      <div class="wrap">
+        <a class="brand" href="/">toolbox</a>
+        {crumb && <span class="crumb">/ {crumb}</span>}
+      </div>
+    </header>
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="site">
+      <div class="wrap">
+        <slot name="footer" />
+        <p>Tudo roda no seu navegador. Nenhum dado digitado sai daqui.</p>
+      </div>
+    </footer>
+  </body>
+</html>

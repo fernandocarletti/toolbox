@@ -1,0 +1,198 @@
+---
+import Base from "../../layouts/Base.astro";
+import { firstMonth, lastMonth, formatMonth, REAL_START } from "../../lib/ipca";
+
+const years: number[] = [];
+for (let y = Number(lastMonth.slice(0, 4)); y >= Number(firstMonth.slice(0, 4)); y--) years.push(y);
+const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+---
+
+<Base
+  title="Correção pelo IPCA"
+  crumb="ipca"
+  description="Calculadora de correção monetária pelo IPCA, com detalhamento mês a mês. Série oficial desde 1980."
+>
+  <h1>Correção pelo IPCA</h1>
+  <p class="lede">
+    Atualize um valor pela inflação oficial. Último IPCA disponível: <strong>{formatMonth(lastMonth)}</strong>.
+  </p>
+
+  <form id="form" class="card" novalidate>
+    <div class="field value">
+      <label for="value">Valor</label>
+      <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1.000,00" />
+    </div>
+    {
+      (["from", "to"] as const).map((k) => (
+        <fieldset class="field">
+          <legend>{k === "from" ? "De" : "Até"}</legend>
+          <div class="pair">
+            <select id={`${k}-m`} aria-label="Mês">
+              {monthNames.map((n, i) => (
+                <option value={String(i + 1).padStart(2, "0")}>{n}</option>
+              ))}
+            </select>
+            <select id={`${k}-y`} aria-label="Ano">
+              {years.map((y) => (
+                <option value={y}>{y}</option>
+              ))}
+            </select>
+          </div>
+        </fieldset>
+      ))
+    }
+  </form>
+
+  <section id="result" aria-live="polite">
+    <div class="summary card">
+      <div>
+        <span class="label">Valor corrigido</span>
+        <span id="corrected" class="big num">—</span>
+      </div>
+      <dl>
+        <div><dt>Inflação no período</dt><dd id="percent" class="num">—</dd></div>
+        <div><dt>Fator</dt><dd id="factor" class="num">—</dd></div>
+        <div><dt>Meses</dt><dd id="months" class="num">—</dd></div>
+      </dl>
+      <p id="error" class="error" hidden></p>
+      <p id="currency-note" class="muted small" hidden>
+        Valores anteriores a {formatMonth(REAL_START)} estão na moeda da época (cruzeiro, cruzado etc.); a correção
+        usa apenas o índice, sem conversão de moeda.
+      </p>
+      <button id="share" type="button">Copiar link</button>
+    </div>
+
+    <h2>Mês a mês</h2>
+    <div id="years"></div>
+  </section>
+
+  <Fragment slot="footer">
+    <p>
+      Fonte: IPCA/IBGE, série 433 do <a href="https://www3.bcb.gov.br/sgspub/">SGS do Banco Central</a>. A correção
+      inclui o mês inicial e o final, como na Calculadora do Cidadão do BCB.
+    </p>
+  </Fragment>
+</Base>
+
+<script>
+  import { byYear, correct, formatMonth, IpcaError, lastMonth, parseAmount, REAL_START, type Month } from "../../lib/ipca";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const value = $<HTMLInputElement>("value");
+  const sel = {
+    from: [$<HTMLSelectElement>("from-m"), $<HTMLSelectElement>("from-y")],
+    to: [$<HTMLSelectElement>("to-m"), $<HTMLSelectElement>("to-y")],
+  } as const;
+
+  const brl = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fac = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+
+  const getMonth = (k: "from" | "to"): Month => `${sel[k][1].value}-${sel[k][0].value}`;
+  const setMonth = (k: "from" | "to", m: Month) => {
+    sel[k][1].value = m.slice(0, 4);
+    sel[k][0].value = m.slice(5, 7);
+  };
+
+  // Estado inicial: URL (?v=&de=&ate=) ou padrão (últimos 5 anos até o último IPCA).
+  const q = new URLSearchParams(location.search);
+  const defFrom = `${Number(lastMonth.slice(0, 4)) - 5}-${lastMonth.slice(5)}`;
+  setMonth("from", /^\d{4}-\d{2}$/.test(q.get("de") ?? "") ? q.get("de")! : defFrom);
+  setMonth("to", /^\d{4}-\d{2}$/.test(q.get("ate") ?? "") ? q.get("ate")! : lastMonth);
+  if (q.get("v")) value.value = brl.format(Number(q.get("v")));
+
+  function render() {
+    const err = $("error");
+    const v = parseAmount(value.value);
+    const from = getMonth("from");
+    const to = getMonth("to");
+    try {
+      if (Number.isNaN(v)) throw new IpcaError("Digite um valor, ex.: 1.234,56");
+      const c = correct(v, from, to);
+      err.hidden = true;
+      $("corrected").textContent = brl.format(c.corrected);
+      $("percent").textContent = `${pct.format(c.percent)}%`;
+      $("factor").textContent = fac.format(c.factor);
+      $("months").textContent = String(c.months);
+      $("currency-note").hidden = from >= REAL_START;
+
+      const groups = byYear(c.rows);
+      $("years").replaceChildren(
+        ...groups.map((g, i) => {
+          const d = document.createElement("details");
+          d.open = groups.length <= 2 || i === groups.length - 1;
+          d.innerHTML = `<summary><span>${g.year}</span><span class="num">${pct.format(g.percent)}%</span></summary>
+            <table><thead><tr><th>Mês</th><th>IPCA</th><th>Acumulado</th><th>Valor</th></tr></thead><tbody>${g.rows
+              .map(
+                (r) =>
+                  `<tr><td>${formatMonth(r.month)}</td><td class="num">${pct.format(r.rate)}%</td><td class="num">${pct.format((r.factor - 1) * 100)}%</td><td class="num">${brl.format(v * r.factor)}</td></tr>`,
+              )
+              .join("")}</tbody></table>`;
+          return d;
+        }),
+      );
+
+      const p = new URLSearchParams({ v: String(v), de: from, ate: to });
+      history.replaceState(null, "", `?${p}`);
+    } catch (e) {
+      if (!(e instanceof IpcaError)) throw e;
+      err.textContent = e.message;
+      err.hidden = false;
+      for (const id of ["corrected", "percent", "factor", "months"]) $(id).textContent = "—";
+      $("years").replaceChildren();
+    }
+  }
+
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  value.addEventListener("blur", () => {
+    const v = parseAmount(value.value);
+    if (!Number.isNaN(v)) value.value = brl.format(v);
+  });
+  $("share").addEventListener("click", async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    await navigator.clipboard.writeText(location.href);
+    b.textContent = "Link copiado";
+    setTimeout(() => (b.textContent = "Copiar link"), 1500);
+  });
+  render();
+</script>
+
+<style>
+  form { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; padding: 0; }
+  .pair { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; }
+  select {
+    font: inherit; color: inherit; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 8px; width: 100%;
+  }
+  @media (max-width: 600px) {
+    form { grid-template-columns: 1fr 1fr; }
+    .value { grid-column: 1 / -1; }
+  }
+
+  .summary { display: grid; gap: 14px; }
+  .label { display: block; font-size: 0.875rem; color: var(--muted); }
+  .big { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; color: var(--accent); }
+  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+  dt { font-size: 0.8125rem; color: var(--muted); }
+  dd { margin: 0; font-size: 1.0625rem; }
+  .small { font-size: 0.875rem; margin: 0; }
+  button {
+    justify-self: start; font: inherit; font-size: 0.875rem; cursor: pointer;
+    background: transparent; color: var(--accent); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px;
+  }
+  button:hover { border-color: var(--accent); }
+
+  h2 { font-size: 1.125rem; margin: 32px 0 12px; }
+  #years :global(details) { border-bottom: 1px solid var(--border); }
+  #years :global(summary) {
+    display: flex; justify-content: space-between; padding: 10px 4px; cursor: pointer; font-weight: 500;
+  }
+  #years :global(table) { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 0.9375rem; }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 4px; }
+  #years :global(td) { text-align: right; padding: 4px; border-top: 1px solid var(--border); }
+  #years :global(th:first-child), #years :global(td:first-child) { text-align: left; }
+</style>

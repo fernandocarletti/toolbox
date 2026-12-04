@@ -1,0 +1,22 @@
+{
+  "name": "toolbox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vitest run",
+    "update:ipca": "node scripts/update-ipca.ts",
+    "deploy": "astro build && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "astro": "^7.4.14",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  }
+}
