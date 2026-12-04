@@ -6,5 +6,6 @@ export default defineConfig({
   trailingSlash: "ignore",
   redirects: {
     "/conversores": "/conversores/json-yaml/",
+    "/data-hora": "/data-hora/timestamp/",
   },
 });

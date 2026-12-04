@@ -20,6 +20,8 @@ scripts/update-*.ts    fetch/refresh a dataset (Node runs .ts natively)
 src/lib/<tool>.ts      pure logic + <tool>.test.ts
 src/pages/<tool>/      the tool's page (UI + small client script)
 src/lib/converters/    converters: registry (metadata), one module per converter, tests
+src/lib/datetime/      time zones (Intl only), calendar + BR holidays, timestamp parsing, meeting grid
+src/components/datetime/  the three date tools (timestamp, diferença, fusos)
 src/components/        shared UI (Picker: dropdown with a description per option)
 src/tools.ts           catalog shown on the home page
 public/_headers        Cloudflare cache headers
@@ -46,6 +48,7 @@ pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:
 
 | Dataset | Source | Refresh |
 |---|---|---|
+| `data/cities.json` | Curated list of cities (pt-BR name, country, IANA zone) for the time-zone tools | by hand |
 | `data/indices/*.json` | Monthly %. Brazil from BCB SGS: IPCA, IPCA-15, INPC, IPCA-E (IBGE), IGP-M, IGP-DI, IGP-10, IPC-Brasil, INCC-DI, INCC-M (FGV), IPC-Fipe. US: CPI-U from the BLS public API (series CUUR0000SA0). Euro area: HICP from Eurostat (`prc_hicp_minr`). CPI-U and HICP come as index levels and are converted. Registry with sources: `src/lib/indices.ts` | `.github/workflows/update-indices.yml`, daily; commits only when something changed |
 
 ## Deploy (one-time setup)

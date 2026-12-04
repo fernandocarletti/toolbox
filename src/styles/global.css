@@ -28,6 +28,9 @@
 
 * { box-sizing: border-box; }
 
+/* um display: grid/flex de componente não pode vencer o atributo hidden */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   background: var(--bg);

@@ -1,0 +1,427 @@
+---
+// Fusos para marcar reunião. Estado na URL (para mandar aos participantes):
+// ?c=America/Sao_Paulo,São Paulo,9,18&c=Europe/Lisbon,Lisboa,9,18&d=2026-12-09&h=11
+// Sem ?c=, usa a última lista desta pessoa (localStorage) ou a cidade do navegador.
+---
+
+<div class="zones">
+  <div class="card form">
+    <div class="row">
+      <div class="field">
+        <label for="tz-date">Data</label>
+        <div class="with-btn">
+          <input type="date" id="tz-date" />
+          <button type="button" id="tz-today">Hoje</button>
+        </div>
+      </div>
+      <div class="field grow">
+        <label for="tz-add">Adicionar cidade ou fuso</label>
+        <div class="with-btn">
+          <input id="tz-add" autocomplete="off" spellcheck="false" placeholder="Lisboa, Nova York, Tóquio, Europe/Berlin…" />
+          <button type="button" id="tz-add-btn">Adicionar</button>
+        </div>
+        <span id="tz-add-error" class="error small" hidden></span>
+      </div>
+    </div>
+
+    <ul id="tz-places" class="places"></ul>
+  </div>
+
+  <div class="card grid-card">
+    <div class="grid-wrap">
+      <table id="tz-grid" class="grid"></table>
+    </div>
+    <div class="legend small muted">
+      <span><i class="k work"></i> expediente</span>
+      <span><i class="k edge"></i> até 2 h antes ou depois</span>
+      <span><i class="k night"></i> fora de hora</span>
+      <span><i class="k best"></i> todos no expediente</span>
+    </div>
+  </div>
+
+  <div class="card pick" aria-live="polite">
+    <p id="tz-summary" class="summary">Clique numa hora da grade para escolher o horário da reunião.</p>
+    <div class="pick-actions">
+      <button type="button" id="tz-copy" disabled>Copiar horário</button>
+      <button type="button" id="tz-link">Copiar link</button>
+    </div>
+  </div>
+  <p class="muted small">
+    O horário de verão de cada lugar é aplicado automaticamente para a data escolhida. A grade segue o dia no fuso da primeira
+    cidade; use ↑ para trocar a referência.
+  </p>
+</div>
+
+<script>
+  import { formatYMD, parseYMD, type YMD } from "../../lib/datetime/calendar";
+  import { DEFAULT_HOURS, dayGrid, decodePlace, encodePlace, offsetLabel, summary, type Place, type Slot } from "../../lib/datetime/meeting";
+  import { pad2, wallAt } from "../../lib/datetime/tz";
+  import { localCity, resolveZone, zoneDatalistId } from "../../scripts/zone-input";
+
+  const root = document.querySelector<HTMLElement>('[data-tool="fusos"]')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const dateIn = $<HTMLInputElement>("tz-date");
+  const addIn = $<HTMLInputElement>("tz-add");
+  addIn.setAttribute("list", zoneDatalistId());
+  const STORE = "toolbox.fusos.places.v1";
+
+  let places: Place[] = [];
+  let date: YMD;
+  let selected: number | null = null; // índice da coluna
+  let slots: Slot[] = [];
+
+  const todayIn = (tz: string): YMD => {
+    const w = wallAt(Date.now(), tz);
+    return { y: w.year, m: w.month, d: w.day };
+  };
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(places.map(encodePlace)));
+    } catch {
+      /* armazenamento bloqueado: só não lembra */
+    }
+  }
+
+  function syncUrl() {
+    if (root.hidden) return;
+    const q = new URLSearchParams();
+    for (const p of places) q.append("c", encodePlace(p));
+    q.set("d", formatYMD(date));
+    if (selected !== null) q.set("h", String(selected));
+    const url = `${location.pathname}?${q}`;
+    if (url !== location.pathname + location.search) history.replaceState(null, "", url);
+  }
+
+  function hourOptions(sel: HTMLSelectElement, from: number, to: number, value: number) {
+    for (let h = from; h <= to; h++) sel.add(new Option(`${pad2(h)}h`, String(h), false, h === value));
+  }
+
+  function renderPlaces() {
+    const ul = $("tz-places");
+    const now = Date.now();
+    ul.replaceChildren(
+      ...places.map((p, i) => {
+        const li = document.createElement("li");
+        const info = document.createElement("div");
+        info.className = "info";
+        const name = document.createElement("strong");
+        name.textContent = p.name;
+        const meta = document.createElement("span");
+        meta.className = "muted small";
+        const w = wallAt(now, p.tz);
+        meta.textContent = `${offsetLabel(now, p.tz)} · agora ${pad2(w.hour)}:${pad2(w.minute)}${i === 0 ? " · referência" : ""}`;
+        info.append(name, meta);
+
+        const hours = document.createElement("label");
+        hours.className = "hours small";
+        hours.append("Expediente ");
+        const s = document.createElement("select");
+        s.setAttribute("aria-label", `Início do expediente em ${p.name}`);
+        hourOptions(s, 0, 23, p.start);
+        const e = document.createElement("select");
+        e.setAttribute("aria-label", `Fim do expediente em ${p.name}`);
+        hourOptions(e, 1, 24, p.end);
+        s.addEventListener("change", () => update(i, { start: Number(s.value) }));
+        e.addEventListener("change", () => update(i, { end: Number(e.value) }));
+        hours.append(s, " às ", e);
+
+        const actions = document.createElement("div");
+        actions.className = "row-actions";
+        if (i > 0) {
+          const up = document.createElement("button");
+          up.type = "button";
+          up.textContent = "↑";
+          up.title = "Subir (a primeira cidade é a referência da grade)";
+          up.setAttribute("aria-label", `Subir ${p.name}`);
+          up.addEventListener("click", () => move(i, i - 1));
+          actions.append(up);
+        }
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "✕";
+        rm.title = "Remover";
+        rm.setAttribute("aria-label", `Remover ${p.name}`);
+        rm.addEventListener("click", () => remove(i));
+        actions.append(rm);
+
+        li.append(info, hours, actions);
+        return li;
+      }),
+    );
+  }
+
+  function renderGrid() {
+    slots = dayGrid(date, places);
+    if (selected !== null && selected >= slots.length) selected = null;
+    const table = $("tz-grid");
+    if (!places.length) {
+      table.replaceChildren();
+      return;
+    }
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    const corner = document.createElement("th");
+    corner.className = "corner";
+    corner.textContent = places[0].name;
+    hr.append(corner);
+    slots.forEach((sl, i) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      const b = document.createElement("button");
+      b.type = "button";
+      const c = sl.cells[0];
+      b.textContent = pad2(c.hour);
+      b.setAttribute("aria-label", `${pad2(c.hour)}:${pad2(c.minute)} em ${places[0].name}`);
+      b.setAttribute("aria-pressed", String(selected === i));
+      b.addEventListener("click", () => select(i));
+      th.append(b);
+      if (sl.allWork) th.classList.add("best");
+      if (selected === i) th.classList.add("sel");
+      hr.append(th);
+    });
+    thead.append(hr);
+    const tbody = document.createElement("tbody");
+    places.forEach((p, r) => {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = p.name;
+      tr.append(th);
+      slots.forEach((sl, i) => {
+        const c = sl.cells[r];
+        const td = document.createElement("td");
+        td.className = c.kind + (sl.allWork ? " best" : "") + (selected === i ? " sel" : "");
+        td.textContent = c.minute ? `${pad2(c.hour)}:${pad2(c.minute)}` : pad2(c.hour);
+        if (c.dayShift) {
+          const sup = document.createElement("sup");
+          sup.textContent = c.dayShift > 0 ? `+${c.dayShift}` : String(c.dayShift);
+          sup.title = c.dayShift > 0 ? "dia seguinte" : "dia anterior";
+          td.append(sup);
+        }
+        td.addEventListener("click", () => select(i));
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+    table.replaceChildren(thead, tbody);
+  }
+
+  function renderSummary() {
+    const p = $("tz-summary");
+    const copy = $<HTMLButtonElement>("tz-copy");
+    if (selected === null || !slots[selected]) {
+      p.textContent = places.length ? "Clique numa hora da grade para escolher o horário da reunião." : "Adicione as cidades dos participantes.";
+      copy.disabled = true;
+      return;
+    }
+    p.textContent = summary(slots[selected].epochMs, places);
+    copy.disabled = false;
+  }
+
+  function render() {
+    renderPlaces();
+    renderGrid();
+    renderSummary();
+    syncUrl();
+  }
+
+  /**
+   * Rola a grade para deixar no centro o horário escolhido ou, sem escolha, o meio do
+   * expediente da cidade de referência. Chamado quando a grade muda de "cara" (data,
+   * cidades, abrir a ferramenta), não a cada clique, para não pular enquanto se escolhe.
+   */
+  function centerGrid() {
+    const wrap = root.querySelector<HTMLElement>(".grid-wrap");
+    if (!wrap || root.hidden || !slots.length) return;
+    let col = selected;
+    if (col === null) {
+      const p = places[0];
+      const end = p.end > p.start ? p.end : p.end + 24;
+      const mid = ((p.start + end) / 2) % 24;
+      col = slots.findIndex((sl) => sl.cells[0].hour + sl.cells[0].minute / 60 >= Math.floor(mid));
+      if (col < 0) col = Math.floor(slots.length / 2);
+    }
+    const cell = wrap.querySelectorAll<HTMLElement>("thead th")[col + 1];
+    const sticky = wrap.querySelector<HTMLElement>("thead th.corner");
+    if (!cell) return;
+    // centro da área visível, descontando a coluna fixa dos nomes
+    const visible = wrap.clientWidth - (sticky?.offsetWidth ?? 0);
+    wrap.scrollLeft = Math.max(0, cell.offsetLeft + cell.offsetWidth / 2 - (sticky?.offsetWidth ?? 0) - visible / 2);
+  }
+
+  function update(i: number, patch: Partial<Place>) {
+    places[i] = { ...places[i], ...patch };
+    save();
+    render();
+    if (i === 0) centerGrid();
+  }
+  function move(from: number, to: number) {
+    const [p] = places.splice(from, 1);
+    places.splice(to, 0, p);
+    selected = null; // as colunas mudam de referência
+    save();
+    render();
+    centerGrid();
+  }
+  function remove(i: number) {
+    places.splice(i, 1);
+    if (i === 0) selected = null;
+    save();
+    render();
+  }
+  function select(i: number) {
+    selected = selected === i ? null : i;
+    renderGrid();
+    renderSummary();
+    syncUrl();
+  }
+
+  function add() {
+    const err = $("tz-add-error");
+    const c = resolveZone(addIn.value);
+    if (!c) {
+      err.textContent = "Não encontrei essa cidade ou fuso. Escolha uma das sugestões.";
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+    if (!places.some((p) => p.tz === c.tz && p.name === c.name)) {
+      places.push({ name: c.name, tz: c.tz, ...DEFAULT_HOURS });
+      save();
+    }
+    addIn.value = "";
+    render();
+    centerGrid();
+  }
+
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const fromUrl = q.getAll("c").map(decodePlace).filter((p): p is Place => p !== null);
+    if (fromUrl.length) places = fromUrl;
+    else {
+      let stored: Place[] = [];
+      try {
+        stored = (JSON.parse(localStorage.getItem(STORE) ?? "[]") as string[]).map(decodePlace).filter((p): p is Place => p !== null);
+      } catch {
+        stored = [];
+      }
+      if (stored.length) places = stored;
+      else {
+        const me = localCity();
+        places = [{ name: me.name, tz: me.tz, ...DEFAULT_HOURS }];
+      }
+    }
+    date = parseYMD(q.get("d") ?? "") ?? todayIn(places[0]?.tz ?? "UTC");
+    dateIn.value = formatYMD(date);
+    const h = Number(q.get("h"));
+    selected = q.has("h") && Number.isInteger(h) && h >= 0 ? h : null;
+    render();
+    centerGrid();
+  }
+
+  dateIn.addEventListener("input", () => {
+    const d = parseYMD(dateIn.value);
+    if (!d) return;
+    date = d;
+    render();
+    centerGrid();
+  });
+  $("tz-today").addEventListener("click", () => {
+    date = todayIn(places[0]?.tz ?? "UTC");
+    dateIn.value = formatYMD(date);
+    render();
+    centerGrid();
+  });
+  $("tz-add-btn").addEventListener("click", add);
+  addIn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      add();
+    }
+  });
+  // escolher uma sugestão do datalist dispara "change": já adiciona
+  addIn.addEventListener("change", () => {
+    if (resolveZone(addIn.value)) add();
+  });
+  $("tz-copy").addEventListener("click", async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    await navigator.clipboard.writeText($("tz-summary").textContent!);
+    b.textContent = "Copiado";
+    setTimeout(() => (b.textContent = "Copiar horário"), 1200);
+  });
+  $("tz-link").addEventListener("click", async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    await navigator.clipboard.writeText(location.href);
+    b.textContent = "Link copiado";
+    setTimeout(() => (b.textContent = "Copiar link"), 1200);
+  });
+  root.addEventListener("tool-activate", (e) => {
+    if ((e as CustomEvent).detail?.restore) loadFromUrl();
+    else {
+      syncUrl();
+      centerGrid(); // escondida, a grade não tem largura: centraliza ao aparecer
+    }
+  });
+
+  loadFromUrl();
+</script>
+
+<style>
+  .zones { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .form { display: grid; gap: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; }
+  .grow { flex: 1 1 280px; }
+  .with-btn { display: flex; gap: 6px; align-items: center; }
+  .places { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .places :global(li) {
+    display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+    padding: 8px 0; border-top: 1px solid var(--border);
+  }
+  .places :global(.info) { display: grid; }
+  .places :global(.hours) { color: var(--muted); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .places :global(.hours select) { padding: 3px 4px; }
+  .places :global(.row-actions) { display: flex; gap: 4px; }
+  @media (max-width: 600px) {
+    .places :global(li) { grid-template-columns: 1fr auto; }
+    .places :global(.hours) { grid-column: 1 / -1; grid-row: 2; }
+  }
+
+  .grid-card { padding: 12px 0 12px 12px; }
+  .grid-wrap { overflow-x: auto; padding-right: 12px; }
+  .grid { border-collapse: separate; border-spacing: 2px; font-size: 0.8125rem; }
+  .grid :global(th[scope="row"]), .grid :global(.corner) {
+    position: sticky; left: 0; z-index: 1; background: var(--surface);
+    text-align: left; font-weight: 500; padding: 4px 10px 4px 2px; white-space: nowrap; max-width: 150px;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .grid :global(.corner) { color: var(--muted); font-weight: 400; font-size: 0.75rem; }
+  .grid :global(thead th button) {
+    width: 100%; min-width: 34px; padding: 2px 0; font-family: var(--mono); font-size: 0.75rem;
+    color: var(--muted); border-color: transparent;
+  }
+  .grid :global(thead th.best button) { color: var(--accent); font-weight: 600; }
+  .grid :global(thead th.sel button) { background: var(--accent); color: var(--bg); }
+  .grid :global(td) {
+    min-width: 34px; height: 32px; text-align: center; font-family: var(--mono); border-radius: 5px;
+    cursor: pointer; position: relative; user-select: none;
+  }
+  .grid :global(td sup) { font-size: 0.625rem; margin-left: 1px; opacity: 0.8; }
+  .grid :global(td.work) { background: var(--accent); color: var(--bg); }
+  .grid :global(td.edge) { background: var(--accent-soft); color: var(--text); }
+  .grid :global(td.night) { background: var(--bg); color: var(--muted); }
+  .grid :global(td.best) { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--text) 35%, transparent); }
+  .grid :global(td.sel) { outline: 2px solid var(--text); outline-offset: 0; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; padding-right: 12px; }
+  .k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; border: 1px solid var(--border); }
+  .k.work { background: var(--accent); }
+  .k.edge { background: var(--accent-soft); }
+  .k.night { background: var(--bg); }
+  .k.best { background: transparent; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--text) 35%, transparent); }
+
+  .pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .summary { margin: 0; font-weight: 500; white-space: pre-line; font-variant-numeric: tabular-nums; }
+  .pick { align-items: flex-start; }
+  .pick-actions { display: flex; gap: 6px; }
+</style>

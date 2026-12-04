@@ -1,0 +1,219 @@
+---
+// Conversor de timestamp. Estado na URL: ?t=<entrada>&tz=<fuso IANA> (datas não são
+// sensíveis como o texto dos conversores, e o link serve para mostrar um instante).
+---
+
+<div class="ts">
+  <div class="card now">
+    <span class="muted">Agora</span>
+    <code id="ts-now" class="num">—</code>
+    <button type="button" id="ts-now-copy">Copiar</button>
+    <button type="button" id="ts-now-use">Usar</button>
+  </div>
+
+  <div class="card form">
+    <div class="tabs" role="tablist" aria-label="Modo">
+      <button type="button" role="tab" id="ts-tab-one" aria-selected="true">Um valor</button>
+      <button type="button" role="tab" id="ts-tab-list" aria-selected="false">Lista (um por linha)</button>
+    </div>
+    <div class="row">
+      <div class="field grow" id="ts-one-field">
+        <label for="ts-input">Timestamp ou data</label>
+        <input id="ts-input" autocomplete="off" spellcheck="false" placeholder="1733340600, 2026-12-04T19:30, 04/12/2026 19:30, agora" />
+      </div>
+      <div class="field zone">
+        <label for="ts-zone">Fuso</label>
+        <input id="ts-zone" autocomplete="off" spellcheck="false" />
+      </div>
+    </div>
+    <p id="ts-read" class="muted small"></p>
+    <p id="ts-error" class="error small" hidden></p>
+
+    <div id="ts-list" class="list" hidden>
+      <div>
+        <label for="ts-list-in">Entrada</label>
+        <textarea id="ts-list-in" spellcheck="false" placeholder="1733340600&#10;1733344200000&#10;2026-12-04T19:30:00Z"></textarea>
+      </div>
+      <div>
+        <label for="ts-list-out">Data no fuso (ISO 8601)</label>
+        <textarea id="ts-list-out" readonly></textarea>
+      </div>
+    </div>
+  </div>
+
+  <table class="formats card" id="ts-formats" hidden>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+  import { convertLine, formatsFor, kindLabel, parseInstant } from "../../lib/datetime/timestamp";
+  import { formatOffset, offsetMinutes } from "../../lib/datetime/tz";
+  import { localCity, resolveZone, zoneDatalistId, zoneLabel } from "../../scripts/zone-input";
+  import type { City } from "../../lib/datetime/meeting";
+
+  const root = document.querySelector<HTMLElement>('[data-tool="timestamp"]')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLInputElement>("ts-input");
+  const zoneIn = $<HTMLInputElement>("ts-zone");
+  const listIn = $<HTMLTextAreaElement>("ts-list-in");
+  const listOut = $<HTMLTextAreaElement>("ts-list-out");
+  zoneIn.setAttribute("list", zoneDatalistId());
+
+  let zone: City = localCity();
+  let mode: "one" | "list" = "one";
+
+  async function copy(text: string, btn: HTMLButtonElement) {
+    await navigator.clipboard.writeText(text);
+    const old = btn.textContent;
+    btn.textContent = "Copiado";
+    setTimeout(() => (btn.textContent = old), 1200);
+  }
+
+  function syncUrl() {
+    if (root.hidden) return;
+    const q = new URLSearchParams();
+    if (mode === "one" && input.value.trim()) q.set("t", input.value.trim());
+    if (zone.tz !== localCity().tz) q.set("tz", zone.tz);
+    const url = `${location.pathname}${q.size ? `?${q}` : ""}`;
+    if (url !== location.pathname + location.search) history.replaceState(null, "", url);
+  }
+
+  function render() {
+    const now = Date.now();
+    const err = $("ts-error");
+    const read = $("ts-read");
+    const table = $("ts-formats");
+    if (mode === "list") {
+      listOut.value = listIn.value
+        .split("\n")
+        .map((l) => convertLine(l, zone.tz, now))
+        .join("\n");
+      table.hidden = true;
+      err.hidden = true;
+      read.textContent = `Datas sem fuso no texto são lidas em ${zone.name} (${formatOffset(offsetMinutes(now, zone.tz))}).`;
+      syncUrl();
+      return;
+    }
+    const text = input.value.trim();
+    if (!text) {
+      table.hidden = true;
+      err.hidden = true;
+      read.textContent = "";
+      syncUrl();
+      return;
+    }
+    const r = parseInstant(text, zone.tz, now);
+    if (!r.ok) {
+      err.textContent = r.error;
+      err.hidden = false;
+      table.hidden = true;
+      read.textContent = "";
+      syncUrl();
+      return;
+    }
+    err.hidden = true;
+    const p = r.value;
+    read.textContent =
+      `Lido como ${kindLabel[p.kind]}` +
+      (p.usedZone ? `, no fuso de ${zone.name} (${formatOffset(offsetMinutes(p.epochMs, zone.tz))}), porque o texto não diz o fuso.` : ".");
+    const body = table.querySelector("tbody")!;
+    body.replaceChildren(
+      ...formatsFor(p.epochMs, zone.tz, now).map((row) => {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = row.key === "iso-zone" || row.key === "long-zone" ? `${row.label} (${zone.name})` : row.label;
+        const td = document.createElement("td");
+        const code = document.createElement("code");
+        code.textContent = row.value;
+        td.append(code);
+        const tdBtn = document.createElement("td");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "Copiar";
+        b.addEventListener("click", () => copy(row.value, b));
+        tdBtn.append(b);
+        tr.append(th, td, tdBtn);
+        return tr;
+      }),
+    );
+    table.hidden = false;
+    syncUrl();
+  }
+
+  function setMode(m: "one" | "list") {
+    mode = m;
+    $("ts-tab-one").setAttribute("aria-selected", String(m === "one"));
+    $("ts-tab-list").setAttribute("aria-selected", String(m === "list"));
+    $("ts-one-field").hidden = m === "list";
+    $("ts-list").hidden = m === "one";
+    render();
+  }
+
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const z = q.get("tz") && resolveZone(q.get("tz")!);
+    zone = z || localCity();
+    zoneIn.value = zoneLabel(zone);
+    input.value = q.get("t") ?? "";
+    render();
+  }
+
+  // relógio
+  const tick = () => ($("ts-now").textContent = String(Math.floor(Date.now() / 1000)));
+  tick();
+  setInterval(() => {
+    tick();
+    if (mode === "one" && /^(agora|now)$/i.test(input.value.trim())) render();
+  }, 1000);
+  $("ts-now-copy").addEventListener("click", (e) => copy($("ts-now").textContent!, e.currentTarget as HTMLButtonElement));
+  $("ts-now-use").addEventListener("click", () => {
+    setMode("one");
+    input.value = $("ts-now").textContent!;
+    render();
+  });
+
+  input.addEventListener("input", render);
+  listIn.addEventListener("input", render);
+  zoneIn.addEventListener("change", () => {
+    const z = resolveZone(zoneIn.value);
+    if (z) zone = z;
+    zoneIn.value = zoneLabel(zone);
+    render();
+  });
+  zoneIn.addEventListener("focus", () => zoneIn.select());
+  $("ts-tab-one").addEventListener("click", () => setMode("one"));
+  $("ts-tab-list").addEventListener("click", () => setMode("list"));
+  root.addEventListener("tool-activate", (e) => ((e as CustomEvent).detail?.restore ? loadFromUrl() : syncUrl()));
+
+  loadFromUrl();
+</script>
+
+<style>
+  .ts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .now { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
+  .now code { font-size: 1.25rem; font-family: var(--mono); color: var(--accent); }
+  .form { display: grid; gap: 12px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .grow { flex: 2 1 280px; }
+  .zone { flex: 1 1 220px; }
+  .list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .list textarea {
+    width: 100%; min-height: 220px; resize: vertical; font: 0.875rem/1.5 var(--mono); color: var(--text);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; white-space: pre; overflow-x: auto;
+  }
+  .formats { width: 100%; border-collapse: separate; border-spacing: 0; padding: 4px 0; }
+  .formats :global(th) { text-align: left; font-weight: 400; color: var(--muted); font-size: 0.875rem; padding: 8px 16px; vertical-align: top; width: 34%; }
+  .formats :global(td) { padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+  .formats :global(tr:first-child td), .formats :global(tr:first-child th) { border-top: 0; }
+  .formats :global(th) { border-top: 1px solid var(--border); }
+  .formats :global(code) { font-family: var(--mono); font-size: 0.9rem; word-break: break-word; }
+  .formats :global(td:last-child) { width: 1%; text-align: right; padding-right: 16px; }
+  @media (max-width: 600px) {
+    .list { grid-template-columns: 1fr; }
+    .formats :global(tr) { display: grid; grid-template-columns: 1fr auto; padding: 6px 12px; border-top: 1px solid var(--border); }
+    .formats :global(tr:first-child) { border-top: 0; }
+    .formats :global(th) { grid-column: 1 / -1; width: auto; padding: 4px 0 0; border: 0; }
+    .formats :global(td) { border: 0; padding: 2px 0 6px; }
+  }
+</style>

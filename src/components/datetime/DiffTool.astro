@@ -1,0 +1,277 @@
+---
+// Diferença entre datas e soma de prazos. Estado na URL:
+// entre: ?a=2026-01-01&b=2026-12-31&cal=national
+// somar: ?modo=somar&a=2026-12-04&n=15&u=bd&cal=national
+---
+
+<div class="diff">
+  <div class="card form">
+    <div class="tabs" role="tablist" aria-label="Modo">
+      <button type="button" role="tab" id="df-tab-between" aria-selected="true">Entre datas</button>
+      <button type="button" role="tab" id="df-tab-add" aria-selected="false">Somar ou subtrair</button>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="df-a" id="df-a-label">Data inicial</label>
+        <div class="with-btn">
+          <input type="date" id="df-a" />
+          <button type="button" data-today="df-a">Hoje</button>
+        </div>
+      </div>
+      <div class="field" id="df-b-field">
+        <label for="df-b">Data final</label>
+        <div class="with-btn">
+          <input type="date" id="df-b" />
+          <button type="button" data-today="df-b">Hoje</button>
+        </div>
+      </div>
+      <div class="field" id="df-n-field" hidden>
+        <label for="df-n">Quantidade</label>
+        <div class="with-btn">
+          <select id="df-sign" aria-label="Somar ou subtrair">
+            <option value="1">+</option>
+            <option value="-1">−</option>
+          </select>
+          <input type="number" id="df-n" min="0" max="100000" step="1" value="15" inputmode="numeric" />
+          <select id="df-unit" aria-label="Unidade">
+            <option value="bd">dias úteis</option>
+            <option value="d">dias corridos</option>
+            <option value="w">semanas</option>
+            <option value="m">meses</option>
+            <option value="y">anos</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="df-cal">Dias úteis</label>
+      <select id="df-cal">
+        <option value="national">Sem sábados, domingos e feriados nacionais</option>
+        <option value="bank">Calendário bancário (também Carnaval e Corpus Christi)</option>
+        <option value="weekdays">Só sem sábados e domingos</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card result" id="df-result" aria-live="polite">
+    <p class="big" id="df-main">—</p>
+    <p class="muted" id="df-sub"></p>
+    <dl id="df-totals"></dl>
+    <div id="df-holidays"></div>
+  </div>
+  <p class="muted small">
+    Dias úteis não contam o dia inicial e contam o final, como nos prazos. Feriados estaduais e municipais não entram. Carnaval
+    e Corpus Christi são ponto facultativo no calendário oficial e feriado no bancário.
+  </p>
+</div>
+
+<script>
+  import {
+    addBusinessDays,
+    addDays,
+    addMonths,
+    businessDaysBetween,
+    calendarDiff,
+    formatYMD,
+    holidaysBetween,
+    isBusinessDay,
+    parseYMD,
+    weekday,
+    type HolidayCalendar,
+    type YMD,
+  } from "../../lib/datetime/calendar";
+  import { localTimeZone, wallAt } from "../../lib/datetime/tz";
+
+  const root = document.querySelector<HTMLElement>('[data-tool="diferenca"]')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const aIn = $<HTMLInputElement>("df-a");
+  const bIn = $<HTMLInputElement>("df-b");
+  const nIn = $<HTMLInputElement>("df-n");
+  const signIn = $<HTMLSelectElement>("df-sign");
+  const unitIn = $<HTMLSelectElement>("df-unit");
+  const calIn = $<HTMLSelectElement>("df-cal");
+  let mode: "between" | "add" = "between";
+
+  const today = (): string => {
+    const w = wallAt(Date.now(), localTimeZone());
+    return formatYMD({ y: w.year, m: w.month, d: w.day });
+  };
+  const WD = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+  const MON = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const fmtDate = (x: YMD) => `${x.d} de ${MON[x.m - 1]} de ${x.y} (${WD[weekday(x)]})`;
+  const num = new Intl.NumberFormat("pt-BR");
+  const plural = (n: number, one: string, many: string) => `${num.format(n)} ${n === 1 ? one : many}`;
+
+  function joinParts(parts: string[]): string {
+    if (parts.length <= 1) return parts[0] ?? "";
+    return `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}`;
+  }
+
+  function dl(items: [string, string][]) {
+    $("df-totals").replaceChildren(
+      ...items.map(([k, v]) => {
+        const d = document.createElement("div");
+        const dt = document.createElement("dt");
+        dt.textContent = k;
+        const dd = document.createElement("dd");
+        dd.textContent = v;
+        d.append(dt, dd);
+        return d;
+      }),
+    );
+  }
+
+  function holidayList(a: YMD, b: YMD, cal: HolidayCalendar, title: string) {
+    const box = $("df-holidays");
+    const hs = holidaysBetween(a, b, cal);
+    if (!hs.length) {
+      box.replaceChildren();
+      return;
+    }
+    const h = document.createElement("p");
+    h.className = "muted small";
+    h.textContent = title;
+    const ul = document.createElement("ul");
+    for (const x of hs.slice(0, 40)) {
+      const li = document.createElement("li");
+      const weekend = weekday(x.date) === 0 || weekday(x.date) === 6;
+      li.textContent = `${String(x.date.d).padStart(2, "0")}/${String(x.date.m).padStart(2, "0")}/${x.date.y} (${WD[weekday(x.date)]}): ${x.name}${weekend ? ", já é fim de semana" : ""}`;
+      ul.append(li);
+    }
+    if (hs.length > 40) {
+      const li = document.createElement("li");
+      li.textContent = `… e mais ${hs.length - 40}`;
+      ul.append(li);
+    }
+    box.replaceChildren(h, ul);
+  }
+
+  function syncUrl() {
+    if (root.hidden) return;
+    const q = new URLSearchParams();
+    if (mode === "add") q.set("modo", "somar");
+    if (aIn.value) q.set("a", aIn.value);
+    if (mode === "between" && bIn.value) q.set("b", bIn.value);
+    if (mode === "add") {
+      q.set("n", String(Number(signIn.value) * Number(nIn.value || 0)));
+      q.set("u", unitIn.value);
+    }
+    if (calIn.value !== "national") q.set("cal", calIn.value);
+    const url = `${location.pathname}?${q}`;
+    if (url !== location.pathname + location.search) history.replaceState(null, "", url);
+  }
+
+  function render() {
+    const cal = calIn.value as HolidayCalendar;
+    const a = parseYMD(aIn.value);
+    syncUrl();
+    if (mode === "between") {
+      const b = parseYMD(bIn.value);
+      if (!a || !b) {
+        $("df-main").textContent = "Escolha as duas datas.";
+        $("df-sub").textContent = "";
+        dl([]);
+        $("df-holidays").replaceChildren();
+        return;
+      }
+      const d = calendarDiff(a, b);
+      const parts = [];
+      if (d.years) parts.push(plural(d.years, "ano", "anos"));
+      if (d.months) parts.push(plural(d.months, "mês", "meses"));
+      if (d.days || !parts.length) parts.push(plural(d.days, "dia", "dias"));
+      $("df-main").textContent = joinParts(parts);
+      $("df-sub").textContent = d.sign < 0 ? "A data final é anterior à inicial." : "";
+      const bd = businessDaysBetween(a, b, cal);
+      const weeks = Math.floor(d.totalDays / 7);
+      dl([
+        ["Dias corridos", num.format(d.totalDays * d.sign)],
+        ["Dias úteis", num.format(bd)],
+        ["Semanas", d.totalDays % 7 ? `${num.format(weeks)} e ${plural(d.totalDays % 7, "dia", "dias")}` : num.format(weeks)],
+        ["Horas", num.format(d.totalDays * 24)],
+      ]);
+      holidayList(a, b, cal, "Feriados no período:");
+      return;
+    }
+    // somar/subtrair
+    const n = Math.min(100000, Math.max(0, Math.floor(Number(nIn.value) || 0))) * Number(signIn.value);
+    if (!a) {
+      $("df-main").textContent = "Escolha a data.";
+      $("df-sub").textContent = "";
+      dl([]);
+      $("df-holidays").replaceChildren();
+      return;
+    }
+    const u = unitIn.value;
+    const r =
+      u === "bd" ? addBusinessDays(a, n, cal) : u === "d" ? addDays(a, n) : u === "w" ? addDays(a, 7 * n) : u === "m" ? addMonths(a, n) : addMonths(a, 12 * n);
+    $("df-main").textContent = fmtDate(r);
+    const notes: string[] = [];
+    if (u !== "bd" && !isBusinessDay(r, cal)) {
+      notes.push(`Não é dia útil. O próximo dia útil é ${fmtDate(addBusinessDays(r, 1, cal))}.`);
+    }
+    if ((u === "m" || u === "y") && r.d !== a.d) notes.push(`O mês não tem dia ${a.d}: ficou o último dia do mês.`);
+    $("df-sub").textContent = notes.join(" ");
+    const d = calendarDiff(a, r);
+    dl([
+      ["Dias corridos", num.format(d.totalDays * d.sign)],
+      ["Dias úteis", num.format(businessDaysBetween(a, r, cal))],
+    ]);
+    holidayList(a, r, cal, u === "bd" ? "Feriados pulados:" : "Feriados no período:");
+  }
+
+  function setMode(m: "between" | "add") {
+    mode = m;
+    $("df-tab-between").setAttribute("aria-selected", String(m === "between"));
+    $("df-tab-add").setAttribute("aria-selected", String(m === "add"));
+    $("df-b-field").hidden = m === "add";
+    $("df-n-field").hidden = m === "between";
+    $("df-a-label").textContent = m === "add" ? "Data" : "Data inicial";
+    render();
+  }
+
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const valid = (s: string | null) => (s && parseYMD(s) ? s : null);
+    aIn.value = valid(q.get("a")) ?? today();
+    bIn.value = valid(q.get("b")) ?? `${today().slice(0, 4)}-12-31`;
+    const n = Number(q.get("n"));
+    if (q.has("n") && Number.isFinite(n)) {
+      nIn.value = String(Math.abs(Math.trunc(n)));
+      signIn.value = n < 0 ? "-1" : "1";
+    }
+    if (["bd", "d", "w", "m", "y"].includes(q.get("u") ?? "")) unitIn.value = q.get("u")!;
+    if (["national", "bank", "weekdays"].includes(q.get("cal") ?? "")) calIn.value = q.get("cal")!;
+    setMode(q.get("modo") === "somar" ? "add" : "between");
+  }
+
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-today]")) {
+    b.addEventListener("click", () => {
+      $<HTMLInputElement>(b.dataset.today!).value = today();
+      render();
+    });
+  }
+  for (const el of [aIn, bIn, nIn, signIn, unitIn, calIn]) el.addEventListener("input", render);
+  $("df-tab-between").addEventListener("click", () => setMode("between"));
+  $("df-tab-add").addEventListener("click", () => setMode("add"));
+  root.addEventListener("tool-activate", (e) => ((e as CustomEvent).detail?.restore ? loadFromUrl() : syncUrl()));
+
+  loadFromUrl();
+</script>
+
+<style>
+  .diff { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .form { display: grid; gap: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; }
+  .with-btn { display: flex; gap: 6px; align-items: center; }
+  .with-btn input[type="number"] { width: 110px; }
+  .result { display: grid; gap: 8px; }
+  .big { font-size: 1.75rem; font-weight: 600; color: var(--accent); margin: 0; line-height: 1.2; }
+  .result p { margin: 0; }
+  #df-totals { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 6px 0 0; }
+  #df-totals :global(dt) { font-size: 0.8125rem; color: var(--muted); }
+  #df-totals :global(dd) { margin: 0; font-family: var(--mono); font-size: 1.0625rem; }
+  #df-holidays :global(ul) { margin: 4px 0 0; padding-left: 18px; font-size: 0.9375rem; }
+  #df-holidays :global(p) { margin-top: 8px; }
+</style>
