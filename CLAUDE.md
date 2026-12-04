@@ -7,3 +7,4 @@ See README.md for layout and commands.
 - Tool logic stays in `src/lib/` with no DOM access and has Vitest tests. Pages only wire inputs to it.
 - Run `pnpm test && pnpm build` before calling a change done.
 - IPCA convention: correcting from A to B applies every month from A through B, both included (same as BCB's Calculadora do Cidadão).
+- Currency: before jul/1994 amounts are converted at each currency reform (`currencies` in `src/lib/ipca.ts`). A month's currency is the one in effect on its 1st day.

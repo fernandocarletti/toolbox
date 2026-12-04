@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byYear, correct, firstMonth, formatMonth, parseAmount, series } from "./ipca";
+import { byYear, correct, currencyAt, firstMonth, formatMonth, parseAmount, series } from "./ipca";
 
 describe("série", () => {
   it("começa em 1980 e é contígua", () => {
@@ -33,6 +33,47 @@ describe("correct", () => {
     expect(() => correct(1, "2024-05", "2024-01")).toThrow();
     expect(() => correct(1, "1979-12", "1980-05")).toThrow();
     expect(() => correct(1, "2020-01", "2999-01")).toThrow();
+  });
+});
+
+describe("moedas", () => {
+  it("usa a moeda vigente no dia 1º do mês", () => {
+    expect(currencyAt("1980-01").code).toBe("Cr$");
+    expect(currencyAt("1986-02").code).toBe("Cr$"); // cruzado só em 28/02
+    expect(currencyAt("1986-03").code).toBe("Cz$");
+    expect(currencyAt("1989-01").code).toBe("Cz$"); // cruzado novo só em 16/01
+    expect(currencyAt("1989-02").code).toBe("NCz$");
+    expect(currencyAt("1990-04").name).toBe("cruzeiro");
+    expect(currencyAt("1993-08").code).toBe("CR$");
+    expect(currencyAt("1994-06").code).toBe("CR$");
+    expect(currencyAt("1994-07").code).toBe("R$");
+  });
+
+  it("1980 → hoje divide por 2,75 trilhões (Cr$ 1 ≈ R$ 0,35)", () => {
+    const c = correct(1, "1980-01", "2026-01");
+    expect(c.divisor).toBe(2.75e12);
+    expect(c.reforms.map((r) => r.code)).toEqual(["Cz$", "NCz$", "Cr$", "CR$", "R$"]);
+    expect(c.toCurrency.code).toBe("R$");
+    expect(c.corrected).toBeCloseTo(c.factor / 2.75e12, 12);
+    expect(c.corrected).toBeGreaterThan(0.3);
+    expect(c.corrected).toBeLessThan(0.4);
+  });
+
+  it("não converte dentro da mesma moeda", () => {
+    const c = correct(100, "2000-01", "2020-12");
+    expect(c.divisor).toBe(1);
+    expect(c.reforms).toEqual([]);
+    expect(c.corrected).toBeCloseTo(100 * c.factor, 8);
+  });
+
+  it("aplica a troca só a partir do mês dela", () => {
+    const c = correct(2750, "1994-06", "1994-07");
+    expect(c.rows[0].currency.code).toBe("CR$");
+    expect(c.rows[0].value).toBeCloseTo(2750 * c.rows[0].factor, 6);
+    expect(c.rows[1].currency.code).toBe("R$");
+    expect(c.rows[1].value).toBeCloseTo(c.factor, 8);
+    // começar no mês da troca não converte: o valor já está em R$
+    expect(correct(1, "1994-07", "1994-08").divisor).toBe(1);
   });
 });
 

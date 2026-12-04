@@ -13,22 +13,63 @@ export const series: Series = data.months as unknown as Series;
 export const firstMonth: Month = series[0][0];
 export const lastMonth: Month = series[series.length - 1][0];
 
-/** Mês em que o Real entrou em circulação; antes disso os valores são de outras moedas. */
-export const REAL_START: Month = "1994-07";
+export interface Currency {
+  code: string;
+  name: string;
+  /** Data oficial da troca (pode cair no meio do mês). */
+  since: string; // "AAAA-MM-DD"
+  /** Primeiro mês cujo dia 1º já estava nesta moeda (regra usada nos cálculos). */
+  month: Month;
+  /** Quantas unidades da moeda anterior valem 1 desta. */
+  divisor: number;
+}
+
+// Padrões monetários desde 1980. Convenção: a moeda de um mês é a vigente no dia 1º.
+// Assim fev/1986 (cruzado a partir de 28/02) conta como Cr$ e jan/1989 (cruzado novo
+// a partir de 16/01) como Cz$.
+export const currencies: readonly Currency[] = [
+  { code: "Cr$", name: "cruzeiro", since: "1970-05-15", month: "1970-05", divisor: 1 },
+  { code: "Cz$", name: "cruzado", since: "1986-02-28", month: "1986-03", divisor: 1000 },
+  { code: "NCz$", name: "cruzado novo", since: "1989-01-16", month: "1989-02", divisor: 1000 },
+  { code: "Cr$", name: "cruzeiro", since: "1990-03-16", month: "1990-04", divisor: 1 },
+  { code: "CR$", name: "cruzeiro real", since: "1993-08-01", month: "1993-08", divisor: 1000 },
+  { code: "R$", name: "real", since: "1994-07-01", month: "1994-07", divisor: 2750 },
+];
+
+/** Moeda vigente no dia 1º do mês. */
+export function currencyAt(m: Month): Currency {
+  let c = currencies[0];
+  for (const x of currencies) if (x.month <= m) c = x;
+  return c;
+}
+
+/** Trocas de moeda aplicadas ao levar um valor do mês `from` ao mês `to` (from < troca ≤ to). */
+export function reformsBetween(from: Month, to: Month): Currency[] {
+  return currencies.filter((c) => c.month > from && c.month <= to);
+}
 
 export interface Row {
   month: Month;
   rate: number; // % no mês
-  factor: number; // fator acumulado desde o início até este mês (inclusive)
+  factor: number; // fator acumulado do IPCA desde o início até este mês (inclusive)
+  currency: Currency; // moeda vigente no mês
+  value: number; // valor corrigido até este mês, já convertido para `currency`
 }
 
 export interface Correction {
   from: Month;
   to: Month;
   value: number;
+  fromCurrency: Currency;
+  toCurrency: Currency;
+  /** Valor corrigido na moeda de `to` (já com as trocas de moeda aplicadas). */
   corrected: number;
+  /** Fator do IPCA, sem conversão de moeda. */
   factor: number;
   percent: number;
+  /** Produto dos divisores das trocas de moeda no período. */
+  divisor: number;
+  reforms: Currency[];
   months: number;
   rows: Row[];
 }
@@ -56,19 +97,26 @@ export function correct(value: number, from: Month, to: Month, s: Series = serie
 
   const rows: Row[] = [];
   let factor = 1;
+  let divisor = 1;
   for (let i = start; i <= end; i++) {
     const [month, rate] = s[i];
     factor *= 1 + rate / 100;
-    rows.push({ month, rate, factor });
+    const currency = currencyAt(month);
+    if (i > start && currency.month === month) divisor *= currency.divisor;
+    rows.push({ month, rate, factor, currency, value: (value * factor) / divisor });
   }
 
   return {
     from,
     to,
     value,
-    corrected: value * factor,
+    fromCurrency: currencyAt(from),
+    toCurrency: currencyAt(to),
+    corrected: (value * factor) / divisor,
     factor,
     percent: (factor - 1) * 100,
+    divisor,
+    reforms: reformsBetween(from, to),
     months: rows.length,
     rows,
   };

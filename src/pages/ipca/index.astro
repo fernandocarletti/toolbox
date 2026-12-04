@@ -1,6 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { firstMonth, lastMonth, formatMonth, REAL_START } from "../../lib/ipca";
+import { firstMonth, lastMonth, formatMonth } from "../../lib/ipca";
 
 const years: number[] = [];
 for (let y = Number(lastMonth.slice(0, 4)); y >= Number(firstMonth.slice(0, 4)); y--) years.push(y);
@@ -21,6 +21,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     <div class="field value">
       <label for="value">Valor</label>
       <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1.000,00" />
+      <span id="from-cur" class="hint"></span>
     </div>
     {
       (["from", "to"] as const).map((k) => (
@@ -51,14 +52,15 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
       </div>
       <dl>
         <div><dt>Inflação no período</dt><dd id="percent" class="num">—</dd></div>
-        <div><dt>Fator</dt><dd id="factor" class="num">—</dd></div>
+        <div><dt>Fator do IPCA</dt><dd id="factor" class="num">—</dd></div>
         <div><dt>Meses</dt><dd id="months" class="num">—</dd></div>
       </dl>
       <p id="error" class="error" hidden></p>
-      <p id="currency-note" class="muted small" hidden>
-        Valores anteriores a {formatMonth(REAL_START)} estão na moeda da época (cruzeiro, cruzado etc.); a correção
-        usa apenas o índice, sem conversão de moeda.
-      </p>
+      <div id="reforms" class="reforms small" hidden>
+        <span class="muted">Trocas de moeda no período (já aplicadas):</span>
+        <ul></ul>
+        <span class="muted">A moeda de cada mês é a vigente no dia 1º.</span>
+      </div>
       <button id="share" type="button">Copiar link</button>
     </div>
 
@@ -69,13 +71,25 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   <Fragment slot="footer">
     <p>
       Fonte: IPCA/IBGE, série 433 do <a href="https://www3.bcb.gov.br/sgspub/">SGS do Banco Central</a>. A correção
-      inclui o mês inicial e o final, como na Calculadora do Cidadão do BCB.
+      inclui o mês inicial e o final, como na Calculadora do Cidadão do BCB. Valores anteriores ao real são convertidos
+      pelas trocas de padrão monetário: cruzado (1986, ÷1.000), cruzado novo (1989, ÷1.000), cruzeiro (1990, 1:1),
+      cruzeiro real (1993, ÷1.000) e real (1994, ÷2.750).
     </p>
   </Fragment>
 </Base>
 
 <script>
-  import { byYear, correct, formatMonth, IpcaError, lastMonth, parseAmount, REAL_START, type Month } from "../../lib/ipca";
+  import {
+    byYear,
+    correct,
+    currencyAt,
+    formatMonth,
+    IpcaError,
+    lastMonth,
+    parseAmount,
+    type Currency,
+    type Month,
+  } from "../../lib/ipca";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const value = $<HTMLInputElement>("value");
@@ -87,6 +101,13 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   const brl = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fac = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+  const tiny = new Intl.NumberFormat("pt-BR", { maximumSignificantDigits: 3 });
+  const int = new Intl.NumberFormat("pt-BR");
+
+  // Depois de cortar zeros, valores antigos podem ficar abaixo de um centavo.
+  const money = (v: number, c: Currency) =>
+    `${c.code} ${v !== 0 && Math.abs(v) < 0.01 ? tiny.format(v) : brl.format(v)}`;
+  const cur = (c: Currency) => `${c.code} (${c.name})`;
 
   const getMonth = (k: "from" | "to"): Month => `${sel[k][1].value}-${sel[k][0].value}`;
   const setMonth = (k: "from" | "to", m: Month) => {
@@ -106,15 +127,29 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     const v = parseAmount(value.value);
     const from = getMonth("from");
     const to = getMonth("to");
+    $("from-cur").textContent = `em ${cur(currencyAt(from))}`;
     try {
       if (Number.isNaN(v)) throw new IpcaError("Digite um valor, ex.: 1.234,56");
       const c = correct(v, from, to);
       err.hidden = true;
-      $("corrected").textContent = brl.format(c.corrected);
+      $("corrected").textContent = money(c.corrected, c.toCurrency);
       $("percent").textContent = `${pct.format(c.percent)}%`;
       $("factor").textContent = fac.format(c.factor);
       $("months").textContent = String(c.months);
-      $("currency-note").hidden = from >= REAL_START;
+
+      const reforms = $("reforms");
+      reforms.hidden = c.reforms.length === 0;
+      reforms.querySelector("ul")!.replaceChildren(
+        ...c.reforms.map((r) => {
+          const li = document.createElement("li");
+          const [y, m, d] = r.since.split("-");
+          li.textContent =
+            r.divisor === 1
+              ? `${d}/${m}/${y}: ${cur(r)}, só troca de nome (1:1)`
+              : `${d}/${m}/${y}: ${cur(r)}, ÷ ${int.format(r.divisor)}`;
+          return li;
+        }),
+      );
 
       const groups = byYear(c.rows);
       $("years").replaceChildren(
@@ -125,7 +160,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
             <table><thead><tr><th>Mês</th><th>IPCA</th><th>Acumulado</th><th>Valor</th></tr></thead><tbody>${g.rows
               .map(
                 (r) =>
-                  `<tr><td>${formatMonth(r.month)}</td><td class="num">${pct.format(r.rate)}%</td><td class="num">${pct.format((r.factor - 1) * 100)}%</td><td class="num">${brl.format(v * r.factor)}</td></tr>`,
+                  `<tr${r.month !== from && r.currency.month === r.month ? ` class="reform" title="Troca de moeda: ${cur(r.currency)}"` : ""}><td>${formatMonth(r.month)}</td><td class="num">${pct.format(r.rate)}%</td><td class="num">${pct.format((r.factor - 1) * 100)}%</td><td class="num">${money(r.value, r.currency)}</td></tr>`,
               )
               .join("")}</tbody></table>`;
           return d;
@@ -179,6 +214,9 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   dt { font-size: 0.8125rem; color: var(--muted); }
   dd { margin: 0; font-size: 1.0625rem; }
   .small { font-size: 0.875rem; margin: 0; }
+  .hint { display: block; font-size: 0.8125rem; color: var(--muted); margin-top: 4px; }
+  .reforms ul { margin: 4px 0 6px; padding-left: 18px; }
+  #years :global(tr.reform td) { background: var(--accent-soft); }
   button {
     justify-self: start; font: inherit; font-size: 0.875rem; cursor: pointer;
     background: transparent; color: var(--accent); border: 1px solid var(--border);
