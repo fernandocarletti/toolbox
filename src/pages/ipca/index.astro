@@ -20,7 +20,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   <form id="form" class="card" novalidate>
     <div class="field value">
       <label for="value">Valor</label>
-      <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1.000,00" />
+      <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1,00" />
       <span id="from-cur" class="hint"></span>
     </div>
     {
@@ -115,10 +115,9 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     sel[k][0].value = m.slice(5, 7);
   };
 
-  // Estado inicial: URL (?v=&de=&ate=) ou padrão (últimos 5 anos até o último IPCA).
+  // Estado inicial: URL (?v=&de=&ate=) ou padrão (R$ 1,00 no último mês com IPCA divulgado).
   const q = new URLSearchParams(location.search);
-  const defFrom = `${Number(lastMonth.slice(0, 4)) - 5}-${lastMonth.slice(5)}`;
-  setMonth("from", /^\d{4}-\d{2}$/.test(q.get("de") ?? "") ? q.get("de")! : defFrom);
+  setMonth("from", /^\d{4}-\d{2}$/.test(q.get("de") ?? "") ? q.get("de")! : lastMonth);
   setMonth("to", /^\d{4}-\d{2}$/.test(q.get("ate") ?? "") ? q.get("ate")! : lastMonth);
   if (q.get("v")) value.value = brl.format(Number(q.get("v")));
 
