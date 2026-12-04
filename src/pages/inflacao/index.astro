@@ -1,7 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
+import IndexPicker from "../../components/IndexPicker.astro";
 import { DEFAULT_INDEX, indices } from "../../lib/indices";
-import { currencies } from "../../lib/inflation";
+import { currencies, formatMonth } from "../../lib/inflation";
 
 // Só no build (não vai para o bundle): ano mais recente presente em qualquer série.
 const data = import.meta.glob<{ months: [string, number][] }>("../../../data/indices/*.json", {
@@ -9,9 +10,9 @@ const data = import.meta.glob<{ months: [string, number][] }>("../../../data/ind
   import: "default",
 });
 const lastYear = Math.max(...Object.values(data).map((d) => Number(d.months.at(-1)![0].slice(0, 4))));
+const startOf = (slug: string) => data[`../../../data/indices/${slug}.json`].months[0][0];
 const years: number[] = [];
 for (let y = lastYear; y >= Number(currencies[0].month.slice(0, 4)); y--) years.push(y);
-const publishers = [...new Set(indices.map((i) => i.publisher))];
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 ---
 
@@ -27,23 +28,8 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 
   <form id="form" class="card" novalidate>
     <div class="field index">
-      <label for="index">Índice</label>
-      <select id="index">
-        {
-          publishers.map((p) => (
-            <optgroup label={p}>
-              {indices
-                .filter((i) => i.publisher === p)
-                .map((i) => (
-                  <option value={i.slug} selected={i.slug === DEFAULT_INDEX}>
-                    {i.name}
-                  </option>
-                ))}
-            </optgroup>
-          ))
-        }
-      </select>
-      <span id="index-desc" class="hint"></span>
+      <label id="index-label">Índice</label>
+      <IndexPicker id="index" labelId="index-label" />
     </div>
     <div class="field value">
       <label for="value">Valor</label>
@@ -91,8 +77,57 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
       <button id="share" type="button">Copiar link</button>
     </div>
 
+    {
+      indices.map((i) => (
+        <article class="about card" data-index={i.slug} hidden={i.slug !== DEFAULT_INDEX}>
+          <h2>Sobre o {i.name}</h2>
+          <p class="full muted">{i.fullName} · {i.publisher}</p>
+          <p>{i.measures}</p>
+          <dl class="facts">
+            <div><dt>Quem e onde</dt><dd>{i.coverage}</dd></div>
+            <div><dt>Coleta de preços</dt><dd>{i.collection}</dd></div>
+            <div><dt>Divulgação</dt><dd>{i.release}</dd></div>
+            <div><dt>Série desde</dt><dd>{formatMonth(startOf(i.slug))}</dd></div>
+            <div class="wide">
+              <dt>Usado em</dt>
+              <dd><ul>{i.uses.map((u) => <li>{u}</li>)}</ul></dd>
+            </div>
+          </dl>
+          <a href={i.url} rel="noopener" target="_blank">Metodologia oficial ({i.publisher}) ↗</a>
+        </article>
+      ))
+    }
+
     <h2>Mês a mês</h2>
     <div id="years"></div>
+  </section>
+
+  <section class="compare">
+    <h2>Qual índice usar?</h2>
+    <p class="muted small">
+      Na dúvida, use o índice que está no seu contrato ou na decisão judicial. Sem índice definido, o IPCA é a
+      referência de inflação oficial.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Índice</th><th>Para que serve</th><th>Quem e onde</th><th>Desde</th></tr></thead>
+        <tbody>
+          {
+            indices.map((i) => (
+              <tr>
+                <td>
+                  <a href={`?i=${i.slug}`} data-pick={i.slug}>{i.name}</a>
+                  <span class="muted small">{i.publisher}</span>
+                </td>
+                <td>{i.description}</td>
+                <td>{i.coverage}</td>
+                <td class="num">{formatMonth(startOf(i.slug))}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <Fragment slot="footer">
@@ -123,7 +158,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const value = $<HTMLInputElement>("value");
-  const indexSel = $<HTMLSelectElement>("index");
+  const picker = $<HTMLElement & { value: string }>("index");
   const sel = {
     from: [$<HTMLSelectElement>("from-m"), $<HTMLSelectElement>("from-y")],
     to: [$<HTMLSelectElement>("to-m"), $<HTMLSelectElement>("to-y")],
@@ -154,8 +189,8 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   // intervalo disponível. "url" preserva os meses da URL; "latest" vai para o último mês.
   async function selectIndex(slug: string, months: "clamp" | "url" | "latest" = "clamp") {
     idx = indexBySlug(slug) ?? indexBySlug(DEFAULT_INDEX)!;
-    indexSel.value = idx.slug;
-    $("index-desc").textContent = idx.description;
+    picker.value = idx.slug;
+    for (const a of document.querySelectorAll<HTMLElement>(".about")) a.hidden = a.dataset.index !== idx.slug;
     $("source").textContent = `${idx.name}/${idx.publisher}, série ${idx.sgs}`;
     const token = ++loading;
     const s = await loadSeries(idx.slug);
@@ -242,10 +277,16 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     }
   }
 
-  $("form").addEventListener("input", (e) => {
-    if (e.target === indexSel) void selectIndex(indexSel.value);
-    else render();
-  });
+  $("form").addEventListener("input", render);
+  picker.addEventListener("change", () => void selectIndex(picker.value));
+  // Links da tabela comparativa: troca o índice sem recarregar e volta ao formulário.
+  for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-pick]")) {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      void selectIndex(a.dataset.pick!);
+      $("form").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
   $("form").addEventListener("submit", (e) => e.preventDefault());
   value.addEventListener("blur", () => {
     const v = parseAmount(value.value);
@@ -280,6 +321,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   dt { font-size: 0.8125rem; color: var(--muted); }
   dd { margin: 0; font-size: 1.0625rem; }
   .small { font-size: 0.875rem; margin: 0; }
+  #index-label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; }
   .hint { display: block; font-size: 0.8125rem; color: var(--muted); margin-top: 4px; }
   .reforms ul { margin: 4px 0 6px; padding-left: 18px; }
   #years :global(tr.reform td) { background: var(--accent-soft); }
@@ -291,6 +333,26 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   button:hover { border-color: var(--accent); }
 
   h2 { font-size: 1.125rem; margin: 32px 0 12px; }
+
+  .about { margin-top: 16px; }
+  .about h2 { margin: 0 0 2px; }
+  .about .full { margin: 0 0 10px; font-size: 0.875rem; }
+  .about p { margin: 0 0 12px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 0 0 14px; }
+  .facts dd { font-size: 0.9375rem; }
+  .facts .wide { grid-column: 1 / -1; }
+  .facts ul { margin: 2px 0 0; padding-left: 18px; }
+  @media (max-width: 600px) { .facts { grid-template-columns: 1fr; } }
+
+  .compare { margin-top: 40px; }
+  .compare p { margin: -4px 0 12px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .compare table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; min-width: 560px; }
+  .compare th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 10px; background: var(--surface); }
+  .compare td { padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; }
+  .compare td:first-child { white-space: nowrap; }
+  .compare td:first-child a { font-weight: 500; display: block; }
+  .compare td:last-child { white-space: nowrap; }
   #years :global(details) { border-bottom: 1px solid var(--border); }
   #years :global(summary) {
     display: flex; justify-content: space-between; padding: 10px 4px; cursor: pointer; font-weight: 500;
