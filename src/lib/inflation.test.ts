@@ -24,6 +24,8 @@ describe("séries", () => {
     const starts = Object.fromEntries(indices.map((i) => [i.slug, all[i.slug][0][0]]));
     expect(starts).toMatchObject({
       ipca: "1980-01",
+      "ipca-15": "2000-05",
+      "igp-10": "1994-09",
       inpc: "1979-04",
       "ipca-e": "1992-01",
       "igp-m": "1989-06",
@@ -38,7 +40,9 @@ describe("séries", () => {
   it.each([
     ["ipca", 4.52],
     ["inpc", 5.45],
+    ["ipca-15", 4.23],
     ["ipca-e", 4.23],
+    ["igp-10", 24.16],
     ["igp-m", 23.14],
     ["igp-di", 23.08],
     ["ipc-fipe", 5.62],
