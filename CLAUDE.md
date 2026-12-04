@@ -8,3 +8,7 @@ See README.md for layout and commands.
 - Run `pnpm test && pnpm build` before calling a change done.
 - IPCA convention: correcting from A to B applies every month from A through B, both included (same as BCB's Calculadora do Cidadão).
 - Currency: before jul/1994 amounts are converted at each currency reform (`currencies` in `src/lib/ipca.ts`). A month's currency is the one in effect on its 1st day.
+
+## Memory
+
+Anything worth remembering about this project (conventions, decisions, gotchas) goes in this file, not in the agent's private memory, so it's versioned and visible to every agent and contributor.
