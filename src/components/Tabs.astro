@@ -1,0 +1,24 @@
+---
+// Abas de sub-ferramenta como links (funcionam sem JS); a página pode interceptar o
+// clique para trocar sem recarregar (history.pushState) e atualizar aria-current.
+import Icon from "./Icon.astro";
+
+interface Props {
+  id: string;
+  label: string;
+  current: string;
+  items: { value: string; label: string; href: string; icon: string }[];
+}
+const { id, label, current, items } = Astro.props;
+---
+
+<nav class="tabs" id={id} aria-label={label}>
+  {
+    items.map((it) => (
+      <a href={it.href} data-value={it.value} aria-current={it.value === current ? "page" : undefined}>
+        <Icon name={it.icon} />
+        {it.label}
+      </a>
+    ))
+  }
+</nav>

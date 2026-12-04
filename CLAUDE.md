@@ -22,13 +22,27 @@ See README.md for layout and commands.
 - `data/cities.json`: curated city list in pt-BR (name, country, IANA zone), tested for valid zones. The fusos tool remembers the viewer's city list in localStorage (convenience only); the link carries cities, hours, date and slot.
 - Global CSS has `[hidden] { display: none !important }`: component `display: grid/flex` would otherwise override `hidden`. Tool grids use `grid-template-columns: minmax(0, 1fr)` so wide content (the hour grid) scrolls inside its card instead of widening the page.
 - Conversion runs synchronously on each input event; don't move it to requestAnimationFrame (it stalls in background tabs, which also breaks scripted checks in the preview).
-- Preview: `wrangler dev` (in `.claude/launch.json`) serves `dist/`, but stops finding it after `pnpm build` recreates the folder (404 everywhere). Restart the preview after each build.
+- Preview: use `astro dev` on port 8787 (the "toolbox" entry in `.claude/launch.json`); it serves from source with live reload. `wrangler dev` (the "toolbox-worker" entry, port 8788) mirrors production but loses `dist/` whenever `pnpm build` recreates it (404 everywhere until restarted), so only use it to check Worker/asset behaviour.
+- Don't name a component class `wrap`: it's the global page-width class (max-width + side padding). The converters' line-wrap toggle is `wrap-lines` for that reason.
 - Two conventions (`convention` per index): Brazilian indices are "inclusive" (BCB rule); CPI-U and HICP are "level" (BLS calculator: level of B ÷ level of A, month A not applied, A may be the base month before the first stored rate). Only BRL indices get currency reforms and the nov/1942 cut.
 - CPI-U comes from the BLS public API v1: no key, but 25 requests/day and 10 years per request. A full download is 12 requests, so the script only fetches the last couple of years and appends to the existing file (CPI-U NSA is never revised). If the limit is hit, `pnpm update:indices cpi-u --levels <csv>` reloads from a "date,level" CSV (e.g. FRED's fredgraph.csv for CPIAUCNS, same data). FRED itself can't be scripted without a key: its CDN stalls any non-browser/non-curl User-Agent, and we don't spoof one.
 - CPI-U has no data for out/2025 (US government shutdown). The updater fills gaps of up to 2 months by geometric interpolation and lists the affected months in the JSON's `estimated`; the page marks them. Results between published months are unaffected.
 - The updater uses `node:https` instead of `fetch`: Node 26's fetch negotiates HTTP/2 and failed against FRED's CDN.
 - Eurostat HICP: the old `prc_hicp_midx` stopped at 2025-12; `prc_hicp_minr` (ECOICOP v2, `coicop18=TOTAL`, `unit=I25`) is current.
 - `src/lib/inflation.ts` and `src/lib/indices.ts` must stay free of JSON/data imports: `scripts/update-indices.ts` imports them under plain Node.
+
+## Design system
+
+- Tokens and shared pieces live in `src/styles/global.css`. Light by default (warm paper); dark follows the system or the header toggle (`html[data-theme]`, saved as `toolbox.theme`, applied by an inline script in `<head>` before paint). Dark tokens are declared twice on purpose (media query and `[data-theme="dark"]`).
+- Each tool has a category colour set by `<Base category="fin|dev|date">` → `html.cat-*` → `--accent`, `--accent-soft`, `--accent-text`, `--accent-line`. Components only read `--accent*`, never a category directly. New categories: add tokens in both themes plus a `.cat-*` rule, and an entry in `categories` in `src/tools.ts`.
+- Shared components: `Base` (header, theme toggle, footer), `ToolHeader` (back link, icon, title, lede; slot for tabs), `Tabs` (sub-tools as links with `aria-current`; pages intercept clicks for pushState and call `revealActiveTab`), `Picker` (dropdown with descriptions, for long lists like indices), `Icon` (Tabler outline SVG inlined at build from `@tabler/icons/outline/<name>.svg`).
+- Global classes: `.card`, `.hero` (main result in the category colour, `.hero-label`/`.hero-value`), `.btn` (+ `.btn-primary`, `.btn-ghost`, `.btn-sm`, `.btn-icon`), `.tabs` (segmented; `.tabs-line` for modes inside a card), `.note` (+ `.note-error`, `.note-info`), `.field`, `.hint`, `.muted`, `.num`.
+- Copy anywhere with `copyText()` from `src/scripts/ui.ts` (shows a toast), or declaratively with `data-copy` / `data-copy-from`. Runtime icons for scripts are in `src/scripts/icons.ts`.
+- Fonts: Inter Variable from `@fontsource-variable/inter`, bundled and self-hosted (no Google Fonts requests). Numbers use `--mono` or `font-variant-numeric: tabular-nums`.
+- The home page search indexes `tools` and their `shortcuts` (with keywords) in `src/tools.ts`; "Usadas recentemente" is recorded by `ui.ts` on any page whose `<html>` has a category, in localStorage only.
+- Page width: reading width (860 px) by default; `<Base wide>` (→ `html.wide`, up to 1320 px) for workbench tools that benefit from horizontal space (converters, date tools). On the date page all three tools use the full width: timestamp and diferença switch to two columns (input left, result right) from 1000 px; timestamp's list mode goes back to one column. Converter panes grow with the window height.
+- Global `input`/`select` are full width; inside inline rows set `width: auto` locally.
+- The date tools' page styles un-classed buttons (created by scripts) via `.dt button:not(.btn):not([role=tab]):not(.hour)`; give new script-created buttons a class instead when possible.
 
 ## Memory
 

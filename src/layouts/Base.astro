@@ -1,18 +1,26 @@
 ---
+import "@fontsource-variable/inter/wght.css";
 import "../styles/global.css";
+import Icon from "../components/Icon.astro";
+import type { Category } from "../tools";
 
 interface Props {
   title: string;
   description: string;
-  crumb?: string;
+  /** Nome curto que aparece no título da aba depois do da página. Sem ele, o título é usado como está. */
+  suffix?: boolean;
+  category?: Category;
+  /** Página larga (até ~1320 px) para ferramentas que aproveitam espaço lateral. */
+  wide?: boolean;
 }
 
-const { title, description, crumb } = Astro.props;
-const fullTitle = crumb ? `${title} · toolbox` : title;
+const { title, description, suffix = true, category, wide = false } = Astro.props;
+const htmlClass = [category && `cat-${category}`, wide && "wide"].filter(Boolean).join(" ") || undefined;
+const fullTitle = suffix ? `${title} · toolbox` : title;
 ---
 
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class={htmlClass}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -20,24 +28,55 @@ const fullTitle = crumb ? `${title} · toolbox` : title;
     <meta name="description" content={description} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151513" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // aplica o tema escolhido antes de pintar (sem piscar)
+      try {
+        var t = localStorage.getItem("toolbox.theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
+    <a class="sr-only" href="#conteudo">Pular para o conteúdo</a>
     <header class="site">
       <div class="wrap">
-        <a class="brand" href="/">toolbox</a>
-        {crumb && <span class="crumb">/ {crumb}</span>}
+        <a class="brand" href="/">
+          <span class="brand-mark"><Icon name="tool" /></span>
+          toolbox
+        </a>
+        <span class="spacer"></span>
+        <button type="button" id="theme-toggle" class="btn btn-ghost btn-icon theme-toggle" aria-pressed="false" aria-label="Trocar tema">
+          <Icon name="moon" class="i-moon" />
+          <Icon name="sun" class="i-sun" />
+        </button>
       </div>
     </header>
-    <main class="wrap">
+    <main class="wrap" id="conteudo">
       <slot />
     </main>
     <footer class="site">
       <div class="wrap">
         <slot name="footer" />
-        <p>Tudo roda no seu navegador. Nenhum dado digitado sai daqui.</p>
+        <p>Tudo roda no seu navegador: nada do que você digita sai daqui. Sem anúncios, sem cadastro.</p>
       </div>
     </footer>
+    <script>
+      import "../scripts/ui";
+    </script>
   </body>
 </html>
+
+<style>
+  .theme-toggle :global(.i-sun) { display: none; }
+  .theme-toggle[aria-pressed="true"] :global(.i-sun) { display: block; }
+  .theme-toggle[aria-pressed="true"] :global(.i-moon) { display: none; }
+  .theme-toggle :global(svg) { width: 20px; height: 20px; }
+  .sr-only:focus {
+    position: fixed; top: 8px; left: 8px; width: auto; height: auto; clip: auto; z-index: 50;
+    background: var(--surface); padding: 8px 12px; border-radius: 8px; box-shadow: var(--shadow-pop);
+  }
+</style>

@@ -4,6 +4,7 @@
 ---
 
 <div class="ts">
+  <div class="ts-col ts-left">
   <div class="card now">
     <span class="muted">Agora</span>
     <code id="ts-now" class="num">—</code>
@@ -12,7 +13,7 @@
   </div>
 
   <div class="card form">
-    <div class="tabs" role="tablist" aria-label="Modo">
+    <div class="tabs tabs-line" role="tablist" aria-label="Modo">
       <button type="button" role="tab" id="ts-tab-one" aria-selected="true">Um valor</button>
       <button type="button" role="tab" id="ts-tab-list" aria-selected="false">Lista (um por linha)</button>
     </div>
@@ -41,9 +42,17 @@
     </div>
   </div>
 
+  </div>
+  <div class="ts-col ts-right">
+  <div class="hero" id="ts-hero" hidden>
+    <p class="hero-label" id="ts-hero-date"></p>
+    <p class="hero-value"><span id="ts-hero-time"></span> <span class="hero-off" id="ts-hero-off"></span></p>
+  </div>
+
   <table class="formats card" id="ts-formats" hidden>
     <tbody></tbody>
   </table>
+  </div>
 </div>
 
 <script>
@@ -51,6 +60,7 @@
   import { formatOffset, offsetMinutes } from "../../lib/datetime/tz";
   import { localCity, resolveZone, zoneDatalistId, zoneLabel } from "../../scripts/zone-input";
   import type { City } from "../../lib/datetime/meeting";
+  import { copyText } from "../../scripts/ui";
 
   const root = document.querySelector<HTMLElement>('[data-tool="timestamp"]')!;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -63,12 +73,7 @@
   let zone: City = localCity();
   let mode: "one" | "list" = "one";
 
-  async function copy(text: string, btn: HTMLButtonElement) {
-    await navigator.clipboard.writeText(text);
-    const old = btn.textContent;
-    btn.textContent = "Copiado";
-    setTimeout(() => (btn.textContent = old), 1200);
-  }
+  const copy = (text: string, _btn?: HTMLButtonElement) => void copyText(text);
 
   function syncUrl() {
     if (root.hidden) return;
@@ -84,6 +89,7 @@
     const err = $("ts-error");
     const read = $("ts-read");
     const table = $("ts-formats");
+    $("ts-hero").hidden = true;
     if (mode === "list") {
       listOut.value = listIn.value
         .split("\n")
@@ -95,15 +101,10 @@
       syncUrl();
       return;
     }
+    // campo vazio: mostra a hora atual (atualiza a cada segundo) em vez de uma área em branco
     const text = input.value.trim();
-    if (!text) {
-      table.hidden = true;
-      err.hidden = true;
-      read.textContent = "";
-      syncUrl();
-      return;
-    }
-    const r = parseInstant(text, zone.tz, now);
+    const showingNow = !text;
+    const r = parseInstant(text || "agora", zone.tz, now);
     if (!r.ok) {
       err.textContent = r.error;
       err.hidden = false;
@@ -114,9 +115,10 @@
     }
     err.hidden = true;
     const p = r.value;
-    read.textContent =
-      `Lido como ${kindLabel[p.kind]}` +
-      (p.usedZone ? `, no fuso de ${zone.name} (${formatOffset(offsetMinutes(p.epochMs, zone.tz))}), porque o texto não diz o fuso.` : ".");
+    read.textContent = showingNow
+      ? "Mostrando a hora atual. Digite um timestamp ou uma data para converter."
+      : `Lido como ${kindLabel[p.kind]}` +
+        (p.usedZone ? `, no fuso de ${zone.name} (${formatOffset(offsetMinutes(p.epochMs, zone.tz))}), porque o texto não diz o fuso.` : ".");
     const body = table.querySelector("tbody")!;
     body.replaceChildren(
       ...formatsFor(p.epochMs, zone.tz, now).map((row) => {
@@ -138,6 +140,12 @@
       }),
     );
     table.hidden = false;
+    const w = new Intl.DateTimeFormat("pt-BR", { timeZone: zone.tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const t = new Intl.DateTimeFormat("pt-BR", { timeZone: zone.tz, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("ts-hero-date").textContent = `${w.format(p.epochMs)} · ${zone.name}`;
+    $("ts-hero-time").textContent = t.format(p.epochMs);
+    $("ts-hero-off").textContent = formatOffset(offsetMinutes(p.epochMs, zone.tz));
+    $("ts-hero").hidden = false;
     syncUrl();
   }
 
@@ -147,6 +155,7 @@
     $("ts-tab-list").setAttribute("aria-selected", String(m === "list"));
     $("ts-one-field").hidden = m === "list";
     $("ts-list").hidden = m === "one";
+    root.querySelector(".ts")!.classList.toggle("list-mode", m === "list");
     render();
   }
 
@@ -164,7 +173,7 @@
   tick();
   setInterval(() => {
     tick();
-    if (mode === "one" && /^(agora|now)$/i.test(input.value.trim())) render();
+    if (mode === "one" && /^(agora|now|)$/i.test(input.value.trim())) render();
   }, 1000);
   $("ts-now-copy").addEventListener("click", (e) => copy($("ts-now").textContent!, e.currentTarget as HTMLButtonElement));
   $("ts-now-use").addEventListener("click", () => {
@@ -190,9 +199,19 @@
 </script>
 
 <style>
-  .ts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* tela larga: entrada à esquerda, resultado à direita (cada coluna empilha sozinha);
+     no modo lista, a coluna do resultado some e a lista ocupa tudo */
+  .ts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .ts-col { display: grid; gap: 16px; min-width: 0; }
+  .ts.list-mode .ts-right { display: none; }
+  @media (min-width: 1000px) {
+    .ts { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    .ts.list-mode { grid-template-columns: minmax(0, 1fr); }
+  }
   .now { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
-  .now code { font-size: 1.25rem; font-family: var(--mono); color: var(--accent); }
+  .now code { font-size: 1.25rem; font-family: var(--mono); color: var(--accent); font-weight: 600; }
+  .hero-off { font-size: 1rem; font-weight: 500; color: var(--accent); }
+  .hero-label::first-letter { text-transform: uppercase; }
   .form { display: grid; gap: 12px; }
   .row { display: flex; gap: 12px; flex-wrap: wrap; }
   .grow { flex: 2 1 280px; }
@@ -202,7 +221,7 @@
     width: 100%; min-height: 220px; resize: vertical; font: 0.875rem/1.5 var(--mono); color: var(--text);
     background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; white-space: pre; overflow-x: auto;
   }
-  .formats { width: 100%; border-collapse: separate; border-spacing: 0; padding: 4px 0; }
+  .formats { width: 100%; border-collapse: separate; border-spacing: 0; padding: 4px 0; align-self: start; }
   .formats :global(th) { text-align: left; font-weight: 400; color: var(--muted); font-size: 0.875rem; padding: 8px 16px; vertical-align: top; width: 34%; }
   .formats :global(td) { padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: top; }
   .formats :global(tr:first-child td), .formats :global(tr:first-child th) { border-top: 0; }

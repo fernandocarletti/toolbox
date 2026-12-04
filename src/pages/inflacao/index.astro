@@ -1,6 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
 import Picker from "../../components/Picker.astro";
+import ToolHeader from "../../components/ToolHeader.astro";
+import Icon from "../../components/Icon.astro";
 import { DEFAULT_INDEX, currencyInfo, groupOf, indices } from "../../lib/indices";
 import { currencies, formatMonth, prevMonth } from "../../lib/inflation";
 
@@ -30,16 +32,17 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
 ---
 
 <Base
-  title="Inflação"
-  crumb="inflacao"
+  title="Correção pela inflação"
+  category="fin"
   description="Correção monetária pela inflação: IPCA, IPCA-15, INPC, IPCA-E, IGP-M, IGP-DI, IGP-10, IPC-Brasil, IPC-Fipe e INCC no Brasil, CPI-U nos EUA e HICP na zona do euro, com detalhamento mês a mês."
 >
-  <h1>Inflação</h1>
-  <p class="lede">
-    Atualize um valor pela inflação do Brasil, dos EUA ou da zona do euro. Último dado do índice: <strong id="last">—</strong>.
-  </p>
+  <ToolHeader
+    icon="trending-up"
+    title="Correção pela inflação"
+    summary="Atualize um valor pela inflação do Brasil, dos EUA ou da zona do euro, com o detalhamento mês a mês."
+  />
 
-  <form id="form" class="card" novalidate>
+  <form id="form" class="card form" novalidate>
     <div class="field index">
       <label id="index-label">Índice</label>
       <Picker
@@ -48,23 +51,24 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
         value={DEFAULT_INDEX}
         options={indices.map((i) => ({ value: i.slug, name: i.name, description: i.description, group: groupOf(i) }))}
       />
+      <span class="hint">Último dado divulgado: <strong id="last">—</strong></span>
     </div>
     <div class="field value">
       <label for="value">Valor</label>
-      <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1,00" />
+      <input id="value" name="v" inputmode="decimal" autocomplete="off" value="1,00" class="num" />
       <span id="from-cur" class="hint"></span>
     </div>
     {
       (["from", "to"] as const).map((k) => (
         <fieldset class="field">
-          <legend>{k === "from" ? "De" : "Até"}</legend>
+          <legend class="label">{k === "from" ? "De" : "Até"}</legend>
           <div class="pair">
-            <select id={`${k}-m`} aria-label="Mês">
+            <select id={`${k}-m`} aria-label={k === "from" ? "Mês inicial" : "Mês final"}>
               {monthNames.map((n, i) => (
                 <option value={String(i + 1).padStart(2, "0")}>{n}</option>
               ))}
             </select>
-            <select id={`${k}-y`} aria-label="Ano">
+            <select id={`${k}-y`} aria-label={k === "from" ? "Ano inicial" : "Ano final"}>
               {years.map((y) => (
                 <option value={y}>{y}</option>
               ))}
@@ -75,32 +79,42 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     }
   </form>
 
-  <section id="result" aria-live="polite">
-    <div class="summary card">
-      <div>
-        <span class="label">Valor corrigido</span>
-        <span id="corrected" class="big num">—</span>
+  <section id="result" class="result" aria-live="polite">
+    <div class="hero" id="hero">
+      <div class="hero-top">
+        <div>
+          <p class="hero-label">Valor corrigido</p>
+          <p id="corrected" class="hero-value">—</p>
+        </div>
+        <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> Copiar link</button>
       </div>
-      <dl>
+      <dl class="stats">
         <div><dt>Inflação no período</dt><dd id="percent" class="num">—</dd></div>
         <div><dt>Fator do índice</dt><dd id="factor" class="num">—</dd></div>
         <div><dt>Meses</dt><dd id="months" class="num">—</dd></div>
       </dl>
-      <p id="error" class="error" hidden></p>
-      <p id="convention" class="muted small" hidden></p>
-      <div id="reforms" class="reforms small" hidden>
-        <span class="muted">Trocas de moeda no período (já aplicadas):</span>
+    </div>
+    <p id="error" class="note note-error" hidden></p>
+    <p id="convention" class="note note-info" hidden></p>
+    <div id="reforms" class="note note-info reforms" hidden>
+      <Icon name="coins" />
+      <div>
+        <strong>Trocas de moeda no período, já aplicadas</strong>
         <ul></ul>
-        <span class="muted">A moeda de cada mês é a vigente no dia 1º.</span>
+        <span class="tiny">A moeda de cada mês é a vigente no dia 1º.</span>
       </div>
-      <button id="share" type="button">Copiar link</button>
     </div>
 
     {
       indices.map((i) => (
         <article class="about card" data-index={i.slug} hidden={i.slug !== DEFAULT_INDEX}>
-          <h2>Sobre o {i.name}</h2>
-          <p class="full muted">{i.fullName} · {i.publisher}</p>
+          <div class="about-head">
+            <span class="about-icon"><Icon name="info-circle" size={20} /></span>
+            <div>
+              <h2>Sobre o {i.name}</h2>
+              <p class="full muted">{i.fullName} · {i.publisher}</p>
+            </div>
+          </div>
           <p>{i.measures}</p>
           <dl class="facts">
             <div><dt>Quem e onde</dt><dd>{i.coverage}</dd></div>
@@ -108,25 +122,25 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
             <div><dt>Divulgação</dt><dd>{i.release}</dd></div>
             <div><dt>Série desde</dt><dd>{formatMonth(startOf(i.slug, i.convention))}</dd></div>
             <div><dt>Moeda</dt><dd>{currencyInfo[i.currency].code} ({currencyInfo[i.currency].name})</dd></div>
-            <div class="wide"><dt>Como o período é contado</dt><dd>{conventionText[i.convention]}</dd></div>
+            <div><dt>Como o período é contado</dt><dd>{conventionText[i.convention]}</dd></div>
             <div class="wide">
               <dt>Usado em</dt>
-              <dd><ul>{i.uses.map((u) => <li>{u}</li>)}</ul></dd>
+              <dd><ul class="uses">{i.uses.map((u) => <li>{u}</li>)}</ul></dd>
             </div>
           </dl>
-          <a href={i.url} rel="noopener" target="_blank">Metodologia oficial ({i.publisher}) ↗</a>
+          <a class="ext" href={i.url} rel="noopener" target="_blank">Metodologia oficial ({i.publisher}) <Icon name="external-link" size={15} /></a>
         </article>
       ))
     }
 
-    <h2>Mês a mês</h2>
-    <div id="years"></div>
+    <h2 class="section-title">Mês a mês</h2>
+    <div id="years" class="card years"></div>
     <p id="estimated-note" class="muted small" hidden></p>
   </section>
 
   <section class="compare">
-    <h2>Qual índice usar?</h2>
-    <p class="muted small">
+    <h2 class="section-title">Qual índice usar?</h2>
+    <p class="muted">
       Na dúvida, use o índice que está no seu contrato ou na decisão judicial. Sem índice definido, o IPCA é a
       referência de inflação oficial.
     </p>
@@ -179,6 +193,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
   } from "../../lib/inflation";
   import { currencyInfo, DEFAULT_INDEX, indexBySlug, sourceLabel, type IndexInfo } from "../../lib/indices";
   import { loadSeries } from "../../lib/series";
+  import { copyText } from "../../scripts/ui";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const value = $<HTMLInputElement>("value");
@@ -256,9 +271,10 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     const ci = currencyInfo[idx.currency];
     $("from-cur").textContent = `em ${idx.currency === "BRL" ? cur(currencyAt(from)) : `${ci.code} (${ci.name})`}`;
     try {
-      if (Number.isNaN(v)) throw new InflationError("Digite um valor, ex.: 1.234,56");
+      if (Number.isNaN(v)) throw new InflationError("Digite um valor, como 1.234,56.");
       const c = correct(v, from, to, series, { convention: idx.convention, currency: idx.currency });
       err.hidden = true;
+      $("hero").classList.remove("stale");
       const conv = $("convention");
       conv.hidden = idx.convention !== "level";
       conv.textContent = `Índice de ${formatMonth(to)} ÷ índice de ${formatMonth(from)}, como a calculadora do BLS: a inflação de ${formatMonth(from)} não entra.`;
@@ -307,6 +323,7 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
       if (!(e instanceof InflationError)) throw e;
       err.textContent = e.message;
       err.hidden = false;
+      $("hero").classList.add("stale");
       for (const id of ["corrected", "percent", "factor", "months"]) $(id).textContent = "—";
       $("years").replaceChildren();
       $("convention").hidden = true;
@@ -329,73 +346,68 @@ const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set
     const v = parseAmount(value.value);
     if (!Number.isNaN(v)) value.value = brl.format(v);
   });
-  $("share").addEventListener("click", async (e) => {
-    const b = e.currentTarget as HTMLButtonElement;
-    await navigator.clipboard.writeText(location.href);
-    b.textContent = "Link copiado";
-    setTimeout(() => (b.textContent = "Copiar link"), 1500);
-  });
+  $("share").addEventListener("click", () => void copyText(location.href, "Link copiado"));
   void selectIndex(q.get("i") ?? DEFAULT_INDEX, fromUrl ? "url" : "latest");
 </script>
 
 <style>
-  form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; margin-bottom: 16px; }
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-  legend { font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; padding: 0; }
-  .pair { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; }
-  select {
-    font: inherit; color: inherit; background: var(--bg);
-    border: 1px solid var(--border); border-radius: 8px; padding: 9px 8px; width: 100%;
-  }
+  legend.label { padding: 0; }
+  .pair { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
   @media (max-width: 600px) {
-    .index, .value, fieldset { grid-column: 1 / -1; }
+    .form { grid-template-columns: 1fr; }
   }
 
-  .summary { display: grid; gap: 14px; }
-  .label { display: block; font-size: 0.875rem; color: var(--muted); }
-  .big { font-size: 2.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; color: var(--accent); }
-  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
-  dt { font-size: 0.8125rem; color: var(--muted); }
-  dd { margin: 0; font-size: 1.0625rem; }
-  .small { font-size: 0.875rem; margin: 0; }
-  #index-label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; }
-  .hint { display: block; font-size: 0.8125rem; color: var(--muted); margin-top: 4px; }
-  .reforms ul { margin: 4px 0 6px; padding-left: 18px; }
+  .result { display: grid; gap: 12px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats dt { font-size: 0.8125rem; color: var(--accent); }
+  .stats dd { margin: 0; font-size: 1.125rem; font-weight: 600; }
+  .note { margin: 0; }
+  .reforms ul { margin: 6px 0; padding-left: 18px; }
   #years :global(tr.reform td) { background: var(--accent-soft); }
-  button {
-    justify-self: start; font: inherit; font-size: 0.875rem; cursor: pointer;
-    background: transparent; color: var(--accent); border: 1px solid var(--border);
-    border-radius: 8px; padding: 6px 12px;
-  }
-  button:hover { border-color: var(--accent); }
 
-  h2 { font-size: 1.125rem; margin: 32px 0 12px; }
-
-  .about { margin-top: 16px; }
-  .about h2 { margin: 0 0 2px; }
-  .about .full { margin: 0 0 10px; font-size: 0.875rem; }
-  .about p { margin: 0 0 12px; }
-  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 0 0 14px; }
-  .facts dd { font-size: 0.9375rem; }
+  .section-title { margin: 28px 0 10px; }
+  .about { margin-top: 4px; }
+  .about-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+  .about-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+  .about h2 { margin: 0; }
+  .about .full { margin: 2px 0 0; font-size: 0.875rem; }
+  .about p { margin: 0 0 14px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin: 0 0 16px; }
+  .facts dt { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+  .facts dd { margin: 2px 0 0; font-size: 0.9375rem; }
   .facts .wide { grid-column: 1 / -1; }
-  .facts ul { margin: 2px 0 0; padding-left: 18px; }
+  .uses { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .uses li { font-size: 0.875rem; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+  .ext { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
   @media (max-width: 600px) { .facts { grid-template-columns: 1fr; } }
 
-  .compare { margin-top: 40px; }
-  .compare p { margin: -4px 0 12px; }
-  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
-  .compare table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; min-width: 560px; }
-  .compare th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 10px; background: var(--surface); }
-  .compare td { padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; }
-  .compare td:first-child { white-space: nowrap; }
-  .compare td:first-child a { font-weight: 500; display: block; }
-  .compare td:last-child { white-space: nowrap; }
+  .years { padding: 4px 18px; }
   #years :global(details) { border-bottom: 1px solid var(--border); }
+  #years :global(details:last-child) { border-bottom: 0; }
   #years :global(summary) {
-    display: flex; justify-content: space-between; padding: 10px 4px; cursor: pointer; font-weight: 500;
+    display: flex; justify-content: space-between; padding: 12px 2px; cursor: pointer; font-weight: 600; list-style: none;
   }
+  #years :global(summary::-webkit-details-marker) { display: none; }
+  #years :global(summary::before) { content: "›"; display: inline-block; width: 16px; color: var(--faint); transition: transform 0.15s; }
+  #years :global(details[open] summary::before) { transform: rotate(90deg); }
+  #years :global(summary span:first-child) { flex: 1; }
   #years :global(table) { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 0.9375rem; }
-  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 4px; }
-  #years :global(td) { text-align: right; padding: 4px; border-top: 1px solid var(--border); }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 6px 4px; }
+  #years :global(td) { text-align: right; padding: 6px 4px; border-top: 1px solid var(--border); }
   #years :global(th:first-child), #years :global(td:first-child) { text-align: left; }
+
+  .compare { margin-top: 12px; }
+  .compare p { margin: -2px 0 14px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  .compare table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; min-width: 580px; }
+  .compare th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 10px 14px; background: var(--sunken); }
+  .compare td { padding: 10px 14px; border-top: 1px solid var(--border); vertical-align: top; }
+  .compare td:first-child { white-space: nowrap; }
+  .compare td:first-child a { font-weight: 600; display: block; }
+  .compare td:last-child { white-space: nowrap; }
 </style>

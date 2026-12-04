@@ -3,7 +3,9 @@
 // mesma página: o seletor troca de conversor sem recarregar e mantém o texto.
 // O conteúdo digitado nunca vai para a URL nem é salvo; só o conversor e as opções.
 import Base from "../../layouts/Base.astro";
-import Picker from "../../components/Picker.astro";
+import ToolHeader from "../../components/ToolHeader.astro";
+import Tabs from "../../components/Tabs.astro";
+import Icon from "../../components/Icon.astro";
 import { converters, type ConverterInfo } from "../../lib/converters/registry";
 
 export function getStaticPaths() {
@@ -13,25 +15,22 @@ export function getStaticPaths() {
 const { info } = Astro.props as { info: ConverterInfo };
 ---
 
-<Base title={info.title} crumb="conversores" description={info.summary}>
-  <h1 id="title">{info.title}</h1>
-  <p id="summary" class="lede">{info.summary}</p>
+<Base title={info.title} category="dev" description={info.summary} wide>
+  <ToolHeader icon="arrows-exchange" title={info.title} summary={info.summary} titleId="title" summaryId="summary">
+    <Tabs
+      id="conv"
+      label="Conversor"
+      current={info.slug}
+      items={converters.map((c) => ({ value: c.slug, label: c.name, href: `/conversores/${c.slug}/`, icon: c.icon }))}
+    />
+  </ToolHeader>
 
-  <div class="card controls">
-    <div class="field">
-      <label id="conv-label">Conversor</label>
-      <Picker
-        id="conv"
-        labelId="conv-label"
-        value={info.slug}
-        options={converters.map((c) => ({ value: c.slug, name: c.name, description: c.description, group: c.group }))}
-      />
-    </div>
+  <div class="controls">
     <div id="options" class="options"></div>
-    <ul id="notes" class="notes muted"></ul>
+    <ul id="notes" class="notes"></ul>
   </div>
 
-  <div id="panes" class={`panes${info.wrap ? " wrap" : ""}`}>
+  <div id="panes" class={`panes${info.wrap ? " wrap-lines" : ""}`}>
     {
       (["a", "b"] as const).map((side) => (
         <section class="pane" data-side={side}>
@@ -40,9 +39,9 @@ const { info } = Astro.props as { info: ConverterInfo };
               {info[side].label}
             </label>
             <div class="actions">
-              <button type="button" data-act="copy">Copiar</button>
-              <button type="button" data-act="paste" hidden>Colar</button>
-              <button type="button" data-act="clear">Limpar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-act="copy"><Icon name="copy" /> Copiar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-act="paste" hidden><Icon name="clipboard" /> Colar</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="clear" aria-label="Limpar" title="Limpar"><Icon name="eraser" /></button>
             </div>
           </div>
           <textarea
@@ -59,7 +58,7 @@ const { info } = Astro.props as { info: ConverterInfo };
         </section>
       ))
     }
-    <button type="button" id="swap" class="swap" title="Trocar os lados de posição" aria-label="Trocar os lados de posição">⇄</button>
+    <button type="button" id="swap" class="btn btn-icon swap" title="Trocar os lados de posição" aria-label="Trocar os lados de posição"><Icon name="arrows-left-right" /></button>
   </div>
 
   <Fragment slot="footer">
@@ -71,13 +70,14 @@ const { info } = Astro.props as { info: ConverterInfo };
   import { converterBySlug, resolveOptions, type ConverterInfo } from "../../lib/converters/registry";
   import { loadConverter } from "../../lib/converters/load";
   import type { Converter, OptionValues, Result } from "../../lib/converters/types";
+  import { copyText, revealActiveTab } from "../../scripts/ui";
 
   type Side = "a" | "b";
   const other = (s: Side): Side => (s === "a" ? "b" : "a");
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const ta = { a: $<HTMLTextAreaElement>("ta-a"), b: $<HTMLTextAreaElement>("ta-b") };
   const pane = (s: Side) => document.querySelector<HTMLElement>(`.pane[data-side="${s}"]`)!;
-  const picker = $<HTMLElement & { value: string }>("conv");
+  const tabs = $("conv");
 
   let info: ConverterInfo = converterBySlug(location.pathname.split("/").filter(Boolean)[1] ?? "")!;
   let opts: OptionValues = resolveOptions(info, Object.fromEntries(new URLSearchParams(location.search)));
@@ -199,7 +199,11 @@ const { info } = Astro.props as { info: ConverterInfo };
     info = next;
     impl = nextImpl;
     if (changed && how !== "none") opts = resolveOptions(info, {});
-    picker.value = info.slug;
+    for (const a of tabs.querySelectorAll("a")) {
+      if (a.dataset.value === info.slug) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    revealActiveTab(tabs);
     document.title = `${info.title} · toolbox`;
     $("title").textContent = info.title;
     $("summary").textContent = info.summary;
@@ -208,7 +212,7 @@ const { info } = Astro.props as { info: ConverterInfo };
       $(`label-${s}`).textContent = info[s].label;
       ta[s].placeholder = info[s].placeholder;
     }
-    $("panes").classList.toggle("wrap", info.wrap);
+    $("panes").classList.toggle("wrap-lines", info.wrap); // não "wrap": é a classe global de largura da página
     renderOptions();
     if (how !== "none") syncUrl(how);
     // ao trocar de conversor, o lado A (o "humano") é a referência
@@ -222,12 +226,7 @@ const { info } = Astro.props as { info: ConverterInfo };
       run(); // síncrono: requestAnimationFrame para quando a aba está em segundo plano
     });
     const p = pane(s);
-    p.querySelector<HTMLButtonElement>('[data-act="copy"]')!.addEventListener("click", async (e) => {
-      const b = e.currentTarget as HTMLButtonElement;
-      await navigator.clipboard.writeText(ta[s].value);
-      b.textContent = "Copiado";
-      setTimeout(() => (b.textContent = "Copiar"), 1200);
-    });
+    p.querySelector<HTMLButtonElement>('[data-act="copy"]')!.addEventListener("click", () => void copyText(ta[s].value));
     const paste = p.querySelector<HTMLButtonElement>('[data-act="paste"]')!;
     if (navigator.clipboard && "readText" in navigator.clipboard) {
       paste.hidden = false;
@@ -251,7 +250,13 @@ const { info } = Astro.props as { info: ConverterInfo };
   }
 
   $("swap").addEventListener("click", () => $("panes").classList.toggle("swapped"));
-  picker.addEventListener("change", () => void select(picker.value, "push"));
+  // abas: troca sem recarregar (o texto continua); Ctrl/⌘-clique abre em outra aba normalmente
+  tabs.addEventListener("click", (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-value]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    void select(a.dataset.value!, "push");
+  });
   window.addEventListener("popstate", () => {
     const next = converterBySlug(location.pathname.split("/").filter(Boolean)[1] ?? "");
     if (!next) return;
@@ -263,54 +268,54 @@ const { info } = Astro.props as { info: ConverterInfo };
 </script>
 
 <style>
-  .controls { display: grid; gap: 14px; margin-bottom: 16px; }
-  #conv-label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; }
-  .options { display: flex; flex-wrap: wrap; gap: 12px 20px; }
-  .options :global(.opt) { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--muted); margin: 0; }
-  .options :global(select) {
-    font: inherit; color: var(--text); background: var(--bg);
-    border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px;
-  }
-  .notes { margin: 0; padding-left: 18px; font-size: 0.8125rem; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
+  .options { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+  .options :global(.opt) { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--muted); margin: 0; font-weight: 500; }
+  .options :global(select) { width: auto; min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
+  .notes { margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--muted); }
   .notes:empty { display: none; }
 
-  .panes { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
-  .pane { display: flex; flex-direction: column; min-width: 0; order: 1; }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: stretch; }
+  .pane {
+    display: flex; flex-direction: column; min-width: 0; order: 1;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .pane:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
   .pane[data-side="b"] { order: 3; }
-  .swap { order: 2; align-self: center; }
+  .swap { order: 2; align-self: center; border-radius: 999px; }
   .panes.swapped .pane[data-side="a"] { order: 3; }
   .panes.swapped .pane[data-side="b"] { order: 1; }
 
-  .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .pane-label { font-weight: 500; margin: 0; color: var(--text); font-size: 0.9375rem; }
-  .actions { display: flex; gap: 4px; }
-  button {
-    font: inherit; font-size: 0.8125rem; cursor: pointer;
-    background: transparent; color: var(--accent); border: 1px solid var(--border);
-    border-radius: 7px; padding: 3px 9px;
-  }
-  button:hover { border-color: var(--accent); }
-  .swap { font-size: 1.1rem; padding: 6px 10px; }
+  .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border); }
+  .pane-label { font-weight: 600; margin: 0; color: var(--text); font-size: 0.9375rem; }
+  .actions { display: flex; gap: 2px; }
 
   textarea {
-    width: 100%; min-height: 360px; resize: vertical; flex: 1;
-    font: 0.875rem/1.5 var(--mono); color: var(--text); background: var(--surface);
-    border: 1px solid var(--border); border-radius: var(--radius); padding: 12px;
-    white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2;
+    width: 100%; resize: vertical; flex: 1; border: 0; border-radius: 0; background: transparent;
+    /* usa a altura da tela: quanto maior a janela, mais linhas à vista */
+    min-height: clamp(380px, calc(100vh - 380px), 900px);
+    font: 0.9rem/1.6 var(--mono); padding: 14px 16px; white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2;
   }
-  .panes.wrap textarea { white-space: pre-wrap; word-break: break-all; }
-  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-  .pane.stale textarea { opacity: 0.55; }
+  textarea:focus { box-shadow: none; background: transparent; }
+  .panes.wrap-lines textarea { white-space: pre-wrap; word-break: break-all; }
+  .pane.stale textarea { opacity: 0.5; }
 
-  .pane-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; min-height: 1.4em; font-size: 0.8125rem; }
+  .pane-foot {
+    display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; min-height: 38px;
+    font-size: 0.8125rem; border-top: 1px solid var(--border); background: var(--sunken);
+  }
   .status { display: grid; gap: 2px; color: var(--muted); }
   .status.error { color: var(--danger); display: block; }
-  .status :global(.warn) { color: var(--muted); }
-  .status :global(.goto) { color: var(--danger); border-color: currentColor; padding: 0 6px; font-size: 0.75rem; }
-  .count { color: var(--muted); white-space: nowrap; }
+  .status :global(.warn) { color: var(--warn); }
+  .status :global(.goto) {
+    font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; color: var(--danger);
+    background: var(--danger-soft); border: 0; border-radius: 6px; padding: 1px 7px; margin-right: 4px;
+  }
+  .count { color: var(--faint); white-space: nowrap; }
 
   @media (max-width: 760px) {
-    .panes { grid-template-columns: 1fr; }
+    .panes { grid-template-columns: minmax(0, 1fr); }
     .swap { justify-self: center; transform: rotate(90deg); }
     textarea { min-height: 200px; }
   }

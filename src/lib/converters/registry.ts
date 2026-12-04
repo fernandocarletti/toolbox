@@ -14,6 +14,7 @@ export interface ConverterInfo {
   name: string;
   description: string; // uma linha, aparece no seletor (≤ 45 caracteres, testado)
   group: string;
+  icon: string; // ícone Tabler da aba
   /** Título da página e texto para buscadores. */
   title: string;
   summary: string;
@@ -32,6 +33,7 @@ export const converters: readonly ConverterInfo[] = [
     name: "JSON ↔ YAML",
     description: "Converte entre os dois formatos de dados",
     group: "Formatos de dados",
+    icon: "braces",
     title: "Conversor JSON ↔ YAML",
     summary: "Converta JSON em YAML e YAML em JSON, nos dois sentidos, enquanto digita. Aponta a linha e a coluna de erros de sintaxe.",
     a: { label: "JSON", placeholder: '{"nome": "toolbox", "tags": ["dev", "texto"]}' },
@@ -64,6 +66,7 @@ export const converters: readonly ConverterInfo[] = [
     name: "Base64",
     description: "Codifica e decodifica texto em Base64",
     group: "Codificação",
+    icon: "binary",
     title: "Base64: codificar e decodificar",
     summary: "Codifique texto em Base64 e decodifique Base64 em texto, com acentos (UTF-8) e a variante segura para URLs.",
     a: { label: "Texto", placeholder: "Olá, mundo!" },
@@ -87,6 +90,7 @@ export const converters: readonly ConverterInfo[] = [
     name: "URL encode",
     description: "Codifica texto para usar em URLs",
     group: "Codificação",
+    icon: "link",
     title: "URL encode e decode",
     summary: "Codifique e decodifique texto para URLs (percent-encoding): valor de parâmetro, URL inteira ou formulário.",
     a: { label: "Texto", placeholder: "busca=café & pão" },

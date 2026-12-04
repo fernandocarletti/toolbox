@@ -1,8 +1,19 @@
 ---
 import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
 ---
 
 <Base title="Página não encontrada" description="Página não encontrada.">
-  <h1>404</h1>
-  <p class="lede">Essa ferramenta não existe (ainda). <a href="/">Ver todas</a>.</p>
+  <section class="nf">
+    <span class="nf-icon"><Icon name="map-question" size={30} /></span>
+    <h1>Essa página não existe</h1>
+    <p class="lede">Talvez a ferramenta tenha mudado de endereço, ou ainda nem exista.</p>
+    <a class="btn btn-primary" href="/"><Icon name="arrow-left" /> Ver todas as ferramentas</a>
+  </section>
 </Base>
+
+<style>
+  .nf { display: grid; justify-items: start; gap: 10px; padding: 40px 0; }
+  .nf .lede { margin-bottom: 12px; }
+  .nf-icon { width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+</style>

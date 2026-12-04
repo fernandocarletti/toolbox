@@ -7,7 +7,7 @@
 
 <div class="diff">
   <div class="card form">
-    <div class="tabs" role="tablist" aria-label="Modo">
+    <div class="tabs tabs-line" role="tablist" aria-label="Modo">
       <button type="button" role="tab" id="df-tab-between" aria-selected="true">Entre datas</button>
       <button type="button" role="tab" id="df-tab-add" aria-selected="false">Somar ou subtrair</button>
     </div>
@@ -60,7 +60,7 @@
     </div>
   </div>
 
-  <div class="card result" id="df-result" aria-live="polite">
+  <div class="hero result" id="df-result" aria-live="polite">
     <p class="big" id="df-main">—</p>
     <p class="muted" id="df-sub"></p>
     <dl id="df-totals"></dl>
@@ -401,13 +401,20 @@
 </script>
 
 <style>
-  .diff { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* tela larga: formulário à esquerda, resultado à direita */
+  .diff { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) {
+    .diff { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .diff > .form { grid-row: span 2; }
+  }
   .form { display: grid; gap: 14px; }
   .row { display: flex; flex-wrap: wrap; gap: 14px; }
   .with-btn { display: flex; gap: 6px; align-items: center; }
   .with-btn input[type="number"] { width: 110px; }
   .with-btn { flex-wrap: wrap; }
-  .with-btn input { width: auto; flex: 0 1 auto; min-width: 0; }
+  .with-btn input, .with-btn select { width: auto; flex: 0 1 auto; min-width: 0; }
+  .with-btn select#df-sign { width: 64px; }
+  .row { align-items: flex-end; }
   .dt :global(input[type="time"]), .time {
     font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px;
@@ -416,11 +423,14 @@
   .check input { width: auto; }
   .zone { flex: 1 1 240px; }
   .result { display: grid; gap: 8px; }
-  .big { font-size: 1.75rem; font-weight: 600; color: var(--accent); margin: 0; line-height: 1.2; }
+  .big { font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2rem); font-weight: 650; letter-spacing: -0.02em; margin: 0; line-height: 1.2; }
+  .result .muted { color: var(--accent-text); }
   .result p { margin: 0; }
   #df-totals { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 6px 0 0; }
-  #df-totals :global(dt) { font-size: 0.8125rem; color: var(--muted); }
-  #df-totals :global(dd) { margin: 0; font-family: var(--mono); font-size: 1.0625rem; }
+  #df-totals { padding-top: 12px; border-top: 1px solid var(--accent-line); }
+  #df-totals :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  #df-totals :global(dd) { margin: 0; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #df-totals:empty { display: none; }
   #df-holidays :global(ul) { margin: 4px 0 0; padding-left: 18px; font-size: 0.9375rem; }
   #df-holidays :global(p) { margin-top: 8px; }
 </style>

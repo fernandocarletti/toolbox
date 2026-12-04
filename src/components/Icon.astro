@@ -1,0 +1,37 @@
+---
+// Ícone Tabler (outline), embutido no HTML no build: nada de fonte de ícones nem
+// requisição extra. Lista: https://tabler.io/icons — use o nome do arquivo (ex.: "copy").
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+interface Props {
+  name: string;
+  size?: number;
+  class?: string;
+  label?: string; // se houver, o ícone é anunciado; senão é decorativo
+}
+const { name, size = 18, class: cls, label } = Astro.props;
+const require = createRequire(import.meta.url);
+const file = require.resolve(`@tabler/icons/outline/${name}.svg`);
+const inner = readFileSync(file, "utf8")
+  .replace(/^[\s\S]*?<svg[^>]*>/, "")
+  .replace(/<\/svg>\s*$/, "")
+  .replace(/<path stroke="none" d="M0 0h24v24H0z" fill="none"\s*\/>/, "");
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class={cls}
+  aria-hidden={label ? undefined : "true"}
+  role={label ? "img" : undefined}
+  aria-label={label}
+  set:html={inner}
+/>

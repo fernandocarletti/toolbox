@@ -3,7 +3,8 @@
 // página; o seletor troca sem recarregar. Cada ferramenta cuida dos próprios parâmetros
 // na URL e escuta "tool-activate" para sincronizar (ou restaurar, no voltar/avançar).
 import Base from "../../layouts/Base.astro";
-import Picker from "../../components/Picker.astro";
+import ToolHeader from "../../components/ToolHeader.astro";
+import Tabs from "../../components/Tabs.astro";
 import TimestampTool from "../../components/datetime/TimestampTool.astro";
 import DiffTool from "../../components/datetime/DiffTool.astro";
 import ZonesTool from "../../components/datetime/ZonesTool.astro";
@@ -16,19 +17,15 @@ export function getStaticPaths() {
 const { info } = Astro.props as { info: DateToolInfo };
 ---
 
-<Base title={info.title} crumb="data-hora" description={info.summary}>
-  <h1 id="dt-title">{info.title}</h1>
-  <p id="dt-summary" class="lede">{info.summary}</p>
-
-  <div class="card pickbox">
-    <label id="dt-label">Ferramenta</label>
-    <Picker
+<Base title={info.title} category="date" description={info.summary} wide>
+  <ToolHeader icon="calendar-time" title={info.title} summary={info.summary} titleId="dt-title" summaryId="dt-summary">
+    <Tabs
       id="dt-tool"
-      labelId="dt-label"
-      value={info.slug}
-      options={dateTools.map((t) => ({ value: t.slug, name: t.name, description: t.description, group: "Data e hora" }))}
+      label="Ferramenta de data e hora"
+      current={info.slug}
+      items={dateTools.map((t) => ({ value: t.slug, label: t.name, href: `/data-hora/${t.slug}/`, icon: t.icon }))}
     />
-  </div>
+  </ToolHeader>
 
   <div class="dt">
     <section data-tool="timestamp" hidden={info.slug !== "timestamp"}><TimestampTool /></section>
@@ -39,14 +36,19 @@ const { info } = Astro.props as { info: DateToolInfo };
 
 <script>
   import { dateToolBySlug } from "../../lib/datetime/tools";
+  import { revealActiveTab } from "../../scripts/ui";
 
-  const picker = document.getElementById("dt-tool") as HTMLElement & { value: string };
+  const tabs = document.getElementById("dt-tool")!;
   const slugFromPath = () => location.pathname.split("/").filter(Boolean)[1] ?? "";
 
   function show(slug: string, restore: boolean) {
     const t = dateToolBySlug(slug);
     if (!t) return;
-    picker.value = t.slug;
+    for (const a of tabs.querySelectorAll("a")) {
+      if (a.dataset.value === t.slug) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    revealActiveTab(tabs);
     document.title = `${t.title} · toolbox`;
     document.getElementById("dt-title")!.textContent = t.title;
     document.getElementById("dt-summary")!.textContent = t.summary;
@@ -55,39 +57,27 @@ const { info } = Astro.props as { info: DateToolInfo };
     document.querySelector(`section[data-tool="${t.slug}"]`)!.dispatchEvent(new CustomEvent("tool-activate", { detail: { restore } }));
   }
 
-  picker.addEventListener("change", () => {
-    history.pushState(null, "", `/data-hora/${picker.value}/`);
-    show(picker.value, false);
+  tabs.addEventListener("click", (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-value]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    history.pushState(null, "", `/data-hora/${a.dataset.value}/`);
+    show(a.dataset.value!, false);
   });
   window.addEventListener("popstate", () => show(slugFromPath(), true));
 </script>
 
 <style>
-  .pickbox { margin-bottom: 16px; }
-  #dt-label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 4px; }
-
-  /* peças comuns às três ferramentas */
-  .dt :global(.field) { display: grid; gap: 4px; min-width: 0; }
-  .dt :global(.field > label) { margin: 0; }
-  .dt :global(select),
-  .dt :global(input[type="date"]),
-  .dt :global(input[type="number"]) {
-    font: inherit; color: var(--text); background: var(--bg);
-    border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px;
+  /* peças comuns às três ferramentas (os botões criados por script não têm classe) */
+  .dt :global(.field) { display: grid; min-width: 0; }
+  .dt :global(button:not(.btn):not([role="tab"]):not(.hour)) {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: inherit; font-size: 0.875rem; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap;
+    min-height: 34px; padding: 0 11px; border-radius: 8px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
+    transition: background 0.15s, border-color 0.15s;
   }
-  .dt :global(button) {
-    font: inherit; font-size: 0.8125rem; cursor: pointer; white-space: nowrap;
-    background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px;
-  }
-  .dt :global(button:hover:not(:disabled)) { border-color: var(--accent); }
+  .dt :global(button:not(.btn):not([role="tab"]):not(.hour):hover:not(:disabled)) { background: var(--hover); border-color: var(--faint); }
   .dt :global(button:disabled) { opacity: 0.5; cursor: default; }
-  .dt :global(.tabs) { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: -4px 0 2px; }
-  .dt :global(.tabs button) {
-    border: 0; border-radius: 0; color: var(--muted); padding: 6px 10px; font-size: 0.9375rem;
-    border-bottom: 2px solid transparent; margin-bottom: -1px;
-  }
-  .dt :global(.tabs button[aria-selected="true"]) { color: var(--text); border-bottom-color: var(--accent); }
-  .dt :global(.small) { font-size: 0.875rem; }
-  .dt :global(p.small) { margin: 0; }
-  .dt :global(.error) { color: var(--danger); }
+  .dt :global(input[type="date"]), .dt :global(input[type="time"]) { width: auto; }
 </style>

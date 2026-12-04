@@ -22,7 +22,9 @@ src/pages/<tool>/      the tool's page (UI + small client script)
 src/lib/converters/    converters: registry (metadata), one module per converter, tests
 src/lib/datetime/      time zones (Intl only), calendar + BR holidays, timestamp parsing, meeting grid
 src/components/datetime/  the three date tools (timestamp, diferença, fusos)
-src/components/        shared UI (Picker: dropdown with a description per option)
+src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
+src/styles/global.css  design tokens (light/dark, category colours) and shared classes
+src/scripts/ui.ts      copy + toast, theme toggle, recently used tools
 src/tools.ts           catalog shown on the home page
 public/_headers        Cloudflare cache headers
 ```
