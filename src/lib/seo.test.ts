@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { alternates, localizedPath, neutralPath, pagePaths, sitemap } from "./seo";
+import { alternates, localizedPath, neutralPath, ogImageName, pageHref, pagePaths, sitemap } from "./seo";
+import { existsSync } from "node:fs";
 
 const SITE = "https://toolbox.carletti.dev";
 
@@ -31,5 +32,24 @@ describe("seo", () => {
     expect(locs).toHaveLength(pagePaths().length * 3);
     expect(locs).toContain("https://toolbox.carletti.dev/es/inflation/");
     expect(xml.match(/hreflang="x-default"/g)).toHaveLength(locs.length);
+  });
+});
+
+describe("links internos no idioma da página", () => {
+  it("páginas ganham o prefixo do idioma; neutras e arquivos ficam como estão", () => {
+    expect(pageHref("/", "pt")).toBe("/pt/");
+    expect(pageHref("/inflation/?i=ipca", "es")).toBe("/es/inflation/?i=ipca");
+    expect(pageHref("/pt/mortgage/", "en")).toBe("/mortgage/"); // volta à neutra
+    expect(pageHref("/es/cron/", "pt")).toBe("/pt/cron/");
+    expect(pageHref("/subnets/", "en")).toBe("/subnets/");
+    for (const f of ["/og/home.png", "/search.json", "/favicon.ico", "#conteudo", "https://example.com/", "//cdn.example/x"]) expect(pageHref(f, "pt")).toBe(f);
+  });
+});
+
+describe("imagens de compartilhamento", () => {
+  it("toda página tem a sua (pnpm og:images)", () => {
+    for (const p of pagePaths()) expect(existsSync(`public/og/${ogImageName(p)}.png`), p).toBe(true);
+    expect(ogImageName("/pt/converters/base64/")).toBe("converters-base64");
+    expect(ogImageName("/nao-existe/")).toBe("home");
   });
 });

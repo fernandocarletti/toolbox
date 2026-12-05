@@ -3,7 +3,8 @@
 // clique para trocar sem recarregar (history.pushState) e atualizar aria-current.
 // Rótulos por chave de dicionário: o HTML sai em inglês e o navegador traduz.
 import Icon from "./Icon.astro";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
+import { pageHref } from "../lib/seo";
 
 interface Props {
   id: string;
@@ -17,7 +18,7 @@ const { id, labelKey, current, items } = Astro.props;
 <nav class="tabs" id={id} aria-label={t(labelKey)} data-t-attr={`aria-label:${labelKey}`}>
   {
     items.map((it) => (
-      <a href={it.href} data-value={it.value} aria-current={it.value === current ? "page" : undefined}>
+      <a href={pageHref(it.href, getLocale())} data-value={it.value} aria-current={it.value === current ? "page" : undefined}>
         <Icon name={it.icon} />
         <span data-t={it.labelKey}>{t(it.labelKey)}</span>
       </a>

@@ -4,6 +4,8 @@ import { extend } from "./index";
 extend({
   en: {
     "site.skip": "Skip to content",
+    "site.footer.tools": "All tools",
+    "site.footer.langs": "Language:",
     "site.footer": "Everything runs in your browser: nothing you type leaves this page. No ads, no sign-up, no cookies; only anonymous usage counts.",
     "site.theme.dark": "Use dark theme",
     "site.theme.light": "Use light theme",
@@ -59,6 +61,8 @@ extend({
   },
   pt: {
     "site.skip": "Pular para o conteúdo",
+    "site.footer.tools": "Todas as ferramentas",
+    "site.footer.langs": "Idioma:",
     "site.footer": "Tudo roda no seu navegador: nada do que você digita sai daqui. Sem anúncios, sem cadastro, sem cookies; só contamos o uso, de forma anônima.",
     "site.theme.dark": "Usar tema escuro",
     "site.theme.light": "Usar tema claro",
@@ -114,6 +118,8 @@ extend({
   },
   es: {
     "site.skip": "Ir al contenido",
+    "site.footer.tools": "Todas las herramientas",
+    "site.footer.langs": "Idioma:",
     "site.footer": "Todo funciona en tu navegador: nada de lo que escribes sale de aquí. Sin anuncios, sin registro, sin cookies; solo contamos el uso, de forma anónima.",
     "site.theme.dark": "Usar tema oscuro",
     "site.theme.light": "Usar tema claro",

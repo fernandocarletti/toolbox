@@ -20,6 +20,17 @@ export function localizedPath(neutral: string, lang: "en" | SeoLocale): string {
   return lang === "en" ? neutral : `/${lang}${neutral}`;
 }
 
+/**
+ * Link interno na língua da página: nas versões /pt/ e /es/ (geradas para buscadores) os
+ * links apontam para as páginas no mesmo idioma; na neutra, para as neutras. No navegador o
+ * clique ainda é ajustado ao idioma que está na tela (ui.ts), então isso só decide o que os
+ * buscadores seguem. Arquivos (/og/…, .json) e âncoras ficam como estão.
+ */
+export function pageHref(href: string, lang: "en" | SeoLocale): string {
+  if (!href.startsWith("/") || href.startsWith("//") || /^\/[^?#]*\.[a-z0-9]+(?:[?#]|$)/i.test(href)) return href;
+  return localizedPath(neutralPath(href), lang);
+}
+
 /** Links alternativos (hreflang) de uma página, a partir de qualquer uma das versões. */
 export function alternates(path: string, site: string): { hreflang: string; href: string }[] {
   const n = neutralPath(path);

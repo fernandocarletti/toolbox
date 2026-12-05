@@ -210,6 +210,11 @@ header.site .spacer { flex: 1; }
 footer.site { border-top: 1px solid var(--border); color: var(--muted); font-size: 0.875rem; }
 footer.site .wrap { padding-top: 22px; padding-bottom: 36px; display: grid; gap: 6px; }
 footer.site p { margin: 0; }
+footer.site .foot-tools { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+footer.site a { color: var(--muted); text-decoration: none; }
+footer.site a:hover { color: var(--text); text-decoration: underline; }
+footer.site .foot-langs { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+footer.site .foot-langs a[aria-current="true"] { color: var(--text); font-weight: 600; }
 
 /* ------------------------------------------------------------- texto */
 

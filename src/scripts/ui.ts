@@ -4,6 +4,7 @@ import { applyDom, getLocale, onLocaleChange, setLocale, t, type Locale } from "
 import "../i18n/common";
 import { icons } from "./icons";
 import { track, trackView } from "./track";
+import { pageHref } from "../lib/seo";
 
 let host: HTMLElement | null = null;
 
@@ -85,6 +86,37 @@ function syncTitle() {
   const title = t(d.dataset.titleKey);
   document.title = d.dataset.titleSuffix ? `${title} · toolbox` : title;
 }
+// Links entre páginas: o HTML traz os links no idioma em que a página foi gerada (é o que os
+// buscadores seguem). No clique, o link vai para o idioma que está na tela: quem escolheu
+// inglês numa página /pt/ não volta para o português, e quem lê em português numa página
+// neutra cai direto na versão /pt/, já traduzida. Os links de idioma do rodapé trocam o
+// idioma na hora, como o seletor.
+const retarget = (e: MouseEvent) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+  if (!a || a.target || a.hasAttribute("download")) return;
+  const lang = a.dataset.langLink as Locale | undefined;
+  if (lang) {
+    if (e.type !== "click" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (lang !== getLocale()) track("lang", { to: lang });
+    setLocale(lang);
+    return;
+  }
+  const href = a.getAttribute("href")!;
+  const next = pageHref(href, getLocale());
+  if (next !== href) a.setAttribute("href", next);
+};
+document.addEventListener("click", retarget, true);
+document.addEventListener("auxclick", retarget, true);
+const markLang = () => {
+  for (const a of document.querySelectorAll<HTMLElement>("a[data-lang-link]")) {
+    if (a.dataset.langLink === getLocale()) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+  }
+};
+markLang();
+onLocaleChange(markLang);
+
 const langSelect = document.getElementById("lang-select") as HTMLSelectElement | null;
 if (langSelect) {
   langSelect.value = getLocale();

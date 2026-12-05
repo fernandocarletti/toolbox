@@ -3,9 +3,9 @@ import "@fontsource-variable/inter/wght.css";
 import "../styles/global.css";
 import Icon from "../components/Icon.astro";
 import CommandPalette from "../components/CommandPalette.astro";
-import type { Category } from "../tools";
 import { getLocale, locales, LOCALES, t, tag } from "../i18n";
-import { alternates, OG_LOCALE, ogImageName } from "../lib/seo";
+import { alternates, localizedPath, neutralPath, OG_LOCALE, ogImageName, pageHref } from "../lib/seo";
+import { toolHref, tools, type Category } from "../tools";
 // a mesma fonte que o CSS do @fontsource usa (mesmo arquivo, mesmo hash): pré-carregada
 import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../i18n/common";
@@ -44,6 +44,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 const shareLang = sharePt && lang === "en" ? "pt" : lang;
 const shareTitle = shareLang === lang ? fullTitle : `${t(titleKey, undefined, shareLang)}${suffix ? " · toolbox" : ""}`;
 const shareDescription = shareLang === lang ? description : t(descriptionKey, undefined, shareLang);
+// rodapé: as ferramentas e esta página nos três idiomas (links que buscadores seguem; no
+// navegador, o clique num idioma troca o idioma na hora, sem recarregar: ui.ts)
+const neutral = noindex ? "/" : neutralPath(Astro.url.pathname);
+const LANG_NAMES = { en: "English", pt: "Português", es: "Español" } as const;
+const langLinks = (["en", "pt", "es"] as const).map((l) => ({ l, href: localizedPath(neutral, l), hreflang: tag(l), name: LANG_NAMES[l] }));
 const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site).toString();
 ---
 
@@ -130,7 +135,7 @@ const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site
     <a class="sr-only" href="#conteudo" data-t="site.skip">{t("site.skip")}</a>
     <header class="site">
       <div class="wrap">
-        <a class="brand" href="/">
+        <a class="brand" href={pageHref("/", lang)}>
           <span class="brand-mark"><Icon name="tool" /></span>
           toolbox
         </a>
@@ -166,6 +171,29 @@ const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site
     <footer class="site">
       <div class="wrap">
         <slot name="footer" />
+        <nav class="foot-nav" aria-label={t("site.footer.tools")} data-t-attr={"aria-label:site.footer.tools"}>
+          <ul class="foot-tools">
+            {
+              tools.map((x) => (
+                <li>
+                  <a href={pageHref(toolHref(x.slug), lang)} data-t={`tool.${x.slug}.name`}>
+                    {t(`tool.${x.slug}.name`)}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <p class="foot-langs">
+          <span data-t="site.footer.langs">{t("site.footer.langs")}</span>
+          {
+            langLinks.map((x) => (
+              <a href={x.href} hreflang={x.hreflang} lang={x.hreflang} data-lang-link={x.l} aria-current={x.l === lang ? "true" : undefined}>
+                {x.name}
+              </a>
+            ))
+          }
+        </p>
         <p data-t="site.footer">{t("site.footer")}</p>
       </div>
     </footer>
