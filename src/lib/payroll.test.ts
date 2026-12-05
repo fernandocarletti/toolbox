@@ -41,6 +41,11 @@ describe("IRRF 2026 (Receita Federal, Lei 15.191/2025 e 15.270/2025)", () => {
     expect(m.irrf).toBe(385.1);
     expect(m.net).toBe(4973.39);
   });
+  it("13º também usa o desconto simplificado quando é melhor (MAFON 2025, p. 195, e.7)", () => {
+    const m = monthly(3_000, { thirteenth: true });
+    expect(m.simplifiedUsed).toBe(true);
+    expect(m.irrfBase).toBe(2_392.8);
+  });
   it("salário baixo: o desconto simplificado ganha das deduções legais", () => {
     expect(monthly(3000).simplifiedUsed).toBe(true);
   });

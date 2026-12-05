@@ -68,6 +68,7 @@ const subName = (tool: string, sub: string): string | null => {
   if (tool === "date-time") return t(`dt.${sub}.name`);
   if (tool === "inflation") return indexBySlug(sub)?.name ?? null;
   if (tool === "cpf-cnpj") return t(`doc.${sub}`);
+  if (tool === "labor") return t(`lab.${sub}`);
   return null;
 };
 const APP_CATEGORY = { fin: "FinanceApplication", dev: "DeveloperApplication", date: "UtilitiesApplication" } as const;

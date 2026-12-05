@@ -17,3 +17,9 @@
 /pt/cpf-cnpj/ /pt/cpf-cnpj/validate/ 301
 /es/cpf-cnpj /es/cpf-cnpj/validate/ 301
 /es/cpf-cnpj/ /es/cpf-cnpj/validate/ 301
+/labor /labor/termination/ 301
+/labor/ /labor/termination/ 301
+/pt/labor /pt/labor/termination/ 301
+/pt/labor/ /pt/labor/termination/ 301
+/es/labor /es/labor/termination/ 301
+/es/labor/ /es/labor/termination/ 301

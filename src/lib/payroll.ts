@@ -95,7 +95,7 @@ export interface Options {
   transport?: boolean;
   /** Outros descontos (plano de saúde, refeição…), sem efeito no IRRF. */
   other?: number;
-  /** 13º: tributação exclusiva, só com as deduções legais. */
+  /** 13º: tributação exclusiva na fonte, em separado (deduções legais ou o desconto simplificado). */
   thirteenth?: boolean;
 }
 
@@ -104,8 +104,9 @@ export function monthly(gross: number, o: Options = {}, t: Tables = CURRENT): Mo
   const ins = inss(gross, t);
   const legal = gross - ins - (o.dependents ?? 0) * t.dependent - (o.alimony ?? 0);
   const simple = gross - t.simplified;
-  // a fonte pagadora usa o que for melhor para o empregado; no 13º, só as deduções legais
-  const simplifiedUsed = !o.thirteenth && simple < legal;
+  // a fonte pagadora usa o que for melhor para o empregado, também no 13º (MAFON 2025, p. 195,
+  // item e.7: o desconto simplificado é alternativa às deduções legais no 13º)
+  const simplifiedUsed = simple < legal;
   const base = Math.max(0, r2(simplifiedUsed ? simple : legal));
   const tax = irrfTable(base, t);
   const reduction = irrfReduction(gross, tax, t);

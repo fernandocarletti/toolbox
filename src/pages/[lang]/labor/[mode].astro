@@ -1,0 +1,12 @@
+---
+import Labor from "../../../views/Labor.astro";
+import { LABOR_MODES, type LaborMode } from "../../../lib/labor/modes";
+import { SEO_LOCALES } from "../../../lib/seo";
+
+export function getStaticPaths() {
+  return SEO_LOCALES.flatMap((lang) => LABOR_MODES.map((mode) => ({ params: { lang, mode } })));
+}
+const { lang, mode } = Astro.params as { lang: "pt" | "es"; mode: LaborMode };
+---
+
+<Labor lang={lang} mode={mode} />

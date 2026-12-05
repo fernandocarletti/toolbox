@@ -1,0 +1,461 @@
+---
+// Rescisão, férias e 13º (/labor/termination/, /labor/vacation/, /labor/thirteenth/): três páginas
+// estáticas da mesma view, cada uma com o seu título, formulário e resultado (abas são links).
+// Contas em src/lib/labor/.
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import Tabs from "../components/Tabs.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/labor";
+import { TERMINATION_TYPES } from "../lib/labor/termination";
+import { LABOR_MODES, type LaborMode } from "../lib/labor/modes";
+
+const { lang = "en", mode } = Astro.props as { lang?: Locale; mode: LaborMode };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const ICONS: Record<LaborMode, string> = { termination: "door-exit", vacation: "beach", thirteenth: "gift" };
+---
+
+<Base titleKey={`lab.${mode}.title`} descriptionKey={`lab.${mode}.description`} category="fin" wide sharePt>
+  <ToolHeader icon="briefcase" titleKey={`lab.${mode}.title`} summaryKey={`lab.${mode}.description`}>
+    <Tabs
+      id="lab-tabs"
+      labelKey="tool.labor.name"
+      current={mode}
+      items={LABOR_MODES.map((m) => ({ value: m, labelKey: `lab.${m}`, href: `/labor/${m}/`, icon: ICONS[m] }))}
+    />
+  </ToolHeader>
+
+  <div class="layout" data-mode={mode}>
+    <form id="form" class="card form" novalidate>
+      <div class="grid2">
+        <div class="field full">
+          <label for="s" {...T("lab.salary")}>{t("lab.salary")}</label>
+          <input id="s" inputmode="decimal" autocomplete="off" class="num money big" aria-describedby="s-low" />
+          <span class="hint warn-hint" id="s-low" hidden {...T("lab.salary.low")}>{t("lab.salary.low")}</span>
+        </div>
+
+        {mode === "termination" && (
+          <Fragment>
+            <div class="field">
+              <label for="a" {...T("lab.admission")}>{t("lab.admission")}</label>
+              <input id="a" type="date" />
+            </div>
+            <div class="field">
+              <label for="e" {...T("lab.end")}>{t("lab.end")}</label>
+              <input id="e" type="date" aria-describedby="e-hint" />
+              <span class="hint" id="e-hint" {...T("lab.end.hint")}>{t("lab.end.hint")}</span>
+            </div>
+            <div class="field full">
+              <label for="t" {...T("lab.type")}>{t("lab.type")}</label>
+              <select id="t">
+                {TERMINATION_TYPES.map((x) => <option value={x} {...T(`lab.type.${x}`)}>{t(`lab.type.${x}`)}</option>)}
+              </select>
+            </div>
+            <div class="field full" id="n-box">
+              <label for="n" {...T("lab.notice")}>{t("lab.notice")}</label>
+              <select id="n">
+                {(["indemnified", "worked", "waived", "unfulfilled"] as const).map((x) => <option value={x} {...T(`lab.notice.${x}`)}>{t(`lab.notice.${x}`)}</option>)}
+              </select>
+            </div>
+            <div class="field full">
+              <label for="v" {...T("lab.vacationDue")}>{t("lab.vacationDue")}</label>
+              <select id="v" aria-describedby="v-hint">
+                {[0, 1, 2].map((x) => <option value={x} {...T(`lab.vacationDue.${x}`)}>{t(`lab.vacationDue.${x}`)}</option>)}
+              </select>
+              <span class="hint" id="v-hint" {...T("lab.vacationDue.hint")}>{t("lab.vacationDue.hint")}</span>
+            </div>
+            <div class="field full" id="u-box">
+              <label for="u" {...T("lab.uRequest")}>{t("lab.uRequest")}</label>
+              <select id="u">
+                {[1, 2, 3].map((x) => <option value={x} {...T(`lab.uRequest.${x}`)}>{t(`lab.uRequest.${x}`)}</option>)}
+              </select>
+            </div>
+            <div class="field">
+              <label for="f" {...T("lab.fgts")}>{t("lab.fgts")}</label>
+              <input id="f" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="f-hint" />
+              <span class="hint" id="f-hint" {...T("lab.fgts.hint")}>{t("lab.fgts.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="d" {...T("lab.dependents")}>{t("lab.dependents")}</label>
+              <input id="d" inputmode="numeric" autocomplete="off" class="num short" />
+            </div>
+            <label class="check full"><input type="checkbox" id="adv" /> <span {...T("lab.advance13")}>{t("lab.advance13")}</span></label>
+          </Fragment>
+        )}
+
+        {mode === "vacation" && (
+          <Fragment>
+            <div class="field">
+              <label for="ab" {...T("lab.absences")}>{t("lab.absences")}</label>
+              <input id="ab" inputmode="numeric" autocomplete="off" class="num short" aria-describedby="ab-hint" />
+              <span class="hint" id="ab-hint" {...T("lab.absences.hint")}>{t("lab.absences.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="sd" {...T("lab.sold")}>{t("lab.sold")}</label>
+              <input id="sd" inputmode="numeric" autocomplete="off" class="num short" aria-describedby="sd-hint" />
+              <span class="hint" id="sd-hint" {...T("lab.sold.hint")}>{t("lab.sold.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="dy" {...T("lab.days")}>{t("lab.days")}</label>
+              <input id="dy" inputmode="numeric" autocomplete="off" class="num short" aria-describedby="dy-hint" />
+              <span class="hint" id="dy-hint" {...T("lab.days.hint")}>{t("lab.days.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="d" {...T("lab.dependents")}>{t("lab.dependents")}</label>
+              <input id="d" inputmode="numeric" autocomplete="off" class="num short" />
+            </div>
+            <div class="check-field full">
+              <label class="check"><input type="checkbox" id="adv" aria-describedby="adv-hint" /> <span {...T("lab.advance")}>{t("lab.advance")}</span></label>
+              <span class="hint" id="adv-hint" {...T("lab.advance.hint")}>{t("lab.advance.hint")}</span>
+            </div>
+          </Fragment>
+        )}
+
+        {mode === "thirteenth" && (
+          <Fragment>
+            <div class="field">
+              <label for="m" {...T("lab.months")}>{t("lab.months")}</label>
+              <select id="m">
+                {[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((x) => <option value={x}>{x}</option>)}
+              </select>
+            </div>
+            <div class="field">
+              <label for="d" {...T("lab.dependents")}>{t("lab.dependents")}</label>
+              <input id="d" inputmode="numeric" autocomplete="off" class="num short" />
+            </div>
+            <label class="check full"><input type="checkbox" id="adv" /> <span {...T("lab.advancePaid")}>{t("lab.advancePaid")}</span></label>
+          </Fragment>
+        )}
+      </div>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T(`lab.hero.${mode}`)}>{t(`lab.hero.${mode}`)}</p>
+            <p id="hero-value" class="hero-value">—</p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <ul class="notes" id="notes"></ul>
+      </div>
+      <div class="card breakdown">
+        <table id="table"></table>
+      </div>
+      {mode === "termination" && (
+        <div class="card breakdown">
+          <h2 {...T("lab.fgts.title")}>{t("lab.fgts.title")}</h2>
+          <table id="fgts"></table>
+          <p class="muted small" id="fgts-note"></p>
+        </div>
+      )}
+    </section>
+  </div>
+
+  <section class="card missing">
+    <h2 {...T("lab.missing.title")}>{t("lab.missing.title")}</h2>
+    <ul data-list={`lab.${mode}.missing`}>
+      {tList(`lab.${mode}.missing`, getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </section>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("lab.about.title")}>{t("lab.about.title")}</span></summary>
+    <ul data-list={`lab.${mode}.about`}>
+      {tList(`lab.${mode}.about`, getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+
+  <ResultBar goKey="lab.bar.go" labelKey={`lab.hero.${mode}`} />
+
+  <Fragment slot="footer">
+    <p {...T("lab.footer")}>{t("lab.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import { termination, type Notice, type TerminationType } from "../lib/labor/termination";
+  import { vacation } from "../lib/labor/vacation";
+  import { thirteenth } from "../lib/labor/thirteenth";
+  import { addDays, addMonths, fullYears, iso, parseIso, type Ymd } from "../lib/labor/dates";
+  import { PJ_CURRENT } from "../lib/clt-pj";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t } from "../i18n";
+  import { decimalSep, nf } from "../i18n/format";
+  import "../i18n/labor";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const has = (id: string) => !!document.getElementById(id);
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  const mode = (document.querySelector(".layout") as HTMLElement).dataset.mode as "termination" | "vacation" | "thirteenth";
+  const DEF = { s: 3000, d: 0, ab: 0, sd: 0 };
+  const MIN_WAGE = PJ_CURRENT.minWage;
+  let sep = decimalSep();
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      pct: nf({ style: "percent", maximumFractionDigits: 0 }),
+      qty: nf({ maximumFractionDigits: 1 }),
+    };
+  }
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const num = (id: string, def: number) => {
+    const v = inp(id).value.trim();
+    if (v === "") return def;
+    const x = parseAmount(v, sep);
+    return Number.isNaN(x) || x < 0 ? NaN : x;
+  };
+  const row = (label: string, value: number, cls = "") => `<tr class="${cls}"><td>${esc(label)}</td><td class="num">${esc(fmt.brl.format(value))}</td></tr>`;
+  const dateFmt = (v: Ymd) => new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "short", timeZone: "UTC" }).format(Date.UTC(v.y, v.m - 1, v.d));
+  const today = (): Ymd => {
+    const n = new Date();
+    return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate() };
+  };
+
+  /** Opções de aviso que fazem sentido para cada tipo de saída. */
+  const NOTICES: Record<TerminationType, Notice[]> = {
+    dismissal: ["indemnified", "worked"],
+    indirect: ["indemnified"],
+    agreement: ["indemnified", "worked"],
+    resignation: ["worked", "waived", "unfulfilled"],
+    cause: [],
+  };
+
+  function setHero(net: number, notes: string[]) {
+    $("hero-value").textContent = fmt.brl.format(net);
+    $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
+    $("mbar-value").textContent = fmt.brl.format(net);
+  }
+
+  function render() {
+    syncUrl();
+    const s = num("s", DEF.s);
+    const d = Math.floor(num("d", DEF.d));
+    inp("s").classList.toggle("invalid", Number.isNaN(s));
+    inp("d").classList.toggle("invalid", Number.isNaN(d));
+    $("s-low").hidden = Number.isNaN(s) || s >= MIN_WAGE;
+    if ([s, d].some(Number.isNaN)) return stale(true);
+
+    if (mode === "termination") {
+      const a = parseIso(inp("a").value);
+      const e = parseIso(inp("e").value);
+      const bad = !a || !e || iso(a) > iso(e);
+      inp("a").classList.toggle("invalid", !a);
+      inp("e").classList.toggle("invalid", !e || bad);
+      const type = sel("t").value as TerminationType;
+      const allowed = NOTICES[type];
+      $("n-box").hidden = !allowed.length;
+      for (const o of sel("n").options) o.hidden = !allowed.includes(o.value as Notice);
+      if (allowed.length && !allowed.includes(sel("n").value as Notice)) sel("n").value = allowed[0];
+      // férias vencidas: no máximo um período por ano completo de serviço
+      const yrs = a && e ? fullYears(a, addDays(e, 1)) : 2;
+      for (const o of sel("v").options) o.disabled = Number(o.value) > yrs;
+      if (Number(sel("v").value) > yrs) sel("v").value = String(Math.min(2, yrs));
+      const fRaw = inp("f").value.trim();
+      const f = fRaw ? num("f", 0) : undefined;
+      inp("f").classList.toggle("invalid", f !== undefined && Number.isNaN(f));
+      if (bad || (f !== undefined && Number.isNaN(f))) return stale(true);
+      const r = termination({
+        salary: s,
+        admission: a!,
+        end: e!,
+        type,
+        notice: (allowed.length ? sel("n").value : "worked") as Notice,
+        vacationDue: Number(sel("v").value),
+        fgtsBalance: f,
+        thirteenthAdvance: inp("adv").checked,
+        dependents: d,
+        unemploymentRequest: Number(sel("u").value) as 1 | 2 | 3,
+      });
+      $("u-box").hidden = !r.unemployment;
+      stale(false);
+      const notes: string[] = [];
+      if (type === "resignation") notes.push(t("lab.noticeResign"));
+      else if (allowed.length && sel("n").value === "indemnified") notes.push(t("lab.noticeLine", { days: String(r.noticeDays), years: String(r.years), date: dateFmt(r.projectedEnd) }));
+      else if (allowed.length) notes.push(t("lab.noticeWorked", { days: String(r.noticeDays), years: String(r.years) }));
+      if (r.thirteenthPaidThisYear) notes.push(t("lab.paid13", { year: String(e!.y) }));
+      notes.push(
+        !r.unemployment
+          ? t("lab.noUnemployment")
+          : r.unemploymentInstallments
+            ? t("lab.unemployment", { n: String(r.unemploymentInstallments), value: fmt.brl.format(r.unemploymentValue) })
+            : t("lab.unemploymentShort", { months: String(r.monthsWorked) }),
+      );
+      setHero(r.net, notes);
+      $("table").innerHTML = [
+        ...r.items.map((x) => row(t(`lab.item.${x.code}`, { qty: x.qty === undefined ? "" : fmt.qty.format(x.qty) }), x.value)),
+        row(t("lab.gross"), r.gross, "sub"),
+        ...r.deductions.map((x) => row(t(`lab.ded.${x.code}`), -x.value, "minus")),
+        row(t("lab.net"), r.net, "total"),
+      ].join("");
+      const g = r.fgts;
+      $("fgts").innerHTML = [
+        row(t(g.estimated ? "lab.fgts.estimated" : "lab.fgts.balance"), g.balance),
+        row(t("lab.fgts.deposits"), g.deposits),
+        g.fine ? row(t("lab.fgts.fine", { rate: fmt.pct.format(g.fineRate) }), g.fine) : "",
+        row(t("lab.fgts.withdraw"), g.withdraw, "total"),
+      ].join("");
+      $("fgts-note").textContent = g.withdraw ? `${type === "agreement" ? `${t("lab.fgts.partial")} ` : ""}${t("lab.fgts.anniversary")}` : t("lab.fgts.none");
+      $("mbar-extra").textContent = g.withdraw ? `FGTS ${fmt.brl.format(g.withdraw)}` : "";
+      return;
+    }
+
+    if (mode === "vacation") {
+      const ab = Math.floor(num("ab", DEF.ab));
+      const sd = Math.floor(num("sd", DEF.sd));
+      const dyRaw = inp("dy").value.trim();
+      const dy = dyRaw ? Math.floor(num("dy", 0)) : undefined;
+      for (const [id, v] of Object.entries({ ab, sd, dy: dy ?? 0 })) inp(id).classList.toggle("invalid", Number.isNaN(v));
+      if ([ab, sd, dy ?? 0].some(Number.isNaN)) return stale(true);
+      const r = vacation({ salary: s, absences: ab, sold: sd, days: dy, advance13: inp("adv").checked, dependents: d });
+      stale(false);
+      // em branco, os dias são todos os de direito menos os vendidos: mostra quantos
+      inp("dy").placeholder = String(r.entitled - r.sold);
+      setHero(r.net, [t("lab.v.entitled", { days: String(r.entitled) }), t("lab.v.when")]);
+      $("table").innerHTML = [
+        row(t("lab.v.pay", { days: String(r.days) }), r.pay),
+        row(t("lab.v.third"), r.third),
+        r.sold ? row(t("lab.v.sold", { days: String(r.sold) }), r.soldPay) : "",
+        r.sold ? row(t("lab.v.soldThird"), r.soldThird) : "",
+        r.advance13 ? row(t("lab.v.advance"), r.advance13) : "",
+        row(t("lab.gross"), r.gross, "sub"),
+        row(t("lab.v.inss"), -r.inss, "minus"),
+        r.irrf ? row(t("lab.v.irrf"), -r.irrf, "minus") : "",
+        row(t("lab.net"), r.net, "total"),
+      ].join("");
+      $("mbar-extra").textContent = "";
+      return;
+    }
+
+    const r = thirteenth({ salary: s, months: Number(sel("m").value), advancePaid: inp("adv").checked, dependents: d });
+    stale(false);
+    setHero(r.net, []);
+    $("table").innerHTML = [
+      row(t("lab.t.gross", { months: String(r.months) }), r.gross, "sub"),
+      row(t(r.firstPaidBefore ? "lab.t.firstPaid" : "lab.t.first"), r.first),
+      row(t("lab.t.inss"), -r.inss, "minus"),
+      r.irrf ? row(t("lab.t.irrf"), -r.irrf, "minus") : "",
+      row(t("lab.t.second"), r.second),
+      row(t("lab.t.net"), r.net, "total"),
+    ].join("");
+    $("mbar-extra").textContent = "";
+  }
+
+  function stale(on: boolean) {
+    $("hero").classList.toggle("stale", on);
+  }
+
+  // ---------------------------------------------------------------- URL (só o que difere do padrão)
+  const NUMS = ["s", "d", "ab", "sd", "dy", "f"].filter(has);
+  function syncUrl() {
+    const q = new URLSearchParams();
+    for (const id of NUMS) {
+      const v = inp(id).value.trim();
+      if (!v) continue;
+      const x = parseAmount(v, sep);
+      if (!Number.isNaN(x) && x !== (DEF as Record<string, number>)[id]) q.set(id, String(x));
+    }
+    for (const id of ["a", "e"].filter(has)) if (inp(id).value) q.set(id, inp(id).value);
+    if (has("t") && sel("t").value !== "dismissal") q.set("t", sel("t").value);
+    if (has("n") && sel("t").value !== "cause" && sel("n").value !== "indemnified") q.set("n", sel("n").value);
+    if (has("v") && sel("v").value !== "0") q.set("v", sel("v").value);
+    if (has("u") && !$("u-box").hidden && sel("u").value !== "1") q.set("u", sel("u").value);
+    if (has("m") && sel("m").value !== "12") q.set("m", sel("m").value);
+    if (inp("adv").checked) q.set("adv", "1");
+    const s = q.toString();
+    history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  }
+  function load() {
+    const q = new URLSearchParams(location.search);
+    for (const id of NUMS) {
+      const raw = q.get(id);
+      const def = (DEF as Record<string, number>)[id];
+      const v = raw !== null && Number.isFinite(Number(raw)) ? Number(raw) : def;
+      inp(id).value = v === undefined ? "" : ["d", "ab", "sd", "dy"].includes(id) ? String(v) : fmt.money.format(v);
+    }
+    if (has("e")) {
+      const e = parseIso(q.get("e") ?? "") ?? today();
+      const a = parseIso(q.get("a") ?? "") ?? addMonths(e, -27);
+      inp("e").value = iso(e);
+      inp("a").value = iso(a);
+    }
+    if (has("t") && ["resignation", "agreement", "cause", "indirect"].includes(q.get("t") ?? "")) sel("t").value = q.get("t")!;
+    if (has("n") && ["worked", "waived", "unfulfilled"].includes(q.get("n") ?? "")) sel("n").value = q.get("n")!;
+    if (has("v") && ["1", "2"].includes(q.get("v") ?? "")) sel("v").value = q.get("v")!;
+    if (has("u") && ["2", "3"].includes(q.get("u") ?? "")) sel("u").value = q.get("u")!;
+    if (has("m") && /^(1[01]|[1-9])$/.test(q.get("m") ?? "")) sel("m").value = q.get("m")!;
+    inp("adv").checked = q.get("adv") === "1";
+  }
+
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList.contains("money") || !el.value.trim()) return;
+    const x = parseAmount(el.value, sep);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  onLocaleChange(() => {
+    const vals = Object.fromEntries(NUMS.map((id) => [id, inp(id).value.trim() ? parseAmount(inp(id).value, sep) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = ["d", "ab", "sd", "dy"].includes(id) ? String(x) : fmt.money.format(x);
+    render();
+  });
+
+  load();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+  @media (max-width: 420px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .grid2 .full { grid-column: 1 / -1; }
+  .big { font-size: 1.125rem; min-height: 48px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  .check-field { display: grid; gap: 4px; }
+  .check-field .hint { margin: 0; padding-left: 24px; }
+  input.short { max-width: 160px; }
+  .warn-hint { color: var(--warn); }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .result { display: grid; gap: 14px; }
+  .hero { display: grid; gap: 10px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .notes { margin: 0; padding: 12px 0 0 18px; border-top: 1px solid var(--accent-line); display: grid; gap: 4px; font-size: 0.9375rem; }
+  .notes:empty { display: none; }
+  .breakdown h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .breakdown table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .breakdown :global(td) { padding: 6px 0; border-top: 1px solid var(--border); }
+  .breakdown :global(tr:first-child td) { border-top: 0; }
+  .breakdown :global(td.num) { text-align: right; white-space: nowrap; padding-left: 12px; }
+  .breakdown :global(tr.minus td) { color: var(--muted); }
+  .breakdown :global(tr.sub td) { font-weight: 600; }
+  .breakdown :global(tr.total td) { font-weight: 700; border-top: 2px solid var(--border-strong); }
+  .breakdown p { margin: 8px 0 0; }
+  .breakdown p:empty { display: none; }
+  .missing, .about { margin-top: 16px; }
+  .missing h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .missing ul, .about ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .about ul { margin-top: 12px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+</style>

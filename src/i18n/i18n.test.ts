@@ -11,6 +11,7 @@ import "./rent-or-buy";
 import "./salary";
 import "./clt-pj";
 import "./pj-regime";
+import "./labor";
 import "./cron";
 import "./hash";
 import "./uuid";
@@ -61,7 +62,7 @@ describe("títulos e descrições para buscadores", () => {
   const descriptions = [
     "home.description",
     "about.description",
-    ...["inf", "mtg", "fi", "rb", "sal", "cp", "rg", "cron", "hash", "uuid", "net", "doc.validate", "doc.generate"].map((p) => `${p}.description`),
+    ...["inf", "mtg", "fi", "rb", "sal", "cp", "rg", "cron", "hash", "uuid", "net", "doc.validate", "doc.generate", "lab.termination", "lab.vacation", "lab.thirteenth"].map((p) => `${p}.description`),
     ...converters.map((c) => `conv.${c.slug}.summary`),
     ...dateTools.map((d) => `dt.${d.slug}.summary`),
   ];

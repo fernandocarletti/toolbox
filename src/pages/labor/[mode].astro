@@ -1,0 +1,12 @@
+---
+// Três páginas: /labor/termination/, /labor/vacation/, /labor/thirteenth/ (/labor/ é um 301 para a primeira).
+import Labor from "../../views/Labor.astro";
+import { LABOR_MODES, type LaborMode } from "../../lib/labor/modes";
+
+export function getStaticPaths() {
+  return LABOR_MODES.map((mode) => ({ params: { mode } }));
+}
+const { mode } = Astro.params as { mode: LaborMode };
+---
+
+<Labor lang="en" mode={mode} />

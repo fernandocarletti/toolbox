@@ -14,6 +14,7 @@ import "./i18n/rent-or-buy";
 import "./i18n/salary";
 import "./i18n/clt-pj";
 import "./i18n/pj-regime";
+import "./i18n/labor";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
@@ -185,6 +186,19 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "labor",
+    category: "fin",
+    icon: "briefcase",
+    shortcuts: (["termination", "vacation", "thirteenth"] as const).map((key) => ({
+      labelKey: `lab.shortcut.${key}`,
+      href: `/labor/${key}/`,
+      keywords: `${allLangs("tool.labor.name")} ${allLangs(`lab.shortcut.${key}`)} ${allLangs(`lab.${key}`)} clt ${
+        { termination: "rescisão rescisao demissão demissao justa causa aviso prévio aviso previo multa fgts saque acordo pedido de demissão finiquito despido severance termination dismissal", vacation: "férias ferias 1/3 terço abono pecuniário vender férias vacaciones vacation pay", thirteenth: "13º décimo terceiro decimo terceiro 13 salário primeira parcela segunda parcela aguinaldo christmas bonus 13th salary" }[key]
+      }`,
+      featured: true,
+    })),
+  },
+  {
     slug: "converters",
     category: "dev",
     icon: "arrows-exchange",
@@ -285,7 +299,8 @@ export const RELATED: Record<string, string[]> = {
   mortgage: ["rent-or-buy", "fixed-income", "inflation", "salary"],
   "fixed-income": ["inflation", "mortgage", "rent-or-buy", "salary"],
   "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
-  salary: ["clt-vs-pj", "pj-tax-regime", "fixed-income", "mortgage"],
+  salary: ["labor", "clt-vs-pj", "pj-tax-regime", "fixed-income"],
+  labor: ["salary", "clt-vs-pj", "fixed-income"],
   "clt-vs-pj": ["pj-tax-regime", "salary", "fixed-income"],
   "pj-tax-regime": ["clt-vs-pj", "salary", "fixed-income"],
   converters: ["hash", "uuid", "cron"],
@@ -305,5 +320,6 @@ export function toolHref(slug: string): string {
   if (slug === "converters") return `/converters/${DEFAULT_CONVERTER}/`;
   if (slug === "date-time") return `/date-time/${DEFAULT_DATE_TOOL}/`;
   if (slug === "cpf-cnpj") return "/cpf-cnpj/validate/";
+  if (slug === "labor") return "/labor/termination/";
   return `/${slug}/`;
 }

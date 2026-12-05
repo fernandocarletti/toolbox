@@ -6,6 +6,7 @@
 import { converters } from "./converters/registry";
 import { dateTools } from "./datetime/tools";
 import { indices } from "./indices";
+import { LABOR_MODES } from "./labor/modes";
 
 /** Eventos aceitos e os campos de cada um (no máximo dois, gravados em blob5 e blob6). */
 export const EVENTS = {
@@ -36,6 +37,7 @@ export const TOOLS = [
   "salary",
   "clt-vs-pj",
   "pj-tax-regime",
+  "labor",
   "converters",
   "cron",
   "hash",
@@ -52,6 +54,7 @@ export const SUBS: Record<string, readonly string[]> = {
   "date-time": dateTools.map((d) => d.slug),
   inflation: indices.map((i) => i.slug),
   "cpf-cnpj": ["validate", "generate"],
+  labor: LABOR_MODES,
 };
 
 export const DEVICES = ["mobile", "desktop"] as const;

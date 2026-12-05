@@ -1,6 +1,7 @@
 // Busca: cada página existe na URL neutra (inglês no HTML; o navegador escolhe o idioma) e
 // em /pt/… e /es/… (já traduzidas no build). As três se apontam por hreflang e entram no
 // sitemap. Sem dependências de Astro, para testar.
+import { LABOR_MODES } from "./labor/modes";
 import { converters } from "./converters/registry";
 import { dateTools } from "./datetime/tools";
 import { indices } from "./indices";
@@ -56,6 +57,7 @@ export function ogImageName(path: string): string {
   if (!pagePaths().includes(n) || n === "/" || n === "/about/") return "home";
   if (n.startsWith("/inflation/")) return "inflation"; // os índices usam a imagem da inflação
   if (n.startsWith("/cpf-cnpj/")) return "cpf-cnpj";
+  if (n.startsWith("/labor/")) return "labor";
   return n.replace(/^\/|\/$/g, "").replace(/\//g, "-");
 }
 
@@ -71,6 +73,7 @@ export function pagePaths(): string[] {
     "/salary/",
     "/clt-vs-pj/",
     "/pj-tax-regime/",
+    ...LABOR_MODES.map((m) => `/labor/${m}/`),
     "/cron/",
     "/hash/",
     "/uuid/",
