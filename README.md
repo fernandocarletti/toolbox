@@ -24,6 +24,7 @@ src/lib/datetime/      time zones (Intl only), calendar + BR holidays, timestamp
 src/lib/mortgage/      Brazilian mortgage: SAC/PRICE schedule, MIP/DFI, TR, CET, extra payments and monthly budget (tested against real bank simulations in fixtures/)
 src/lib/table-format.ts copy a table as tabs, fixed width, CSV or Markdown
 src/lib/fixed-income.ts Brazilian fixed income: CDB, LCI/LCA, Tesouro, poupança net of IR/IOF/custody
+src/lib/rent-or-buy.ts rent and invest vs buy with a mortgage, year by year
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes

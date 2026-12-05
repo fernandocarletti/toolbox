@@ -38,6 +38,7 @@ export function pagePaths(): string[] {
     "/inflation/",
     "/mortgage/",
     "/fixed-income/",
+    "/rent-or-buy/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

@@ -10,6 +10,7 @@ import "./i18n/indices";
 import "./i18n/inflation";
 import "./i18n/mortgage";
 import "./i18n/fixed-income";
+import "./i18n/rent-or-buy";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -121,6 +122,19 @@ export const tools: Tool[] = [
       keywords: `${allLangs("tool.fixed-income.name")} ${allLangs(`fi.shortcut.${s.key}`)} renda fixa fixed income renta fija investimento investment inversión cdi rendimento ir imposto ${s.words}`,
       featured: true,
     })),
+  },
+  {
+    slug: "rent-or-buy",
+    category: "fin",
+    icon: "home-question",
+    shortcuts: [
+      {
+        labelKey: "rb.shortcut",
+        href: "/rent-or-buy/",
+        keywords: `${allLangs("tool.rent-or-buy.name")} ${allLangs("rb.shortcut")} aluguel alugar comprar imóvel casa apartamento rent buy home renta comprar vivienda financiamento hipoteca`,
+        featured: true,
+      },
+    ],
   },
   {
     slug: "converters",

@@ -1,0 +1,574 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/rent-or-buy";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
+---
+
+<Base titleKey="rb.title" descriptionKey="rb.description" category="fin" wide>
+  <ToolHeader icon="home-question" titleKey="rb.title" summaryKey="rb.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("rb.sec.home")}>{t("rb.sec.home")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="v" {...T("rb.property")}>{t("rb.property")}</label>
+            <input id="v" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="rent" {...T("rb.rent")}>{t("rb.rent")}</label>
+            <input id="rent" inputmode="decimal" autocomplete="off" class="num money" />
+            <span id="rent-hint" class="hint"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ga" {...T("rb.guarantee")}>{t("rb.guarantee")}</label>
+          <select id="ga">
+            {["insurance", "capitalization", "deposit", "guarantor", "none"].map((k) => <option value={k} {...T(`rb.g.${k}`)}>{t(`rb.g.${k}`)}</option>)}
+          </select>
+          <span id="ga-hint" class="hint"></span>
+        </div>
+        <div class="grid2 g-box" id="g-insurance">
+          <div class="field">
+            <label for="gr" {...T("rb.g.rate")}>{t("rb.g.rate")}</label>
+            <input id="gr" inputmode="decimal" autocomplete="off" class="num pct" />
+            <span id="gr-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="condo" {...T("rb.condo")}>{t("rb.condo")}</label>
+            <input id="condo" inputmode="decimal" autocomplete="off" class="num money" />
+            <span class="hint" {...T("rb.condo.hint")}>{t("rb.condo.hint")}</span>
+          </div>
+        </div>
+        <div class="g-box" id="g-capitalization" hidden>
+          <div class="field">
+            <label for="cap" {...T("rb.g.capAmount")}>{t("rb.g.capAmount")}</label>
+            <input id="cap" inputmode="decimal" autocomplete="off" class="num money" />
+            <span id="cap-hint" class="hint"></span>
+          </div>
+        </div>
+        <div class="g-box" id="g-deposit" hidden>
+          <div class="field">
+            <label for="dep" {...T("rb.g.depMonths")}>{t("rb.g.depMonths")}</label>
+            <input id="dep" inputmode="decimal" autocomplete="off" class="num pct" />
+            <span id="dep-hint" class="hint"></span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("rb.sec.buy")}>{t("rb.sec.buy")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="down" {...T("rb.down")}>{t("rb.down")}</label>
+            <input id="down" inputmode="decimal" autocomplete="off" class="num money" />
+            <span id="down-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="costs" {...T("rb.costs")}>{t("rb.costs")}</label>
+            <input id="costs" inputmode="decimal" autocomplete="off" class="num pct" />
+            <span id="costs-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="r" {...T("rb.rate")}>{t("rb.rate")}</label>
+            <input id="r" inputmode="decimal" autocomplete="off" class="num pct" />
+            <span id="r-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="n" {...T("rb.months")}>{t("rb.months")}</label>
+            <div class="combo">
+              <input id="n" inputmode="numeric" autocomplete="off" class="num" />
+              <select id="s" aria-label={t("rb.system")} data-t-attr="aria-label:rb.system">
+                <option value="sac">SAC</option>
+                <option value="price">PRICE</option>
+              </select>
+            </div>
+            <span id="n-hint" class="hint"></span>
+          </div>
+        </div>
+      </fieldset>
+
+      <details class="section" id="sec-costs">
+        <summary><span class="sec-title" {...T("rb.sec.owner")}>{t("rb.sec.owner")}</span><span class="sec-sum" id="owner-sum"></span></summary>
+        <div class="section-body grid2">
+          {
+            [field("mip", "rb.mip", "pct"), field("dfi", "rb.dfi", "pct"), field("fee", "rb.fee"), field("maint", "rb.maint", "pct")].map((f) => (
+              <div class="field">
+                <label for={f.id} {...T(f.key)}>{t(f.key)}</label>
+                <input id={f.id} inputmode="decimal" autocomplete="off" class={`num ${f.cls}`} />
+              </div>
+            ))
+          }
+          <span class="hint span2" {...T("rb.owner.hint")}>{t("rb.owner.hint")}</span>
+        </div>
+      </details>
+
+      <details class="section" id="sec-assume">
+        <summary><span class="sec-title" {...T("rb.sec.assume")}>{t("rb.sec.assume")}</span><span class="sec-sum" id="assume-sum"></span></summary>
+        <div class="section-body">
+          <p class="hint top" id="assume-hint"></p>
+          <div class="grid2">
+            {
+              [field("y", "rb.years", ""), field("app", "rb.appreciation", "pct"), field("ri", "rb.rentIncrease", "pct"), field("ret", "rb.return", "pct")].map((f) => (
+                <div class="field">
+                  <label for={f.id} {...T(f.key)}>{t(f.key)}</label>
+                  <input id={f.id} inputmode={f.cls ? "decimal" : "numeric"} autocomplete="off" class={`num ${f.cls}`} />
+                </div>
+              ))
+            }
+          </div>
+          <button type="button" id="reset" class="btn btn-sm btn-ghost add"><Icon name="refresh" /> <span {...T("rb.reset")}>{t("rb.reset")}</span></button>
+        </div>
+      </details>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" id="verdict-label">—</p>
+            <p id="verdict" class="hero-value">—</p>
+            <p id="lead" class="lead-line"></p>
+            <p id="flip" class="flip-line"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+
+      <div class="card chart-card">
+        <h2 {...T("rb.chart")}>{t("rb.chart")}</h2>
+        <div class="legend">
+          <span class="key buy" {...T("rb.buy")}>{t("rb.buy")}</span>
+          <span class="key rent" {...T("rb.renting")}>{t("rb.renting")}</span>
+        </div>
+        <svg id="chart" viewBox="0 0 600 240" role="img" aria-labelledby="chart-desc"><desc id="chart-desc"></desc></svg>
+      </div>
+
+      <div class="card sunk">
+        <h2 {...T("rb.sunk")}>{t("rb.sunk")}</h2>
+        <p class="muted small" {...T("rb.sunk.lede")}>{t("rb.sunk.lede")}</p>
+        <div class="sunk-grid" id="sunk"></div>
+      </div>
+
+      <details class="card about">
+        <summary><Icon name="info-circle" size={18} /> <span {...T("rb.about.title")}>{t("rb.about.title")}</span></summary>
+        <ul data-list="rb.about.items">
+          {tList("rb.about.items", getLocale()).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
+    </section>
+  </div>
+
+  <section class="years-sec">
+    <h2 {...T("rb.byYear")}>{t("rb.byYear")}</h2>
+    <div class="card"><div class="scroll"><table id="years"></table></div></div>
+  </section>
+
+  <ResultBar goKey="rb.bar.go" />
+
+  <Fragment slot="footer">
+    <p {...T("rb.footer")}>{t("rb.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { breakEvenReturn, compare, validate, type Comparison, type RentOrBuy } from "../lib/rent-or-buy";
+  import { monthlyRate } from "../lib/mortgage/mortgage";
+  import { savingsMonthly } from "../lib/fixed-income";
+  import type { Guarantee } from "../lib/rent-or-buy";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t, tList } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/rent-or-buy";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+
+  // Premissas padrão: imóvel e aluguel acompanham o IPCA médio dos últimos 10 anos; o
+  // investimento rende IPCA + 4% ao ano já líquido de IR (suposição dita na página).
+  const IPCA = rates.ipcaAvg10.rate;
+  const round2 = (x: number) => Math.round(x * 100) / 100;
+  const DEF = {
+    v: 500000, rent: 2500, gr: 10, condo: 0, cap: 15000, dep: 3, down: 100000, costs: 4, r: 11.5, n: 360, s: "sac",
+    mip: 0.02, dfi: 0.005, fee: 25, maint: 0.5,
+    y: 30, app: IPCA, ri: IPCA, ret: round2(((1 + IPCA / 100) * 1.04 - 1) * 100),
+  };
+  const MONEY = ["v", "rent", "condo", "cap", "down", "fee"];
+  const PCT = ["gr", "dep", "costs", "r", "mip", "dfi", "maint", "app", "ri", "ret"];
+  const INTS = ["n", "y"];
+  const ASSUME = ["y", "app", "ri", "ret"];
+
+  let sep = decimalSep();
+  const num = (s: string) => parseAmount(s, sep);
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : num(x);
+  };
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      brlShort: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 1 }),
+      pct: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      rate: nf({ minimumFractionDigits: 0, maximumFractionDigits: 4 }),
+      int: nf({ maximumFractionDigits: 0 }),
+    };
+  }
+  const brl = (v: number) => fmt.brl.format(v);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const read = (id: string) => (PCT.includes(id) ? pnum : num)(inp(id).value);
+  const write = (id: string, x: number) => (inp(id).value = MONEY.includes(id) ? fmt.money.format(x) : INTS.includes(id) ? String(x) : fmt.rate.format(x));
+
+  // Título de capitalização corrigido pela TR média dos últimos 12 meses; caução rende como
+  // a poupança (regra pela Selic meta atual). Projeções constantes, como o resto.
+  const TR = rates.tr.months.reduce((a, [, x]) => a + Number(x), 0) / rates.tr.months.length / 100;
+  const SAVINGS = savingsMonthly(rates.selicTarget.rate / 100, TR);
+  const KINDS = ["insurance", "capitalization", "deposit", "guarantor", "none"] as const;
+  type GKind = (typeof KINDS)[number];
+  const gkind = () => $<HTMLSelectElement>("ga").value as GKind;
+  function guarantee(v: Record<string, number>): Guarantee {
+    const k = gkind();
+    if (k === "insurance") return { kind: k, rate: v.gr / 100 };
+    if (k === "capitalization") return { kind: k, amount: v.cap, monthly: TR };
+    if (k === "deposit") return { kind: k, amount: v.dep * v.rent, monthly: SAVINGS };
+    return { kind: k };
+  }
+  function syncGuarantee() {
+    for (const k of KINDS) {
+      const box = document.getElementById(`g-${k}`);
+      if (box) box.hidden = k !== gkind();
+    }
+  }
+
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+  // ---------------------------------------------------------------- URL
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    for (const id of [...MONEY, ...PCT, ...INTS]) {
+      const x = Number(q.get(id));
+      write(id, q.has(id) && Number.isFinite(x) ? x : (DEF as Record<string, number>)[id]);
+    }
+    $<HTMLSelectElement>("s").value = q.get("s") === "price" ? "price" : "sac";
+    $<HTMLSelectElement>("ga").value = KINDS.includes(q.get("ga") as GKind) ? q.get("ga")! : "insurance";
+    syncGuarantee();
+    ($("sec-costs") as HTMLDetailsElement).open = ["mip", "dfi", "fee", "maint"].some((k) => q.has(k));
+    ($("sec-assume") as HTMLDetailsElement).open = ASSUME.some((k) => q.has(k));
+  }
+  function syncUrl() {
+    const p = new URLSearchParams();
+    for (const id of [...MONEY, ...PCT, ...INTS]) {
+      const x = read(id);
+      if (Number.isFinite(x) && x !== (DEF as Record<string, number>)[id]) p.set(id, String(x));
+    }
+    if ($<HTMLSelectElement>("s").value !== "sac") p.set("s", "price");
+    if (gkind() !== "insurance") p.set("ga", gkind());
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function fail(msg: string, id?: string) {
+    $("error").textContent = msg;
+    $("error").hidden = false;
+    $("hero").classList.add("stale");
+    $("mbar-value").textContent = "—";
+    $("mbar-extra").textContent = "";
+    if (id) {
+      inp(id).classList.add("invalid");
+      const sec = inp(id).closest("details");
+      if (sec) sec.open = true;
+    }
+  }
+
+  function render() {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    const v: Record<string, number> = {};
+    for (const id of [...MONEY, ...PCT, ...INTS]) {
+      v[id] = read(id);
+      if (Number.isNaN(v[id]) || v[id] < 0) return fail(t("rb.err.number"), id);
+    }
+    if (!Number.isInteger(v.n) || v.n < 1 || v.n > 600) return fail(t("rb.err.months"), "n");
+    const x: RentOrBuy = {
+      propertyValue: v.v,
+      rent: v.rent,
+      guarantee: guarantee(v),
+      condoIptu: v.condo,
+      downPayment: v.down,
+      purchaseCosts: v.costs / 100,
+      maintenance: v.maint / 100,
+      loan: {
+        months: v.n,
+        rate: monthlyRate(v.r / 100, "effective"),
+        system: $<HTMLSelectElement>("s").value as "sac" | "price",
+        mipRate: v.mip / 100,
+        dfiRate: v.dfi / 100,
+        adminFee: v.fee,
+        upfrontFees: 0,
+        insurance: "arrears",
+        start: todayIso,
+      },
+      years: v.y,
+      appreciation: v.app / 100,
+      rentIncrease: v.ri / 100,
+      investReturn: v.ret / 100,
+    };
+    hints(x);
+    const code = validate(x);
+    if (code) return fail(t(`rb.err.${code}`), { property: "v", rent: "rent", down: "down", years: "y" }[code]);
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+    const c = compare(x);
+    const last = c.rows.at(-1)!;
+    const diff = last.buyWealth - last.rentWealth;
+    const buyWins = diff >= 0;
+    $("verdict-label").textContent = t(buyWins ? "rb.verdict.buy" : "rb.verdict.rent", { years: fmt.int.format(x.years) });
+    $("verdict").textContent = brl(Math.abs(diff));
+    $("lead").textContent =
+      c.breakEvenYear === null ? t("rb.never", { years: fmt.int.format(x.years) }) : c.breakEvenYear <= 1 ? t("rb.fromStart") : t("rb.breakEven", { year: fmt.int.format(c.breakEvenYear) });
+    // onde a resposta vira: o rendimento do investimento que empata os dois
+    const flip = breakEvenReturn(x);
+    const flipKey = !flip ? "" : flip.aboveWins === "rent" ? (buyWins ? "rb.flip.rentIfAbove" : "rb.flip.buyIfBelow") : buyWins ? "rb.flip.rentIfBelow" : "rb.flip.buyIfAbove";
+    $("flip").textContent = flip ? t(flipKey, { x: `${fmt.pct.format(flip.value * 100)}%`, now: `${fmt.pct.format(x.investReturn * 100)}%` }) : "";
+    const first = c.rows[0];
+    const stat = (key: string, value: string) => `<div><dt>${esc(t(key))}</dt><dd class="num">${esc(value)}</dd></div>`;
+    $("stats").innerHTML = [
+      stat("rb.stat.buyWealth", brl(last.buyWealth)),
+      stat("rb.stat.rentWealth", brl(last.rentWealth)),
+      stat("rb.stat.ownerMonth", brl(first.ownerPaid / 12)),
+      stat("rb.stat.rentMonth", brl(first.rentPaid / 12)),
+    ].join("");
+    $("mbar-label").textContent = $("verdict-label").textContent;
+    $("mbar-value").textContent = brl(Math.abs(diff));
+    $("mbar-extra").textContent = $("lead").textContent;
+
+    renderSunk(c);
+    renderChart(c);
+    renderYears(c);
+    syncUrl();
+  }
+
+  function hints(x: RentOrBuy) {
+    $("rent-hint").textContent = x.propertyValue > 0 ? t("rb.rent.hint", { pct: `${fmt.pct.format((x.rent / x.propertyValue) * 100)}%` }) : "";
+    const g = x.guarantee!;
+    $("ga-hint").textContent = t(`rb.g.${g.kind}.hint`);
+    if (g.kind === "insurance") {
+      const month = (x.rent + (x.condoIptu ?? 0)) * g.rate;
+      $("gr-hint").textContent = t("rb.g.rate.hint", { value: brl(month), months: nf({ maximumFractionDigits: 1 }).format(x.rent > 0 ? (month * 12) / x.rent : 0) });
+    }
+    if (g.kind === "capitalization")
+      $("cap-hint").textContent = t("rb.g.cap.hint", { months: nf({ maximumFractionDigits: 1 }).format(x.rent > 0 ? g.amount / x.rent : 0), tr: `${nf({ maximumFractionDigits: 4 }).format(TR * 100)}%` });
+    if (g.kind === "deposit") $("dep-hint").textContent = t("rb.g.dep.hint", { value: brl(g.amount), rate: `${nf({ maximumFractionDigits: 2 }).format(SAVINGS * 100)}%` });
+    $("down-hint").textContent =
+      x.propertyValue > 0 ? t("rb.down.hint", { pct: `${fmt.pct.format((x.downPayment / x.propertyValue) * 100)}%`, loan: brl(Math.max(0, x.propertyValue - x.downPayment)) }) : "";
+    $("costs-hint").textContent = t("rb.costs.hint", { value: brl(x.propertyValue * x.purchaseCosts) });
+    $("r-hint").textContent = t("rb.rate.hint");
+    $("n-hint").textContent = t("rb.months.hint", { years: nf({ maximumFractionDigits: 1 }).format(x.loan.months / 12) });
+    $("owner-sum").textContent = t("rb.owner.sum", { maint: `${fmt.rate.format(x.maintenance * 100)}%`, fee: brl(x.loan.adminFee) });
+    $("assume-sum").textContent = t("rb.assume.sum", {
+      years: fmt.int.format(x.years),
+      app: `${fmt.pct.format(x.appreciation * 100)}%`,
+      ret: `${fmt.pct.format(x.investReturn * 100)}%`,
+    });
+  }
+
+  function renderSunk(c: Comparison) {
+    const s = c.sunk;
+    const line = (key: string, value: number, cls = "") => `<div class="sl ${cls}"><span>${esc(t(key))}</span><span class="num">${esc(brl(value))}</span></div>`;
+    $("sunk").innerHTML =
+      `<div class="col"><h3>${esc(t("rb.renting"))}</h3>${line("rb.sunk.rent", s.rent)}${s.guarantee > 0 ? line("rb.sunk.guarantee", s.guarantee) : ""}${s.lockedCost > 0 ? line("rb.sunk.locked", s.lockedCost) : ""}${line("rb.sunk.total", s.rentTotal, "total")}</div>` +
+      `<div class="col"><h3>${esc(t("rb.buy"))}</h3>${line("rb.sunk.interest", s.interest)}${line("rb.sunk.insurance", s.insurance)}${line("rb.sunk.fees", s.fees)}${line("rb.sunk.purchase", s.purchase)}${line("rb.sunk.maintenance", s.maintenance)}${line("rb.sunk.total", s.buyTotal, "total")}</div>`;
+  }
+
+  /** Linhas do patrimônio ano a ano (SVG simples, sem biblioteca). */
+  function renderChart(c: Comparison) {
+    const W = 600, H = 240, L = 64, R = 78, TOP = 22, B = 28;
+    const n = c.rows.length;
+    const max = Math.max(...c.rows.flatMap((r) => [r.buyWealth, r.rentWealth]), 1);
+    const px = (year: number) => L + ((W - L - R) * (year - 1)) / Math.max(1, n - 1);
+    const py = (y: number) => TOP + (H - TOP - B) * (1 - Math.max(0, y) / max);
+    const line = (f: (r: Comparison["rows"][number]) => number) =>
+      c.rows.map((r, i) => `${i ? "L" : "M"} ${px(r.year).toFixed(1)} ${py(f(r)).toFixed(1)}`).join(" ");
+    const grid = [0, 0.25, 0.5, 0.75, 1]
+      .map((k) => k * max)
+      .map((y) => `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" class="grid"/><text x="${L - 6}" y="${py(y) + 4}" class="ax" text-anchor="end">${esc(fmt.brlShort.format(y))}</text>`)
+      .join("");
+    const step = n > 20 ? 5 : n > 10 ? 2 : 1;
+    const xt = c.rows
+      .filter((r) => r.year % step === 0 || r.year === 1)
+      .map((r) => `<text x="${px(r.year)}" y="${H - 8}" class="ax" text-anchor="middle">${r.year}</text>`)
+      .join("");
+    // linha do ano em que comprar passa à frente, com rótulo
+    const be =
+      c.breakEvenYear && c.breakEvenYear > 1
+        ? `<line x1="${px(c.breakEvenYear)}" x2="${px(c.breakEvenYear)}" y1="${TOP}" y2="${H - B}" class="be"/><text x="${px(c.breakEvenYear) + 4}" y="${TOP - 8}" class="be-label">${esc(t("rb.chart.be", { year: String(c.breakEvenYear) }))}</text>`
+        : "";
+    const last = c.rows.at(-1)!;
+    // valor final no fim de cada linha; afasta os rótulos se ficarem colados
+    let yBuy = py(last.buyWealth) + 4;
+    let yRent = py(last.rentWealth) + 4;
+    if (Math.abs(yBuy - yRent) < 14) {
+      const mid = (yBuy + yRent) / 2;
+      [yBuy, yRent] = last.buyWealth >= last.rentWealth ? [mid - 7, mid + 7] : [mid + 7, mid - 7];
+    }
+    const ends = `<text x="${W - R + 6}" y="${yBuy}" class="end buy">${esc(fmt.brlShort.format(last.buyWealth))}</text><text x="${W - R + 6}" y="${yRent}" class="end rent">${esc(fmt.brlShort.format(last.rentWealth))}</text>`;
+    $("chart").innerHTML =
+      `<desc id="chart-desc">${esc(t("rb.chart.desc", { years: String(n), buy: brl(last.buyWealth), rent: brl(last.rentWealth) }))}</desc>` +
+      grid + xt + be + `<path d="${line((r) => r.rentWealth)}" class="line rent"/><path d="${line((r) => r.buyWealth)}" class="line buy"/>` + ends;
+  }
+
+  function renderYears(c: Comparison) {
+    const head = ["rb.col.year", "rb.col.rent", "rb.col.owner", "rb.col.property", "rb.col.balance", "rb.col.buy", "rb.col.renting"];
+    $("years").innerHTML =
+      `<thead><tr>${head.map((k) => `<th>${esc(t(k))}</th>`).join("")}</tr></thead><tbody>` +
+      c.rows
+        .map(
+          (r) =>
+            `<tr${r.year === c.breakEvenYear ? ' class="be-row"' : ""}><td>${r.year}</td><td>${esc(brl(r.rentPaid / 12))}</td><td>${esc(brl(r.ownerPaid / 12))}</td><td>${esc(brl(r.propertyValue))}</td><td>${esc(brl(r.balance))}</td><td class="${r.buyWealth >= r.rentWealth ? "win" : ""}">${esc(brl(r.buyWealth))}</td><td class="${r.rentWealth > r.buyWealth ? "win" : ""}">${esc(brl(r.rentWealth))}</td></tr>`,
+        )
+        .join("") +
+      "</tbody>";
+  }
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", (e) => {
+    if ((e.target as HTMLElement).id === "ga") syncGuarantee();
+    render();
+  });
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("reset").addEventListener("click", () => {
+    for (const id of ASSUME) write(id, (DEF as Record<string, number>)[id]);
+    render();
+  });
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!(el instanceof HTMLInputElement) || !el.value.trim() || INTS.includes(el.id)) return;
+    const x = read(el.id);
+    if (!Number.isNaN(x)) write(el.id, x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+
+  function staticTexts() {
+    $("assume-hint").textContent = t("rb.assume.hint", {
+      ipca: `${fmt.pct.format(IPCA)}%`,
+      from: formatMonth(rates.ipcaAvg10.from),
+      until: formatMonth(rates.ipcaAvg10.until),
+    });
+  }
+  onLocaleChange(() => {
+    const vals = Object.fromEntries([...MONEY, ...PCT, ...INTS].map((id) => [id, read(id)]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) write(id, x);
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    staticTexts();
+    render();
+  });
+
+  loadFromUrl();
+  staticTexts();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  }
+  .form { display: grid; gap: 22px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+  legend { font-weight: 650; font-size: 1rem; padding: 0; margin-bottom: 12px; color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .span2 { grid-column: 1 / -1; margin: 0; }
+  .g-box { padding: 14px; border-radius: var(--radius); background: var(--sunken); }
+  .g-box[hidden] { display: none; }
+  .combo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .add { justify-self: start; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: -6px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+  .hint.top { margin: 0; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-top > div { flex: 1 1 260px; min-width: 0; }
+  .lead-line { margin: 4px 0 0; font-size: 0.9375rem; color: var(--accent-text); }
+  .flip-line { margin: 2px 0 0; font-size: 0.875rem; color: var(--accent-text); opacity: 0.85; }
+  .flip-line:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+  .note { margin: 0; }
+
+  .chart-card h2, .sunk h2 { margin: 0 0 6px; font-size: 1.0625rem; }
+  .legend { display: flex; gap: 18px; font-size: 0.875rem; color: var(--muted); margin-bottom: 6px; }
+  .key::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .key.buy::before { background: var(--accent); }
+  .key.rent::before { background: var(--muted); }
+  #chart { width: 100%; height: auto; display: block; }
+  #chart :global(.grid) { stroke: var(--border); stroke-width: 1; }
+  #chart :global(.ax) { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  #chart :global(.line) { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  #chart :global(.line.buy) { stroke: var(--accent); }
+  #chart :global(.line.rent) { stroke: var(--muted); stroke-dasharray: 6 4; }
+  #chart :global(.be) { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.7; }
+  #chart :global(.be-label) { fill: var(--accent-text); font-size: 11px; font-weight: 600; }
+  #chart :global(.end) { font-size: 12px; font-weight: 650; }
+  #chart :global(.end.buy) { fill: var(--accent-text); }
+  #chart :global(.end.rent) { fill: var(--muted); }
+
+  .sunk p { margin: 0 0 12px; }
+  .sunk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 520px) { .sunk-grid { grid-template-columns: 1fr; } }
+  .sunk-grid :global(h3) { margin: 0 0 6px; font-size: 0.9375rem; }
+  .sunk-grid :global(.sl) { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 0.9375rem; }
+  .sunk-grid :global(.sl .num) { font-family: inherit; font-variant-numeric: tabular-nums; }
+  .sunk-grid :global(.sl.total) { font-weight: 650; }
+
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+
+  .years-sec { margin-top: 28px; }
+  .years-sec h2 { margin: 0 0 10px; }
+  .years-sec .card { padding: 6px 18px; }
+  .scroll { overflow-x: auto; }
+  #years { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 720px; }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  #years :global(td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  #years :global(th:first-child), #years :global(td:first-child) { text-align: left; }
+  #years :global(td.win) { color: var(--accent-text); font-weight: 600; }
+  #years :global(tr.be-row td) { background: var(--accent-soft); }
+</style>
