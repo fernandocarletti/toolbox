@@ -4,7 +4,7 @@ import { extend } from "./index";
 extend({
   en: {
     "tool.salary.name": "Take-home pay (Brazil, CLT)",
-    "tool.salary.description": "Brazilian CLT salary after INSS and income tax (2026 rules), the yearly package, and its value in dollars and euros.",
+    "tool.salary.description": "Brazilian CLT take-home pay (2026 rules), the yearly package in reais, dollars and euros, and the cost to the employer.",
     "sal.shortcut.net": "Net salary (CLT)",
     "sal.shortcut.year": "Yearly CLT package",
     "sal.title": "Take-home pay (Brazil, CLT)",
@@ -126,7 +126,7 @@ extend({
   },
   pt: {
     "tool.salary.name": "Salário líquido CLT",
-    "tool.salary.description": "Salário CLT depois do INSS e do IR (regras de 2026), o pacote anual e o valor em dólar e euro.",
+    "tool.salary.description": "Salário líquido CLT (regras de 2026), o pacote anual em real, dólar e euro e o custo para a empresa.",
     "sal.shortcut.net": "Salário líquido CLT",
     "sal.shortcut.year": "Salário anual CLT",
     "sal.title": "Salário líquido CLT",
@@ -248,7 +248,7 @@ extend({
   },
   es: {
     "tool.salary.name": "Salario neto CLT (Brasil)",
-    "tool.salary.description": "Salario CLT brasileño después del INSS y el impuesto sobre la renta (reglas de 2026), el paquete anual y su valor en dólares y euros.",
+    "tool.salary.description": "Salario neto CLT de Brasil (reglas de 2026), el paquete anual en reales, dólares y euros y el costo para la empresa.",
     "sal.shortcut.net": "Salario neto CLT",
     "sal.shortcut.year": "Salario anual CLT",
     "sal.title": "Salario neto CLT (Brasil)",

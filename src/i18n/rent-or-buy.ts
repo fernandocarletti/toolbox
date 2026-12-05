@@ -30,7 +30,7 @@ extend({
     "rb.condo.hint": "Only as the base of the premium, if the insurer includes them.",
     "rb.sunk.guarantee": "Guarantee insurance",
     "tool.rent-or-buy.name": "Rent or buy (Brazil)",
-    "tool.rent-or-buy.description": "Renting and investing the difference against buying with a mortgage, year by year, with the costs that never come back.",
+    "tool.rent-or-buy.description": "Rent and invest the difference, or buy with a mortgage: wealth year by year and the costs that never come back.",
     "rb.shortcut": "Rent or buy a home",
     "rb.title": "Rent or buy?",
     "rb.description":
@@ -240,7 +240,7 @@ extend({
     "rb.condo.hint": "Solo como base de la prima, si la aseguradora los incluye.",
     "rb.sunk.guarantee": "Seguro de garantía",
     "tool.rent-or-buy.name": "Rentar o comprar (Brasil)",
-    "tool.rent-or-buy.description": "Rentar e invertir la diferencia o comprar con crédito hipotecario: patrimonio año por año y los costos que no se recuperan.",
+    "tool.rent-or-buy.description": "Rentar e invertir la diferencia o comprar con crédito: patrimonio año a año y los costos que no vuelven.",
     "rb.shortcut": "Rentar o comprar vivienda",
     "rb.title": "¿Rentar o comprar?",
     "rb.description":
