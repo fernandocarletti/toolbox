@@ -56,6 +56,7 @@ pnpm build          # → dist/
 pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:indices ipca igp-m)
 pnpm update:rates   # refresh data/rates.json (CDI, Selic, TR, IPCA 12 m) for the fixed-income defaults
 pnpm stats [days]   # usage per tool from Analytics Engine (needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STATS_TOKEN in .env)
+pnpm og:images      # regenerate the 1200×630 share images in public/og/ (uses the system Chromium)
 ```
 
 ## Adding a tool

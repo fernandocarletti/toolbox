@@ -24,7 +24,7 @@ extend({
     "fi.shortcut.cdbLci": "CDB vs LCI/LCA",
     "fi.shortcut.tesouro": "Tesouro Direto",
     "fi.shortcut.savings": "Poupança vs CDB",
-    "fi.title": "Brazilian fixed income comparison",
+    "fi.title": "Brazilian fixed income calculator: CDB, LCI, Tesouro",
     "fi.description":
       "Compare Brazilian fixed-income investments net of tax: CDB, LCI, LCA, Tesouro Selic, prefixado, IPCA+ and poupança, with the current CDI, Selic and IPCA.",
     "fi.summary": "How much each investment really pays over the same period: income tax, IOF and custody included, with today's CDI and IPCA.",
@@ -116,7 +116,7 @@ extend({
     "fi.shortcut.cdbLci": "CDB × LCI/LCA",
     "fi.shortcut.tesouro": "Tesouro Direto",
     "fi.shortcut.savings": "Poupança × CDB",
-    "fi.title": "Comparador de renda fixa",
+    "fi.title": "Simulador de renda fixa: CDB, LCI/LCA, Tesouro e poupança",
     "fi.description":
       "Compare investimentos de renda fixa já descontados os impostos: CDB, LCI, LCA, Tesouro Selic, prefixado, IPCA+ e poupança, com o CDI, a Selic e o IPCA atuais.",
     "fi.summary": "Quanto cada aplicação rende de verdade no mesmo prazo: com IR, IOF e custódia, e o CDI e o IPCA de hoje.",
@@ -208,9 +208,9 @@ extend({
     "fi.shortcut.cdbLci": "CDB vs. LCI/LCA",
     "fi.shortcut.tesouro": "Tesouro Direto",
     "fi.shortcut.savings": "Poupança vs. CDB",
-    "fi.title": "Comparador de renta fija (Brasil)",
+    "fi.title": "Simulador de renta fija en Brasil: CDB, LCI/LCA, Tesouro",
     "fi.description":
-      "Compara inversiones de renta fija brasileñas después de impuestos: CDB, LCI, LCA, Tesouro Selic, tasa fija, IPCA+ y poupança, con el CDI, la Selic y el IPCA actuales.",
+      "Compara inversiones de renta fija en Brasil después de impuestos: CDB, LCI, LCA, Tesouro Selic, tasa fija, IPCA+ y poupança, con CDI, Selic e IPCA actuales.",
     "fi.summary": "Cuánto rinde de verdad cada inversión en el mismo plazo: con impuesto sobre la renta, IOF y custodia, y el CDI y el IPCA de hoy.",
     "fi.sec.money": "Inversión",
     "fi.amount": "Monto (R$)",

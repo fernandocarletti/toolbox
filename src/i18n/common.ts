@@ -23,7 +23,7 @@ extend({
     "btn.remove": "Remove",
     "home.title": "toolbox: tools with no ads and no sign-up",
     "home.description":
-      "Simple, fast tools that run in your browser: inflation adjustment, JSON, YAML, Base64 and URL converters, timestamps, date differences and time zones.",
+      "Free tools with no ads or sign-up: Brazilian mortgage, CLT take-home pay, inflation (CPI, IPCA), fixed income, JSON/YAML, UUID, cron, subnets and more.",
     "home.h1": "Everyday tools, no ads and no sign-up",
     "home.lede": "Fast, carefully made, and available in English, Portuguese and Spanish. Everything runs in your browser.",
     "home.search": "What do you want to do? CPI, base64, time zone…",
@@ -78,7 +78,7 @@ extend({
     "btn.remove": "Remover",
     "home.title": "toolbox: ferramentas sem anúncio e sem cadastro",
     "home.description":
-      "Ferramentas simples e rápidas que rodam no navegador: correção pela inflação, conversores JSON, YAML, Base64 e URL, timestamp, diferença entre datas e fusos horários.",
+      "Calculadoras e ferramentas grátis, sem anúncio e sem cadastro: financiamento, salário líquido CLT, correção pelo IPCA, renda fixa, CPF/CNPJ, JSON, UUID e mais.",
     "home.h1": "Ferramentas do dia a dia, sem anúncio e sem cadastro",
     "home.lede": "Rápidas, feitas com cuidado, em português, inglês e espanhol. Tudo roda no seu navegador.",
     "home.search": "O que você quer fazer? IPCA, base64, fuso…",
@@ -133,7 +133,7 @@ extend({
     "btn.remove": "Quitar",
     "home.title": "toolbox: herramientas sin anuncios y sin registro",
     "home.description":
-      "Herramientas simples y rápidas que funcionan en tu navegador: ajuste por inflación, convertidores JSON, YAML, Base64 y URL, timestamps, diferencia entre fechas y husos horarios.",
+      "Herramientas gratis, sin anuncios ni registro: inflación (INPC, IPCA, CPI), crédito hipotecario, salario CLT, JSON/YAML, UUID, cron, subredes y más.",
     "home.h1": "Herramientas de todos los días, sin anuncios y sin registro",
     "home.lede": "Rápidas, hechas con cuidado, en español, inglés y portugués. Todo funciona en tu navegador.",
     "home.search": "¿Qué quieres hacer? INPC, base64, huso horario…",

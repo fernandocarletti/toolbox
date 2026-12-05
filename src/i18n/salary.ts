@@ -7,9 +7,9 @@ extend({
     "tool.salary.description": "Brazilian CLT take-home pay (2026 rules), the yearly package in reais, dollars and euros, and the cost to the employer.",
     "sal.shortcut.net": "Net salary (CLT)",
     "sal.shortcut.year": "Yearly CLT package",
-    "sal.title": "Take-home pay (Brazil, CLT)",
+    "sal.title": "Brazil CLT take-home pay calculator 2026",
     "sal.description":
-      "Brazilian CLT take-home pay with the 2026 INSS and income tax rules (no tax up to R$ 5,000), the yearly package with 13th salary, vacation bonus and FGTS, in reais, dollars and euros.",
+      "Brazilian CLT take-home pay with 2026 INSS and income tax (no tax up to R$ 5,000), plus the yearly package with 13th salary, vacation and FGTS.",
     "sal.summary": "Gross to net (or net to gross) under the 2026 rules, plus the yearly package to compare with remote offers.",
     "sal.mode": "Calculate from",
     "sal.mode.gross": "Gross salary",
@@ -129,7 +129,7 @@ extend({
     "tool.salary.description": "Salário líquido CLT (regras de 2026), o pacote anual em real, dólar e euro e o custo para a empresa.",
     "sal.shortcut.net": "Salário líquido CLT",
     "sal.shortcut.year": "Salário anual CLT",
-    "sal.title": "Salário líquido CLT",
+    "sal.title": "Calculadora de salário líquido CLT 2026",
     "sal.description":
       "Calcule o salário líquido CLT com as regras de INSS e IR de 2026 (isenção até R$ 5 mil), o pacote anual com 13º, terço de férias e FGTS, em reais, dólar e euro.",
     "sal.summary": "Do bruto para o líquido (ou o contrário) com as regras de 2026, e o pacote anual para comparar com vagas remotas.",
@@ -251,9 +251,9 @@ extend({
     "tool.salary.description": "Salario neto CLT de Brasil (reglas de 2026), el paquete anual en reales, dólares y euros y el costo para la empresa.",
     "sal.shortcut.net": "Salario neto CLT",
     "sal.shortcut.year": "Salario anual CLT",
-    "sal.title": "Salario neto CLT (Brasil)",
+    "sal.title": "Calculadora de salario neto CLT 2026 (Brasil)",
     "sal.description":
-      "Calcula el salario neto CLT brasileño con las reglas de INSS e impuesto sobre la renta de 2026 (exento hasta R$ 5 mil), el paquete anual con aguinaldo (13º), prima vacacional y FGTS, en reales, dólares y euros.",
+      "Salario neto CLT en Brasil con INSS e impuesto sobre la renta de 2026 (exento hasta R$ 5 mil) y el paquete anual con aguinaldo, vacaciones y FGTS.",
     "sal.summary": "De bruto a neto (o al revés) con las reglas de 2026, y el paquete anual para comparar con vacantes remotas.",
     "sal.mode": "Calcular a partir del",
     "sal.mode.gross": "Salario bruto",

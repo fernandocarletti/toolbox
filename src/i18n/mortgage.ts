@@ -13,7 +13,7 @@ extend({
     "mtg.mode.budgetHint": "With a fixed budget both options pay off in the same month at the same cost. Lowering the installment keeps the required payment smaller if one month you can't pay the whole budget.",
     "tool.mortgage.name": "Mortgage (Brazil)",
     "tool.mortgage.description": "Brazilian home loan simulator: SAC or PRICE, MIP and DFI insurance, TR, CET and extra payments.",
-    "mtg.title": "Brazilian mortgage calculator",
+    "mtg.title": "Brazilian mortgage calculator (SAC and PRICE)",
     "mtg.description":
       "Simulate a Brazilian home loan (financiamento imobiliário): SAC or PRICE schedule, MIP and DFI insurance, admin fee, TR, CET and extra payments, month by month.",
     "mtg.summary": "Simulate a home loan in Brazil the way banks do, with insurance, fees, CET and extra payments.",
@@ -154,7 +154,7 @@ extend({
     "mtg.mode.budgetHint": "Com orçamento fixo, as duas opções quitam no mesmo mês e custam o mesmo. Reduzir a parcela deixa a parcela obrigatória menor se em algum mês você não puder pagar o orçamento todo.",
     "tool.mortgage.name": "Financiamento imobiliário",
     "tool.mortgage.description": "Simule o financiamento da casa própria: SAC ou PRICE, seguros MIP e DFI, TR, CET e amortizações extras.",
-    "mtg.title": "Calculadora de financiamento imobiliário",
+    "mtg.title": "Calculadora de financiamento imobiliário (SAC e PRICE)",
     "mtg.description":
       "Simule o financiamento imobiliário como os bancos: tabela SAC ou PRICE, seguros MIP e DFI, tarifa, TR, CET e amortizações extras, mês a mês.",
     "mtg.summary": "Simule o financiamento da casa própria do jeito que os bancos calculam, com seguros, tarifas, CET e amortizações extras.",
@@ -295,7 +295,7 @@ extend({
     "mtg.mode.budgetHint": "Con un presupuesto fijo, las dos opciones liquidan en el mismo mes y cuestan lo mismo. Reducir la mensualidad deja el pago obligatorio más bajo si algún mes no puedes pagar todo el presupuesto.",
     "tool.mortgage.name": "Hipoteca (Brasil)",
     "tool.mortgage.description": "Simulador de crédito hipotecario brasileño: SAC o PRICE, seguros MIP y DFI, TR, CET y pagos anticipados.",
-    "mtg.title": "Calculadora de crédito hipotecario (Brasil)",
+    "mtg.title": "Calculadora de crédito hipotecario en Brasil (SAC y PRICE)",
     "mtg.description":
       "Simula un crédito hipotecario brasileño (financiamento imobiliário): tabla SAC o PRICE, seguros MIP y DFI, comisión, TR, CET y pagos anticipados, mes a mes.",
     "mtg.summary": "Simula un crédito hipotecario en Brasil como lo calculan los bancos, con seguros, comisiones, CET y pagos anticipados.",

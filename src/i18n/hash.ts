@@ -7,9 +7,9 @@ extend({
     "tool.hash.description": "MD5, SHA-1, SHA-256, SHA-3, BLAKE3, CRC32 and more for text or files, with HMAC and checksum verification.",
     "hash.shortcut.text": "Hash text",
     "hash.shortcut.file": "File checksum",
-    "hash.title": "Hash generator",
+    "hash.title": "Hash generator: MD5, SHA-256, SHA-512 and more",
     "hash.description":
-      "Calculate MD5, SHA-1, SHA-256, SHA-512, SHA-3, BLAKE2, BLAKE3, RIPEMD-160 and CRC32 hashes of text or files in your browser, with HMAC and checksum verification.",
+      "Calculate MD5, SHA-1, SHA-256, SHA-512, SHA-3, BLAKE2/3, RIPEMD-160 and CRC32 hashes of text or files in your browser, with HMAC and checksum checks.",
     "hash.summary": "Hashes of text or files, all calculated in your browser: nothing is uploaded. Paste an expected hash to verify a download.",
     "hash.source": "Input",
     "hash.src.text": "Text",
@@ -43,7 +43,7 @@ extend({
     "tool.hash.description": "MD5, SHA-1, SHA-256, SHA-3, BLAKE3, CRC32 e outros de texto ou arquivos, com HMAC e conferência de checksum.",
     "hash.shortcut.text": "Hash de texto",
     "hash.shortcut.file": "Checksum de arquivo",
-    "hash.title": "Gerador de hash",
+    "hash.title": "Gerador de hash MD5, SHA-256, SHA-512 e outros",
     "hash.description":
       "Calcule hashes MD5, SHA-1, SHA-256, SHA-512, SHA-3, BLAKE2, BLAKE3, RIPEMD-160 e CRC32 de texto ou arquivos no navegador, com HMAC e conferência de checksum.",
     "hash.summary": "Hashes de texto ou arquivos, calculados no seu navegador: nada é enviado. Cole um hash esperado para conferir um download.",
@@ -79,7 +79,7 @@ extend({
     "tool.hash.description": "MD5, SHA-1, SHA-256, SHA-3, BLAKE3, CRC32 y más de texto o archivos, con HMAC y verificación de checksum.",
     "hash.shortcut.text": "Hash de texto",
     "hash.shortcut.file": "Checksum de archivo",
-    "hash.title": "Generador de hash",
+    "hash.title": "Generador de hash MD5, SHA-256, SHA-512 y más",
     "hash.description":
       "Calcula hashes MD5, SHA-1, SHA-256, SHA-512, SHA-3, BLAKE2, BLAKE3, RIPEMD-160 y CRC32 de texto o archivos en tu navegador, con HMAC y verificación de checksum.",
     "hash.summary": "Hashes de texto o archivos, calculados en tu navegador: nada se sube. Pega un hash esperado para verificar una descarga.",

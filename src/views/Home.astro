@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
-import { categoryKeys, tools } from "../tools";
+import { categoryKeys, toolHref, tools } from "../tools";
 import { buildSearchIndex } from "../search-index";
 import { setBuildLocale, t, type Locale } from "../i18n";
 
@@ -47,7 +47,7 @@ const T = (key: string) => ({ "data-t": key });
     {
       tools.map((x) => (
         <li class={`tool cat-${x.category}`}>
-          <a class="tool-main" href={`/${x.slug}/`}>
+          <a class="tool-main" href={toolHref(x.slug)}>
             <div class="tool-head">
               <span class="tool-icon">
                 <Icon name={x.icon} size={22} />
@@ -179,6 +179,13 @@ const T = (key: string) => ({ "data-t": key });
   // usadas recentemente (gravadas pelas páginas das ferramentas, só neste navegador)
   function renderRecent() {
     try {
+      // nome curto da ferramenta pelo link (o título da página é longo, feito para buscadores)
+      const shortName = (href: string): string | null => {
+        const [tool, sub] = href.split("/").filter(Boolean);
+        const key = tool === "converters" && sub ? `conv.${sub}.name` : tool === "date-time" && sub ? `dt.${sub}.name` : `tool.${tool}.name`;
+        const name = t(key);
+        return name === key ? null : name;
+      };
       const recent = (JSON.parse(localStorage.getItem("toolbox.recent") ?? "[]") as { key?: string; href: string; cat: string }[]).filter((r) => r.key);
       if (!recent.length) return;
       const wrap = document.getElementById("recent")!;
@@ -187,7 +194,7 @@ const T = (key: string) => ({ "data-t": key });
           const a = document.createElement("a");
           a.href = r.href;
           a.className = `chip cat-${r.cat}`;
-          a.textContent = t(r.key!);
+          a.textContent = shortName(r.href) ?? t(r.key!);
           return a;
         }),
       );

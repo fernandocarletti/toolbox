@@ -3,7 +3,7 @@
 // Ctrl/Cmd+K das outras páginas.
 import { LOCALES, t, type Locale } from "./i18n";
 import type { SearchItem } from "./lib/search";
-import { tools } from "./tools";
+import { toolHref, tools } from "./tools";
 
 const inAll = (key: string, params?: Record<string, string>) =>
   Object.fromEntries(
@@ -17,7 +17,7 @@ const inAll = (key: string, params?: Record<string, string>) =>
 export function buildSearchIndex(): SearchItem[] {
   return tools.flatMap((x) => [
     {
-      href: `/${x.slug}/`,
+      href: toolHref(x.slug),
       cat: x.category,
       label: inAll(`tool.${x.slug}.name`),
       hint: inAll(`tool.${x.slug}.description`),

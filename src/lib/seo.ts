@@ -31,6 +31,20 @@ export function alternates(path: string, site: string): { hreflang: string; href
   ];
 }
 
+/** og:locale de cada idioma (formato com sublinhado). */
+export const OG_LOCALE = { en: "en_US", pt: "pt_BR", es: "es_MX" } as const;
+
+/**
+ * Nome da imagem de compartilhamento (public/og/<nome>.png) de uma página: "/mortgage/" →
+ * "mortgage", "/converters/base64/" → "converters-base64", "/" e páginas sem imagem → "home".
+ * As imagens saem de scripts/og-images.ts.
+ */
+export function ogImageName(path: string): string {
+  const n = neutralPath(path);
+  if (!pagePaths().includes(n) || n === "/") return "home";
+  return n.replace(/^\/|\/$/g, "").replace(/\//g, "-");
+}
+
 /** Todas as páginas neutras (as traduzidas saem de localizedPath). */
 export function pagePaths(): string[] {
   return [
@@ -52,15 +66,20 @@ export function pagePaths(): string[] {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-/** sitemap.xml com as três versões de cada página e os alternates (xhtml:link). */
-export function sitemap(site: string): string {
+/**
+ * sitemap.xml com as três versões de cada página e os alternates (xhtml:link). `lastmod`
+ * (caminho neutro → AAAA-MM-DD) só para páginas com uma data verdadeira de mudança (os dados
+ * da renda fixa); as outras ficam sem, em vez de uma data inventada.
+ */
+export function sitemap(site: string, lastmod: Record<string, string> = {}): string {
   const urls = pagePaths().flatMap((p) =>
     (["en", ...SEO_LOCALES] as const).map((l) => {
       const loc = new URL(localizedPath(p, l), site).toString();
       const alts = alternates(p, site)
         .map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${esc(a.href)}"/>`)
         .join("\n");
-      return `  <url>\n    <loc>${esc(loc)}</loc>\n${alts}\n  </url>`;
+      const mod = lastmod[p] ? `\n    <lastmod>${esc(lastmod[p])}</lastmod>` : "";
+      return `  <url>\n    <loc>${esc(loc)}</loc>${mod}\n${alts}\n  </url>`;
     }),
   );
   return `<?xml version="1.0" encoding="UTF-8"?>

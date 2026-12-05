@@ -17,8 +17,8 @@ import "./i18n/hash";
 import "./i18n/uuid";
 import "./i18n/br-docs";
 import "./i18n/subnets";
-import { converters } from "./lib/converters/registry";
-import { dateTools } from "./lib/datetime/tools";
+import { converters, DEFAULT_CONVERTER } from "./lib/converters/registry";
+import { dateTools, DEFAULT_DATE_TOOL } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
 
 export type Category = "fin" | "dev" | "date";
@@ -250,3 +250,13 @@ export const tools: Tool[] = [
 ];
 
 export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;
+
+/**
+ * Link da ferramenta. Conversores e datas não têm página própria em /converters/ e
+ * /date-time/ (só um redirecionamento 301): o link vai direto para a sub-página padrão.
+ */
+export function toolHref(slug: string): string {
+  if (slug === "converters") return `/converters/${DEFAULT_CONVERTER}/`;
+  if (slug === "date-time") return `/date-time/${DEFAULT_DATE_TOOL}/`;
+  return `/${slug}/`;
+}

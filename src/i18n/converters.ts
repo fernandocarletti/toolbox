@@ -12,7 +12,7 @@ extend({
 
     "conv.json-yaml.name": "JSON ↔ YAML",
     "conv.json-yaml.description": "Converts between the two data formats",
-    "conv.json-yaml.title": "JSON ↔ YAML converter",
+    "conv.json-yaml.title": "JSON to YAML converter (and YAML to JSON)",
     "conv.json-yaml.summary": "Convert JSON to YAML and YAML to JSON, both ways, as you type. Points to the line and column of syntax errors.",
     "conv.json-yaml.a": "JSON",
     "conv.json-yaml.b": "YAML",
@@ -98,7 +98,7 @@ extend({
 
     "conv.json-yaml.name": "JSON ↔ YAML",
     "conv.json-yaml.description": "Converte entre os dois formatos de dados",
-    "conv.json-yaml.title": "Conversor JSON ↔ YAML",
+    "conv.json-yaml.title": "Conversor JSON para YAML (e YAML para JSON)",
     "conv.json-yaml.summary": "Converta JSON em YAML e YAML em JSON, nos dois sentidos, enquanto digita. Aponta a linha e a coluna de erros de sintaxe.",
     "conv.json-yaml.a": "JSON",
     "conv.json-yaml.b": "YAML",
@@ -116,7 +116,7 @@ extend({
     "conv.base64.notes": "Ao decodificar, as duas variantes são aceitas, com ou sem =, espaços e quebras de linha.",
     "conv.url.name": "URL encode",
     "conv.url.description": "Codifica texto para usar em URLs",
-    "conv.url.title": "URL encode e decode",
+    "conv.url.title": "Codificar e decodificar URL (URL encode)",
     "conv.url.summary": "Codifique e decodifique texto para URLs (percent-encoding): valor de parâmetro, URL inteira ou formulário.",
     "conv.url.a": "Texto",
     "conv.url.b": "Codificado",
@@ -184,7 +184,7 @@ extend({
 
     "conv.json-yaml.name": "JSON ↔ YAML",
     "conv.json-yaml.description": "Convierte entre los dos formatos de datos",
-    "conv.json-yaml.title": "Convertidor JSON ↔ YAML",
+    "conv.json-yaml.title": "Convertidor de JSON a YAML (y YAML a JSON)",
     "conv.json-yaml.summary": "Convierte JSON a YAML y YAML a JSON, en ambos sentidos, mientras escribes. Señala la línea y la columna de los errores de sintaxis.",
     "conv.json-yaml.a": "JSON",
     "conv.json-yaml.b": "YAML",

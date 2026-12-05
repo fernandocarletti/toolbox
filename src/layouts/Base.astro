@@ -5,7 +5,9 @@ import Icon from "../components/Icon.astro";
 import CommandPalette from "../components/CommandPalette.astro";
 import type { Category } from "../tools";
 import { getLocale, locales, LOCALES, t, tag } from "../i18n";
-import { alternates } from "../lib/seo";
+import { alternates, OG_LOCALE, ogImageName } from "../lib/seo";
+// a mesma fonte que o CSS do @fontsource usa (mesmo arquivo, mesmo hash): pré-carregada
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../i18n/common";
 
 interface Props {
@@ -17,9 +19,17 @@ interface Props {
   category?: Category;
   /** Página larga (até ~1320 px) para ferramentas que aproveitam espaço lateral. */
   wide?: boolean;
+  /** Fora dos buscadores (página 404): noindex, sem canonical nem hreflang. */
+  noindex?: boolean;
+  /**
+   * Ferramenta só do Brasil: na URL neutra, a prévia de link compartilhado (og:title,
+   * og:description) sai em português, já que quem cola o link no WhatsApp é brasileiro e os
+   * robôs de prévia não rodam JS.
+   */
+  sharePt?: boolean;
 }
 
-const { titleKey, descriptionKey, suffix = true, category, wide = false } = Astro.props;
+const { titleKey, descriptionKey, suffix = true, category, wide = false, noindex = false, sharePt = false } = Astro.props;
 const htmlClass = [category && `cat-${category}`, wide && "wide"].filter(Boolean).join(" ") || undefined;
 const title = t(titleKey);
 const fullTitle = suffix ? `${title} · toolbox` : title;
@@ -28,7 +38,13 @@ const description = t(descriptionKey);
 // uma versão /pt/ ou /es/ para buscadores: o idioma fica fixo nesta visita.
 const lang = getLocale();
 const fixed = lang !== "en";
-const alts = alternates(Astro.url.pathname, String(Astro.site));
+const alts = noindex ? [] : alternates(Astro.url.pathname, String(Astro.site));
+const canonical = new URL(Astro.url.pathname, Astro.site).toString();
+// prévia de link: em português nas ferramentas só do Brasil (mesmo na URL neutra)
+const shareLang = sharePt && lang === "en" ? "pt" : lang;
+const shareTitle = shareLang === lang ? fullTitle : `${t(titleKey, undefined, shareLang)}${suffix ? " · toolbox" : ""}`;
+const shareDescription = shareLang === lang ? description : t(descriptionKey, undefined, shareLang);
+const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site).toString();
 ---
 
 <!doctype html>
@@ -46,13 +62,27 @@ const alts = alternates(Astro.url.pathname, String(Astro.site));
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="toolbox" />
+    <meta property="og:title" content={shareTitle} />
+    <meta property="og:description" content={shareDescription} />
+    {!noindex && <meta property="og:url" content={canonical} />}
+    <meta property="og:locale" content={OG_LOCALE[shareLang]} />
+    {(["en", "pt", "es"] as const).filter((l) => l !== shareLang).map((l) => <meta property="og:locale:alternate" content={OG_LOCALE[l]} />)}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={shareTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#151513" media="(prefers-color-scheme: dark)" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     {alts.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     <script is:inline>
       // Antes de pintar: tema e idioma.
       // - Página /pt/ ou /es/ (data-fixed-lang): usa esse idioma nesta visita (sessionStorage)

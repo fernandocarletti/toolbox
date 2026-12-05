@@ -3,9 +3,9 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "inf.title": "Inflation adjustment",
+    "inf.title": "Inflation calculator: CPI, IPCA, HICP and more",
     "inf.description":
-      "Adjust amounts for inflation: US CPI-U, euro area HICP, Mexico's INPC and Brazil's IPCA, IPCA-15, INPC, IPCA-E, IGP-M, IGP-DI, IGP-10, IPC-Brasil, IPC-Fipe and INCC, month by month.",
+      "Adjust amounts for inflation month by month: US CPI-U, euro HICP, Mexico's INPC and Brazil's IPCA, IGP-M, INPC, IPCA-E, IPC-Fipe, INCC and more.",
     "inf.summary": "Adjust an amount for inflation in the US, the euro area, Mexico or Brazil, with a month-by-month breakdown.",
     "inf.index": "Index",
     "inf.last": "Latest published:",
@@ -87,9 +87,9 @@ extend({
     "curname.peso-mx": "Mexican peso",
   },
   pt: {
-    "inf.title": "Correção pela inflação",
+    "inf.title": "Calculadora de correção monetária: IPCA, IGP-M, INPC",
     "inf.description":
-      "Correção monetária pela inflação: IPCA, IPCA-15, INPC, IPCA-E, IGP-M, IGP-DI, IGP-10, IPC-Brasil, IPC-Fipe e INCC no Brasil, CPI-U nos EUA, HICP na zona do euro e INPC no México, com detalhamento mês a mês.",
+      "Correção monetária mês a mês pelo IPCA, IGP-M, INPC, IPCA-E, IGP-DI, IPC-Fipe e INCC, e também pelo CPI dos EUA, HICP do euro e INPC do México.",
     "inf.summary": "Atualize um valor pela inflação do Brasil, dos EUA, da zona do euro ou do México, com o detalhamento mês a mês.",
     "inf.index": "Índice",
     "inf.last": "Último dado divulgado:",
@@ -171,9 +171,9 @@ extend({
     "curname.peso-mx": "peso mexicano",
   },
   es: {
-    "inf.title": "Ajuste por inflación",
+    "inf.title": "Calculadora de inflación: INPC, IPCA, CPI y más",
     "inf.description":
-      "Ajusta montos por inflación: INPC de México, CPI-U de EE. UU., HICP de la zona euro e IPCA, IPCA-15, INPC, IPCA-E, IGP-M, IGP-DI, IGP-10, IPC-Brasil, IPC-Fipe e INCC de Brasil, mes a mes.",
+      "Ajusta montos por inflación mes a mes: INPC de México, CPI de EE. UU., HICP del euro e IPCA, IGP-M, INPC, IPC-Fipe e INCC de Brasil.",
     "inf.summary": "Actualiza un monto por la inflación de México, EE. UU., la zona euro o Brasil, con el detalle mes a mes.",
     "inf.index": "Índice",
     "inf.last": "Último dato publicado:",

@@ -1,0 +1,13 @@
+# Conversores e datas não têm página própria na raiz: 301 para a sub-página padrão.
+/converters /converters/json-yaml/ 301
+/converters/ /converters/json-yaml/ 301
+/date-time /date-time/timestamp/ 301
+/date-time/ /date-time/timestamp/ 301
+/pt/converters /pt/converters/json-yaml/ 301
+/pt/converters/ /pt/converters/json-yaml/ 301
+/es/converters /es/converters/json-yaml/ 301
+/es/converters/ /es/converters/json-yaml/ 301
+/pt/date-time /pt/date-time/timestamp/ 301
+/pt/date-time/ /pt/date-time/timestamp/ 301
+/es/date-time /es/date-time/timestamp/ 301
+/es/date-time/ /es/date-time/timestamp/ 301
