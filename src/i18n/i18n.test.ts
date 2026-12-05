@@ -9,6 +9,7 @@ import "./mortgage";
 import "./fixed-income";
 import "./rent-or-buy";
 import "./salary";
+import "./clt-pj";
 import "./cron";
 import "./hash";
 import "./uuid";
@@ -59,7 +60,7 @@ describe("títulos e descrições para buscadores", () => {
   const descriptions = [
     "home.description",
     "about.description",
-    ...["inf", "mtg", "fi", "rb", "sal", "cron", "hash", "uuid", "net", "doc.validate", "doc.generate"].map((p) => `${p}.description`),
+    ...["inf", "mtg", "fi", "rb", "sal", "cp", "cron", "hash", "uuid", "net", "doc.validate", "doc.generate"].map((p) => `${p}.description`),
     ...converters.map((c) => `conv.${c.slug}.summary`),
     ...dateTools.map((d) => `dt.${d.slug}.summary`),
   ];

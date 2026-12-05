@@ -32,6 +32,7 @@ const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: s
   { name: "fixed-income", icon: "pig-money", color: "fin", title: "Renda fixa", sub: "CDB · LCI/LCA · Tesouro · poupança" },
   { name: "rent-or-buy", icon: "home-question", color: "fin", title: "Alugar ou comprar?", sub: "Patrimônio ano a ano, alugando ou financiando" },
   { name: "salary", icon: "cash", color: "fin", title: "Salário líquido CLT", sub: "INSS e IR 2026 · 13º · férias · FGTS" },
+  { name: "clt-vs-pj", icon: "scale", color: "fin", title: "CLT ou PJ?", sub: "Simples Nacional · Fator R · pró-labore · 2026" },
   { name: "cron", icon: "clock-cog", color: "dev", title: "Cron expressions", sub: "crontab · systemd OnCalendar · next runs" },
   { name: "hash", icon: "fingerprint", color: "dev", title: "Hash generator", sub: "MD5 · SHA-256 · SHA-512 · BLAKE3 · HMAC" },
   { name: "uuid", icon: "id", color: "dev", title: "UUID generator", sub: "v4 · v7 · every version · decoder" },

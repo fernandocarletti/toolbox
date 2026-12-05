@@ -69,6 +69,7 @@ export function pagePaths(): string[] {
     "/fixed-income/",
     "/rent-or-buy/",
     "/salary/",
+    "/clt-vs-pj/",
     "/cron/",
     "/hash/",
     "/uuid/",

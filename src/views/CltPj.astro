@@ -1,0 +1,463 @@
+---
+// CLT x PJ (/clt-vs-pj/): o que sobra no ano como empregado e como empresa no Simples
+// Nacional, e o faturamento que empata. Contas em src/lib/clt-pj.ts.
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tag, tList, type Locale } from "../i18n";
+import "../i18n/clt-pj";
+import { PJ_CURRENT } from "../lib/clt-pj";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }).format(PJ_CURRENT.minWage);
+---
+
+<Base titleKey="cp.title" descriptionKey="cp.description" category="fin" wide sharePt>
+  <ToolHeader icon="scale" titleKey="cp.title" summaryKey="cp.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("cp.clt")}>{t("cp.clt")}</legend>
+        <div class="field">
+          <label for="s" {...T("cp.gross")}>{t("cp.gross")}</label>
+          <input id="s" inputmode="decimal" autocomplete="off" class="num money big" />
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="b" {...T("cp.benefits")}>{t("cp.benefits")}</label>
+            <input id="b" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="b-hint" />
+            <span class="hint" id="b-hint" {...T("cp.benefits.hint")}>{t("cp.benefits.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="d" {...T("cp.dependents")}>{t("cp.dependents")}</label>
+            <input id="d" inputmode="numeric" autocomplete="off" class="num" />
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="f" checked /> <span {...T("cp.countFgts")}>{t("cp.countFgts")}</span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("cp.pj")}>{t("cp.pj")}</legend>
+        <div class="field">
+          <label for="i" {...T("cp.invoice")}>{t("cp.invoice")}</label>
+          <input id="i" inputmode="decimal" autocomplete="off" class="num money big" />
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="m" {...T("cp.months")}>{t("cp.months")}</label>
+            <select id="m" aria-describedby="m-hint">
+              {[12, 11, 10].map((n) => <option value={n}>{n}</option>)}
+            </select>
+            <span class="hint" id="m-hint" {...T("cp.months.hint")}>{t("cp.months.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="c" {...T("cp.accountant")}>{t("cp.accountant")}</label>
+            <input id="c" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="o" {...T("cp.other")}>{t("cp.other")}</label>
+            <input id="o" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="o-hint" />
+            <span class="hint" id="o-hint" {...T("cp.other.hint")}>{t("cp.other.hint")}</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("cp.taxes")}>{t("cp.taxes")}</legend>
+        <div class="field">
+          <label for="r" {...T("cp.regime")}>{t("cp.regime")}</label>
+          <select id="r">
+            {(["auto", "simples", "presumido"] as const).map((x) => <option value={x} {...T(`cp.regime.${x}`)}>{t(`cp.regime.${x}`)}</option>)}
+          </select>
+        </div>
+        <div class="check-field">
+          <label class="check"><input type="checkbox" id="x" aria-describedby="x-hint" /> <span {...T("cp.export")}>{t("cp.export")}</span></label>
+          <span class="hint" id="x-hint" {...T("cp.export.hint")}>{t("cp.export.hint")}</span>
+        </div>
+        <div class="field" id="iss-box">
+          <label for="iss" {...T("cp.iss")}>{t("cp.iss")}</label>
+          <input id="iss" inputmode="decimal" autocomplete="off" class="num short" aria-describedby="iss-hint" />
+          <span class="hint" id="iss-hint" {...T("cp.iss.hint")}>{t("cp.iss.hint")}</span>
+        </div>
+        <div class="field" id="a-box">
+          <label for="a" {...T("cp.activity")}>{t("cp.activity")}</label>
+          <select id="a">
+            {(["fator-r", "iii"] as const).map((x) => <option value={x} {...T(`cp.activity.${x}`)}>{t(`cp.activity.${x}`)}</option>)}
+          </select>
+        </div>
+        <div class="grid2">
+          <div class="field full">
+            <label for="p" {...T("cp.pl")}>{t("cp.pl")}</label>
+            <select id="p">
+              <option value="auto" {...T("cp.pl.auto")}>{t("cp.pl.auto")}</option>
+              <option value="minimum" id="pl-min">{t("cp.pl.minimum", { value: minWage })}</option>
+              <option value="fator-r" {...T("cp.pl.fator-r")}>{t("cp.pl.fator-r")}</option>
+              <option value="custom" {...T("cp.pl.custom")}>{t("cp.pl.custom")}</option>
+            </select>
+          </div>
+          <div class="field" id="pv-box" hidden>
+            <label for="pv" {...T("cp.pl.value")}>{t("cp.pl.value")}</label>
+            <input id="pv" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+        </div>
+      </fieldset>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T("cp.hero.label")}>{t("cp.hero.label")}</p>
+            <p id="hero-value" class="hero-value">—</p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+        <ul class="eq" id="eq"></ul>
+      </div>
+      <p id="warn" class="note note-error" hidden></p>
+      <div id="regime-tip" class="note note-info regime-tip" hidden>
+        <span id="regime-tip-text"></span>
+        <button type="button" class="btn btn-sm" id="regime-switch"></button>
+      </div>
+      <div class="cards">
+        <div class="card breakdown">
+          <h2 {...T("cp.clt.title")}>{t("cp.clt.title")}</h2>
+          <table id="clt-table"></table>
+        </div>
+        <div class="card breakdown">
+          <h2 {...T("cp.pj.title")}>{t("cp.pj.title")}</h2>
+          <p class="muted small regime-line" id="regime-line"></p>
+          <table id="pj-table"></table>
+          <p class="muted small" id="fator"></p>
+          <p class="muted small" id="regime-other" hidden></p>
+          <p class="muted small" id="withheld" hidden></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card missing">
+    <h2 {...T("cp.missing.title")}>{t("cp.missing.title")}</h2>
+    <ul data-list="cp.missing.items">
+      {tList("cp.missing.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </section>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("cp.about.title")}>{t("cp.about.title")}</span></summary>
+    <ul data-list="cp.about.items">
+      {tList("cp.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+
+  <ResultBar goKey="cp.bar.go" labelKey="cp.hero.label" />
+
+  <Fragment slot="footer">
+    <p {...T("cp.footer")}>{t("cp.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import { cltGrossFor, cltYear, ISS_DEFAULT, pjBoth, SIMPLES_ISS_SUBLIMIT, pjInvoiceFor, pjYear, PJ_CURRENT, type Activity, type CltInput, type PjInput, type ProLabore, type Regime } from "../lib/clt-pj";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t } from "../i18n";
+  import { decimalSep, nf } from "../i18n/format";
+  import "../i18n/clt-pj";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  const DEF = { s: 10000, b: 0, d: 0, i: 15000, c: 300, o: 0 };
+  let sep = decimalSep();
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      brl0: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      pct: nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      pct0: nf({ style: "percent", maximumFractionDigits: 1 }),
+      rate: nf({ maximumFractionDigits: 2 }),
+    };
+  }
+  const num = (id: string, def: number) => {
+    const v = inp(id).value.trim();
+    if (v === "") return def;
+    const x = parseAmount(v, sep);
+    return Number.isNaN(x) || x < 0 ? NaN : x;
+  };
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+  function inputs(): { clt: CltInput; pj: PjInput } | null {
+    const s = num("s", DEF.s);
+    const b = num("b", DEF.b);
+    const d = Math.floor(num("d", DEF.d));
+    const i = num("i", DEF.i);
+    const c = num("c", DEF.c);
+    const o = num("o", DEF.o);
+    for (const [id, v] of Object.entries({ s, b, d, i, c, o })) inp(id).classList.toggle("invalid", Number.isNaN(v));
+    if ([s, b, d, i, c, o].some(Number.isNaN)) return null;
+    const regime = sel("r").value as Regime | "auto";
+    const exported = inp("x").checked;
+    // ISS fora do DAS: sempre no Presumido; no Simples só acima do sublimite
+    // Atividade só muda o anexo do Simples
+    $("a-box").hidden = regime === "presumido";
+    $("iss-box").hidden = exported || (regime === "simples" && i * Number(sel("m").value) <= SIMPLES_ISS_SUBLIMIT);
+    const iss = num("iss", ISS_DEFAULT * 100);
+    inp("iss").classList.toggle("invalid", Number.isNaN(iss) || iss > 100);
+    if (Number.isNaN(iss) || iss > 100) return null;
+    const pMode = sel("p").value;
+    $("pv-box").hidden = pMode !== "custom";
+    let proLabore: ProLabore = pMode as ProLabore;
+    if (pMode === "custom") {
+      const pv = num("pv", PJ_CURRENT.minWage);
+      if (Number.isNaN(pv)) return null;
+      proLabore = { monthly: pv };
+    }
+    return {
+      clt: { gross: s, benefits: b, options: { dependents: d }, countFgts: inp("f").checked },
+      pj: { invoice: i, months: Number(sel("m").value), accountant: c, other: o, activity: sel("a").value as Activity, proLabore, dependents: d, regime, iss: iss / 100, export: exported },
+    };
+  }
+
+  function row(label: string, value: number, cls = "") {
+    return `<tr class="${cls}"><td>${esc(label)}</td><td class="num">${esc(fmt.brl.format(value))}</td></tr>`;
+  }
+
+  // o valor do salário mínimo no rótulo, no formato do idioma da tela (o HTML vem no do build)
+  const localizeStatic = () => ($("pl-min").textContent = t("cp.pl.minimum", { value: fmt.brl.format(PJ_CURRENT.minWage) }));
+
+  function render() {
+    const x = inputs();
+    syncUrl();
+    if (!x) {
+      $("hero").classList.add("stale");
+      return;
+    }
+    $("hero").classList.remove("stale");
+    const c = cltYear(x.clt);
+    const p = pjYear(x.pj);
+    const diff = p.net - c.total;
+    const tie = Math.abs(diff) < Math.max(100, c.total * 0.005);
+    $("hero-value").textContent = tie ? t("cp.hero.tie") : t(diff > 0 ? "cp.hero.pj" : "cp.hero.clt", { diff: fmt.brl0.format(Math.abs(diff)) });
+    $("stats").innerHTML = [
+      ["cp.stat.clt", c.total],
+      ["cp.stat.pj", p.net],
+    ]
+      .map(
+        ([k, v]) =>
+          `<div><dt>${esc(t(k as string))}</dt><dd class="num">${esc(fmt.brl0.format(v as number))}<span class="muted">${esc(t("cp.stat.month", { value: fmt.brl0.format((v as number) / 12) }))}</span></dd></div>`,
+      )
+      .join("");
+    const invoice = pjInvoiceFor(c, x.pj);
+    const gross = cltGrossFor(p, { benefits: x.clt.benefits, options: x.clt.options, countFgts: x.clt.countFgts });
+    $("eq").innerHTML = [t("cp.eq.pj", { value: fmt.brl0.format(invoice) }), t("cp.eq.clt", { value: fmt.brl0.format(gross) })].map((s) => `<li>${esc(s)}</li>`).join("");
+
+    // CLT: bruto, descontos, líquido, FGTS, benefícios, total
+    const y = c;
+    $("clt-table").innerHTML = [
+      row(t("cp.row.gross"), y.gross),
+      row(t("cp.row.inss"), -y.inss, "minus"),
+      row(t("cp.row.irrf"), -y.irrf, "minus"),
+      row(t("cp.row.net"), y.net, "sub"),
+      row(x.clt.countFgts ? t("cp.row.fgts") : t("cp.row.fgtsOff"), x.clt.countFgts ? y.fgts : 0, x.clt.countFgts ? "" : "muted"),
+      y.benefits ? row(t("cp.row.benefits"), y.benefits) : "",
+      row(t("cp.row.total"), y.total, "total"),
+    ].join("");
+
+    const brl = (v: number) => fmt.brl.format(v);
+    const pr = p.presumido;
+    $("regime-line").textContent =
+      t(p.regime === "simples" ? "cp.used.simples" : "cp.used.presumido", { annex: p.annex }) + (x.pj.export ? ` · ${t("cp.used.export")}` : "");
+    $("pj-table").innerHTML = [
+      row(t("cp.row.revenue", { months: String(p.months) }), p.revenue),
+      ...(pr
+        ? [
+            row(t("cp.row.companyTax"), -p.companyTax, "sub"),
+            row(t("cp.row.irpj"), -pr.irpj, "minus detail"),
+            row(t("cp.row.csll"), -pr.csll, "minus detail"),
+            ...(x.pj.export
+              ? []
+              : [
+                  row(t("cp.row.pis"), -pr.pis, "minus detail"),
+                  row(t("cp.row.cofins"), -pr.cofins, "minus detail"),
+                  row(t("cp.row.iss", { rate: fmt.pct.format(x.pj.iss!) }), -pr.iss, "minus detail"),
+                ]),
+            row(t("cp.row.cpp"), -pr.cpp, "minus detail"),
+          ]
+        : [
+            row(t("cp.row.das", { annex: p.annex, rate: fmt.pct.format(p.dasRate) }), -p.das, "minus"),
+            p.issOutside ? row(t("cp.row.issOutside", { rate: fmt.pct.format(x.pj.iss!) }), -p.issOutside, "minus") : "",
+          ]),
+      p.accountant ? row(t("cp.row.accountant"), -p.accountant, "minus") : "",
+      p.other ? row(t("cp.row.other"), -p.other, "minus") : "",
+      row(t("cp.row.proLabore", { value: brl(p.proLabore) }), p.proLaboreYear, "sub"),
+      row(t("cp.row.plInss"), -p.inss, "minus"),
+      p.irrf ? row(t("cp.row.plIrrf"), -p.irrf, "minus") : "",
+      row(t("cp.row.dividends"), p.dividends, "sub"),
+      p.dividendTax ? row(t("cp.row.divTax"), -p.dividendTax, "minus") : "",
+      row(t("cp.row.total"), p.net, "total"),
+    ].join("");
+    $("fator").textContent = p.regime === "simples" && x.pj.activity === "fator-r" ? t("cp.fatorR", { ratio: fmt.pct0.format(p.fatorR) }) : "";
+    // o outro regime, para comparar (no Simples acima do teto não há o que comparar)
+    const both = pjBoth(x.pj);
+    const other = both[p.regime === "simples" ? "presumido" : "simples"];
+    const delta = other.net - p.net;
+    // melhor no outro regime: nota em destaque com o botão para trocar; senão, só a linha discreta
+    const comparable = !(other.regime === "simples" && other.overLimit);
+    const otherName = t(`cp.regime.${other.regime}`);
+    const text = t("cp.regime.other", {
+      regime: otherName,
+      value: fmt.brl0.format(other.net),
+      diff: `${delta >= 0 ? "+" : "−"}${fmt.brl0.format(Math.abs(delta))}`,
+    });
+    const better = comparable && delta >= 1;
+    $("regime-tip").hidden = !better;
+    $("regime-other").hidden = !comparable || better;
+    $("regime-tip-text").textContent = better ? text : "";
+    $("regime-other").textContent = comparable && !better ? text : "";
+    $("regime-switch").textContent = t("cp.regime.switch", { regime: otherName });
+    $("regime-switch").dataset.regime = other.regime;
+    $("withheld").hidden = !p.withheld;
+    $("withheld").textContent = p.withheld ? t("cp.withheld", { value: fmt.brl0.format(p.withheld) }) : "";
+    const warn = $("warn");
+    const over = p.regime === "simples" && p.overLimit;
+    warn.hidden = !over;
+    warn.textContent = over ? t("cp.overLimit") : "";
+
+    $("mbar-value").textContent = tie ? t("cp.hero.tie") : `${diff > 0 ? "PJ" : "CLT"} +${fmt.brl0.format(Math.abs(diff))}`;
+    $("mbar-extra").textContent = `CLT ${fmt.brl0.format(c.total)} · PJ ${fmt.brl0.format(p.net)}`;
+  }
+
+  // ---------------------------------------------------------------- URL (só o que difere do padrão)
+  const FIELDS = ["s", "b", "d", "i", "c", "o"] as const;
+  function syncUrl() {
+    const q = new URLSearchParams();
+    for (const id of FIELDS) {
+      const v = inp(id).value.trim();
+      if (!v) continue;
+      const x = parseAmount(v, sep);
+      if (!Number.isNaN(x) && x !== DEF[id]) q.set(id, String(x));
+    }
+    if (!inp("f").checked) q.set("f", "0");
+    if (inp("x").checked) q.set("x", "1");
+    if (sel("m").value !== "12") q.set("m", sel("m").value);
+    if (sel("a").value !== "fator-r") q.set("a", sel("a").value);
+    if (sel("p").value !== "auto") q.set("p", sel("p").value);
+    if (sel("r").value !== "auto") q.set("r", sel("r").value);
+    const issV = parseAmount(inp("iss").value, sep);
+    if (inp("iss").value.trim() && !Number.isNaN(issV) && issV !== ISS_DEFAULT * 100) q.set("iss", String(issV));
+    if (sel("p").value === "custom" && inp("pv").value.trim()) {
+      const x = parseAmount(inp("pv").value, sep);
+      if (!Number.isNaN(x)) q.set("pv", String(x));
+    }
+    const s = q.toString();
+    history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  }
+  function load() {
+    const q = new URLSearchParams(location.search);
+    for (const id of FIELDS) {
+      const raw = q.get(id);
+      const v = raw !== null && Number.isFinite(Number(raw)) ? Number(raw) : DEF[id];
+      inp(id).value = id === "d" ? String(v) : fmt.money.format(v);
+    }
+    inp("f").checked = q.get("f") !== "0";
+    inp("x").checked = q.get("x") === "1";
+    if (["11", "10"].includes(q.get("m") ?? "")) sel("m").value = q.get("m")!;
+    if (q.get("a") === "iii") sel("a").value = "iii";
+    if (["minimum", "fator-r", "custom"].includes(q.get("p") ?? "")) sel("p").value = q.get("p")!;
+    if (["simples", "presumido"].includes(q.get("r") ?? "")) sel("r").value = q.get("r")!;
+    const issQ = Number(q.get("iss"));
+    inp("iss").value = fmt.rate.format(q.get("iss") && Number.isFinite(issQ) ? issQ : ISS_DEFAULT * 100);
+    const pv = Number(q.get("pv"));
+    inp("pv").value = fmt.money.format(Number.isFinite(pv) && q.get("pv") ? pv : PJ_CURRENT.minWage);
+  }
+
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList.contains("money") || !el.value.trim()) return;
+    const x = parseAmount(el.value, sep);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  $("regime-switch").addEventListener("click", (e) => {
+    sel("r").value = (e.currentTarget as HTMLElement).dataset.regime!;
+    render();
+    // o botão some depois da troca: o foco vai para o campo que mudou (sem rolar a página)
+    sel("r").focus({ preventScroll: true });
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  onLocaleChange(() => {
+    const vals = Object.fromEntries([...FIELDS, "pv", "iss"].map((id) => [id, inp(id).value.trim() ? parseAmount(inp(id).value, sep) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = id === "d" ? String(x) : id === "iss" ? fmt.rate.format(x) : fmt.money.format(x);
+    localizeStatic();
+    render();
+  });
+
+  load();
+  localizeStatic();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .form { display: grid; gap: 18px; }
+  fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+  fieldset + fieldset { padding-top: 16px; border-top: 1px solid var(--border); }
+  legend { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-weight: 650; font-size: 1rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 14px; align-items: start; }
+  .big { font-size: 1.125rem; min-height: 48px; }
+  .grid2 .full { grid-column: 1 / -1; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .result { display: grid; gap: 14px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.25rem; font-weight: 650; display: grid; }
+  .stats :global(dd .muted) { font-size: 0.8125rem; font-weight: 400; }
+  .eq { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.9375rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .breakdown h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .breakdown table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+  .breakdown :global(td) { padding: 6px 0; border-top: 1px solid var(--border); }
+  .breakdown :global(td.num) { text-align: right; white-space: nowrap; padding-left: 12px; }
+  .breakdown :global(tr.minus td) { color: var(--muted); }
+  .breakdown :global(tr.sub td) { font-weight: 600; }
+  .breakdown :global(tr.detail td) { font-size: 0.875rem; }
+  .breakdown :global(tr.detail td:first-child) { padding-left: 14px; }
+  .check-field { display: grid; gap: 4px; }
+  .check-field .hint { margin: 0; padding-left: 24px; }
+  input.short { max-width: 160px; }
+  .regime-tip { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+  .breakdown :global(tr.total td) { font-weight: 700; border-top: 2px solid var(--border-strong); }
+  .breakdown :global(tr.muted td) { color: var(--faint); }
+  .breakdown p { margin: 8px 0 0; }
+  .breakdown p.regime-line { margin: -4px 0 6px; }
+  .breakdown p:empty { display: none; }
+  .missing, .about { margin-top: 16px; }
+  .missing h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .missing ul, .about ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .about ul { margin-top: 12px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+</style>

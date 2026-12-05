@@ -34,6 +34,7 @@ export const TOOLS = [
   "fixed-income",
   "rent-or-buy",
   "salary",
+  "clt-vs-pj",
   "converters",
   "cron",
   "hash",

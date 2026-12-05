@@ -12,6 +12,7 @@ import "./i18n/mortgage";
 import "./i18n/fixed-income";
 import "./i18n/rent-or-buy";
 import "./i18n/salary";
+import "./i18n/clt-pj";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
@@ -157,6 +158,19 @@ export const tools: Tool[] = [
     })),
   },
   {
+    slug: "clt-vs-pj",
+    category: "fin",
+    icon: "scale",
+    shortcuts: [
+      {
+        labelKey: "cp.shortcut",
+        href: "/clt-vs-pj/",
+        keywords: `${allLangs("tool.clt-vs-pj.name")} ${allLangs("cp.shortcut")} clt pj pessoa jurídica empresa simples nacional fator r anexo iii anexo v pró-labore pro labore das contractor freelancer empregado employee salário salary salario`,
+        featured: true,
+      },
+    ],
+  },
+  {
     slug: "converters",
     category: "dev",
     icon: "arrows-exchange",
@@ -257,7 +271,8 @@ export const RELATED: Record<string, string[]> = {
   mortgage: ["rent-or-buy", "fixed-income", "inflation", "salary"],
   "fixed-income": ["inflation", "mortgage", "rent-or-buy", "salary"],
   "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
-  salary: ["fixed-income", "mortgage", "inflation"],
+  salary: ["clt-vs-pj", "fixed-income", "mortgage", "inflation"],
+  "clt-vs-pj": ["salary", "fixed-income", "inflation"],
   converters: ["hash", "uuid", "cron"],
   cron: ["date-time", "subnets", "converters"],
   hash: ["uuid", "converters", "cpf-cnpj"],
