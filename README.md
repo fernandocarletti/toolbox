@@ -26,6 +26,7 @@ src/lib/table-format.ts copy a table as tabs, fixed width, CSV or Markdown
 src/lib/fixed-income.ts Brazilian fixed income: CDB, LCI/LCA, Tesouro, poupança net of IR/IOF/custody
 src/lib/rent-or-buy.ts rent and invest vs buy with a mortgage, year by year
 src/lib/payroll.ts     CLT take-home pay: INSS and IRRF tables per year, yearly package
+src/lib/cron/          cron and systemd OnCalendar: parse, describe, next runs, convert
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes

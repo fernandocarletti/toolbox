@@ -12,6 +12,7 @@ import "./i18n/mortgage";
 import "./i18n/fixed-income";
 import "./i18n/rent-or-buy";
 import "./i18n/salary";
+import "./i18n/cron";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -159,6 +160,20 @@ export const tools: Tool[] = [
       labelKey: `conv.${c.slug}.name`,
       href: `/converters/${c.slug}/`,
       keywords: `${allLangs(`conv.${c.slug}.name`)} ${allLangs(`conv.${c.slug}.description`)} ${converterKeywords[c.slug] ?? ""}`,
+      featured: true,
+    })),
+  },
+  {
+    slug: "cron",
+    category: "dev",
+    icon: "clock-cog",
+    shortcuts: [
+      { key: "cron", href: "/cron/" },
+      { key: "systemd", href: "/cron/?d=systemd" },
+    ].map((s) => ({
+      labelKey: `cron.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.cron.name")} ${allLangs(`cron.shortcut.${s.key}`)} cron crontab cronjob schedule agendamento agendar programar systemd timer oncalendar kubernetes k8s`,
       featured: true,
     })),
   },

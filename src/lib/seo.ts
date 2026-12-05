@@ -40,6 +40,7 @@ export function pagePaths(): string[] {
     "/fixed-income/",
     "/rent-or-buy/",
     "/salary/",
+    "/cron/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

@@ -1,0 +1,407 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/cron";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const fields = ["minute", "hour", "dom", "month", "dow"];
+const presets = [
+  ["everyMinute", "* * * * *"],
+  ["every5", "*/5 * * * *"],
+  ["hourly", "0 * * * *"],
+  ["daily", "0 0 * * *"],
+  ["weekdays9", "0 9 * * 1-5"],
+  ["weekly", "0 0 * * 1"],
+  ["monthly", "0 0 1 * *"],
+  ["yearly", "0 0 1 1 *"],
+];
+---
+
+<Base titleKey="cron.title" descriptionKey="cron.description" category="dev" wide>
+  <ToolHeader icon="clock-cog" titleKey="cron.title" summaryKey="cron.summary" />
+
+  <div class="layout">
+    <section class="card editor">
+      <!-- o resultado logo acima do que se digita (como o crontab.guru) -->
+      <div class="hero" id="hero" aria-live="polite">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T("cron.means")}>{t("cron.means")}</p>
+            <p id="sentence" class="sentence">—</p>
+            <p id="next-one" class="next-one"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+      </div>
+      <div class="tabs tabs-line" role="tablist" aria-label={t("cron.dialect")} data-t-attr="aria-label:cron.dialect">
+        <button type="button" role="tab" data-dialect="cron" aria-selected="true">cron</button>
+        <button type="button" role="tab" data-dialect="systemd" aria-selected="false">systemd</button>
+      </div>
+      <div class="field">
+        <label for="expr" id="expr-label" {...T("cron.expr.cron")}>{t("cron.expr.cron")}</label>
+        <div class="expr-wrap">
+          <!-- espelho do texto, atrás do campo, para destacar o trecho do campo ativo -->
+          <div class="expr-mirror" id="mirror" aria-hidden="true"></div>
+          <input id="expr" class="expr" spellcheck="false" autocomplete="off" autocapitalize="off" />
+          <button type="button" class="btn btn-sm expr-copy" id="expr-copy"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button>
+        </div>
+        <span id="expr-hint" class="hint" {...T("cron.hint.cron")}>{t("cron.hint.cron")}</span>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+
+      <div class="fields" id="fields" role="group" aria-labelledby="fields-title">
+        <span class="label" id="fields-title" {...T("cron.builder")}>{t("cron.builder")}</span>
+        <div class="field-row">
+          {
+            fields.map((f) => (
+              <div class="field">
+                <label for={`f-${f}`} class="tiny" {...T(`cron.f.${f}`)}>{t(`cron.f.${f}`)}</label>
+                <input id={`f-${f}`} data-field={f} class="f-in" spellcheck="false" autocomplete="off" />
+                <span class="tiny muted f-range" {...T(`cron.range.${f}`)}>{t(`cron.range.${f}`)}</span>
+              </div>
+            ))
+          }
+        </div>
+        <div class="presets">
+          {presets.map(([k, e]) => <button type="button" class="btn btn-sm chip" data-preset={e} {...T(`cron.p.${k}`)}>{t(`cron.p.${k}`)}</button>)}
+        </div>
+      </div>
+    </section>
+
+    <section class="result">
+      <div class="card runs">
+        <div class="runs-head">
+          <h2 {...T("cron.next")}>{t("cron.next")}</h2>
+          <div class="zone">
+            <label for="tz" class="tiny" {...T("cron.zone")}>{t("cron.zone")}</label>
+            <input id="tz" autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+        <ol id="runs"></ol>
+      </div>
+    </section>
+  </div>
+
+  <section class="equiv">
+    <h2 {...T("cron.equiv")}>{t("cron.equiv")}</h2>
+    <div class="equiv-grid">
+      <div class="card">
+        <div class="eq-head"><h3>cron</h3><button type="button" class="btn btn-sm btn-ghost" data-copy-from="eq-cron"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button></div>
+        <pre id="eq-cron"></pre>
+        <p class="muted small" {...T("cron.eq.cron")}>{t("cron.eq.cron")}</p>
+      </div>
+      <div class="card">
+        <div class="eq-head"><h3>systemd</h3><button type="button" class="btn btn-sm btn-ghost" data-copy-from="eq-systemd"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button></div>
+        <pre id="eq-systemd"></pre>
+        <p class="muted small" id="eq-systemd-note"></p>
+      </div>
+    </div>
+    <details class="card about">
+      <summary><Icon name="info-circle" size={18} /> <span {...T("cron.about.title")}>{t("cron.about.title")}</span></summary>
+      <ul data-list="cron.about.items">
+        {tList("cron.about.items", getLocale()).map((x) => <li>{x}</li>)}
+      </ul>
+    </details>
+  </section>
+</Base>
+
+<script>
+  import { CronError, describe, FIELDS, nextRuns, parseCron, parseSystemd, segments, toCron, toSystemd, type Description, type FieldName, type Schedule } from "../lib/cron/cron";
+  import { localCity, resolveZone, zoneDatalistId, zoneLabel } from "../scripts/zone-input";
+  import type { City } from "../lib/datetime/meeting";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t, tList, tag } from "../i18n";
+  import "../i18n/cron";
+
+  type Dialect = "cron" | "systemd";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const expr = $<HTMLInputElement>("expr");
+  const tzIn = $<HTMLInputElement>("tz");
+  let dialect: Dialect = "cron";
+  let zone: City = localCity();
+  let current: Schedule | null = null;
+  const DEF: Record<Dialect, string> = { cron: "0 9 * * 1-5", systemd: "Mon..Fri *-*-* 09:00:00" };
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+  const parse = (text: string, d: Dialect) => (d === "systemd" ? parseSystemd(text) : parseCron(text));
+  const render = (s: Schedule, d: Dialect) => (d === "systemd" ? toSystemd({ ...s, dayRule: "and" })[0] : toCron(s));
+
+  // ---------------------------------------------------------------- descrição no idioma atual
+  const list = (items: string[]) => new Intl.ListFormat(tag(), { type: "conjunction" }).format(items);
+  const hhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  /** Valores seguidos viram intervalo ("segunda a sexta"); o resto vira lista. */
+  function runs(values: number[], name: (v: number) => string): string {
+    const parts: string[] = [];
+    for (let i = 0; i < values.length; ) {
+      let j = i;
+      while (j + 1 < values.length && values[j + 1] === values[j] + 1) j++;
+      if (j - i >= 2) parts.push(t("cron.d.range", { a: name(values[i]), b: name(values[j]) }));
+      else for (let k = i; k <= j; k++) parts.push(name(values[k]));
+      i = j + 1;
+    }
+    return list(parts);
+  }
+  const dayName = (d: number) => new Intl.DateTimeFormat(tag(), { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + d));
+  const monthName = (m: number) => new Intl.DateTimeFormat(tag(), { month: "long", timeZone: "UTC" }).format(Date.UTC(2023, m - 1, 1));
+  function hoursText(hours: number[], minutes: number[]): string {
+    const contiguous = hours.every((h, i) => i === 0 || h === hours[i - 1] + 1);
+    if (contiguous && hours.length > 1) return t("cron.d.between", { from: hhmm(hours[0], minutes[0]), to: hhmm(hours.at(-1)!, minutes.at(-1)!) });
+    return t("cron.d.inHours", { hours: list(hours.map((h) => `${String(h).padStart(2, "0")}h`)) });
+  }
+  function sentence(d: Description, s: Schedule): string {
+    const tm = d.times;
+    let out =
+      tm.kind === "list"
+        ? t("cron.d.at", { times: list(tm.times.map(([h, m]) => hhmm(h, m))) })
+        : tm.kind === "everyMinute"
+          ? t("cron.d.everyMinute")
+          : tm.kind === "minuteStep"
+            ? t("cron.d.minuteStep", { n: String(tm.step) })
+            : t("cron.d.minutesPast", { m: list(tm.minutes.map(String)) });
+    if (tm.kind !== "list" && tm.hours) out += hoursText(tm.hours, tm.kind === "minutesPast" ? tm.minutes : s.minute);
+    const dow = d.dow ? runs(d.dow, dayName) : null;
+    const dom = d.dom ? runs(d.dom, String) : null;
+    if (dow && dom) out += t(d.dayRule === "or" ? "cron.d.domOrDow" : "cron.d.domAndDow", { dom, dow });
+    else if (dow) out += t("cron.d.dow", { days: dow });
+    else if (dom) out += t(d.dom!.length > 1 ? "cron.d.domMany" : "cron.d.dom", { days: dom });
+    if (d.month) out += t("cron.d.month", { months: runs(d.month, monthName) });
+    return out.charAt(0).toLocaleUpperCase(tag()) + out.slice(1) + ".";
+  }
+
+  // ---------------------------------------------------------------- estado
+  function setDialect(d: Dialect, convert: boolean) {
+    if (convert && current) expr.value = render(current, d);
+    dialect = d;
+    for (const b of document.querySelectorAll<HTMLElement>("[data-dialect]")) b.setAttribute("aria-selected", String(b.dataset.dialect === d));
+    const label = $("expr-label");
+    label.dataset.t = `cron.expr.${d}`;
+    label.textContent = t(label.dataset.t);
+    const hint = $("expr-hint");
+    hint.dataset.t = `cron.hint.${d}`;
+    hint.textContent = t(hint.dataset.t);
+  }
+  function syncFields(s: Schedule) {
+    const c = toCron(s).split(" ");
+    FIELDS.forEach((f, i) => {
+      const el = $<HTMLInputElement>(`f-${f}`);
+      if (document.activeElement !== el) el.value = c[i];
+    });
+  }
+  function fail(e: unknown) {
+    if (!(e instanceof CronError)) throw e;
+    const p = { ...e.params };
+    if (p.field) p.field = t(`cron.f.${p.field}`);
+    $("error").textContent = t(`cron.err.${e.code}`, p);
+    $("error").hidden = false;
+    $("hero").classList.add("stale");
+    expr.classList.add("invalid");
+  }
+
+  function update() {
+    expr.classList.remove("invalid");
+    let s: Schedule;
+    try {
+      s = parse(expr.value, dialect);
+    } catch (e) {
+      return fail(e);
+    }
+    // fuso escrito no OnCalendar vale para as próximas execuções
+    if (s.tz) {
+      const c = resolveZone(s.tz);
+      if (c && c.tz !== zone.tz) {
+        zone = c;
+        tzIn.value = zoneLabel(zone);
+      }
+    }
+    current = s;
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+    syncFields(s);
+    $("sentence").textContent = sentence(describe(s), s);
+    // próximas execuções
+    const now = Date.now();
+    const next = nextRuns(s, now, zone.tz, 10);
+    const dtf = new Intl.DateTimeFormat(tag(), { weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone.tz });
+    const rtf = new Intl.RelativeTimeFormat(tag(), { numeric: "auto" });
+    const rel = (ms: number) => {
+      const min = Math.round((ms - now) / 60000);
+      if (Math.abs(min) < 60) return rtf.format(min, "minute");
+      if (Math.abs(min) < 48 * 60) return rtf.format(Math.round(min / 60), "hour");
+      return rtf.format(Math.round(min / 1440), "day");
+    };
+    $("next-one").textContent = next.length ? t("cron.nextOne", { when: dtf.format(next[0]), rel: rel(next[0]) }) : t("cron.none");
+    $("runs").innerHTML = next.length
+      ? next.map((ms) => `<li><span class="when">${esc(dtf.format(ms))}</span><span class="rel muted">${esc(rel(ms))}</span></li>`).join("")
+      : `<li class="muted">${esc(t("cron.none"))}</li>`;
+    paintMirror();
+    // equivalentes
+    $("eq-cron").textContent = toCron(s);
+    const sys = toSystemd(s);
+    $("eq-systemd").textContent = `[Timer]\n${sys.map((l) => `OnCalendar=${l} ${zone.tz}`).join("\n")}\nPersistent=true`;
+    $("eq-systemd-note").textContent = t(sys.length > 1 ? "cron.eq.systemdTwo" : "cron.eq.systemd");
+    // URL
+    const p = new URLSearchParams();
+    if (dialect !== "cron") p.set("d", dialect);
+    if (expr.value.trim() !== DEF[dialect]) p.set("e", expr.value.trim());
+    if (zone.tz !== localCity().tz) p.set("tz", zone.tz);
+    // espaços, vírgulas e barras são válidos na query: deixa o link legível
+    const qs = p.toString().replace(/%2C/gi, ",").replace(/%2F/gi, "/").replace(/%3A/gi, ":");
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- eventos
+  // ---------------------------------------------------------------- campo ativo
+  // Posição do cursor → campo do cron (só nos formatos de 5 campos); o campo ativo acende no
+  // construtor e o trecho dele acende no espelho atrás do campo de texto.
+  let active: FieldName | null = null;
+  const segs = () => segments(expr.value, dialect === "systemd" ? "systemd" : "cron");
+  function tokenAt(pos: number): FieldName | null {
+    // o campo do trecho em que o cursor está (ou logo antes dele, no fim de um trecho)
+    let at = 0;
+    for (const sg of segs()) {
+      const end = at + sg.text.length;
+      if (sg.field && pos >= at && pos <= end) return sg.field;
+      at = end;
+    }
+    return null;
+  }
+  function paintMirror() {
+    $("mirror").innerHTML = segs()
+      .map((sg) => (sg.field && sg.field === active ? `<span class="hl">${esc(sg.text)}</span>` : esc(sg.text)))
+      .join("");
+    document.querySelectorAll<HTMLElement>(".field-row .field").forEach((f, i) => f.classList.toggle("active", FIELDS[i] === active));
+  }
+  function setActive(f: FieldName | null) {
+    active = f;
+    paintMirror();
+  }
+  const fromCaret = () => setActive(document.activeElement === expr ? tokenAt(expr.selectionStart ?? 0) : null);
+  for (const ev of ["keyup", "click", "focus", "select"]) expr.addEventListener(ev, fromCaret);
+  document.addEventListener("selectionchange", () => {
+    if (document.activeElement === expr) fromCaret();
+  });
+  expr.addEventListener("blur", () => setActive(null));
+  expr.addEventListener("scroll", () => ($("mirror").scrollLeft = expr.scrollLeft));
+  FIELDS.forEach((f, i) => {
+    const el = $<HTMLInputElement>(`f-${f}`);
+    el.addEventListener("focus", () => setActive(FIELDS[i]));
+    el.addEventListener("blur", () => setActive(null));
+  });
+  $("expr-copy").addEventListener("click", () => void copyText(expr.value.trim()));
+
+  expr.addEventListener("input", () => {
+    update();
+    fromCaret();
+  });
+  document.querySelectorAll<HTMLElement>("[data-dialect]").forEach((b) =>
+    b.addEventListener("click", () => {
+      setDialect(b.dataset.dialect as Dialect, true);
+      update();
+    }),
+  );
+  // construtor: os cinco campos do cron
+  $("fields").addEventListener("input", () => {
+    const text = FIELDS.map((f) => $<HTMLInputElement>(`f-${f}`).value.trim() || "*").join(" ");
+    try {
+      expr.value = render(parseCron(text), dialect);
+      update();
+    } catch (e) {
+      fail(e);
+    }
+  });
+  $("fields").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-preset]");
+    if (!b) return;
+    expr.value = render(parseCron(b.dataset.preset!), dialect);
+    update();
+  });
+  tzIn.setAttribute("list", zoneDatalistId());
+  tzIn.addEventListener("change", () => {
+    const c = resolveZone(tzIn.value);
+    if (c) zone = c;
+    tzIn.value = zoneLabel(zone);
+    update();
+  });
+  tzIn.addEventListener("focus", () => tzIn.select());
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  onLocaleChange(() => {
+    setDialect(dialect, false);
+    tzIn.value = zoneLabel(zone);
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    update();
+  });
+
+  // estado inicial pela URL
+  const q = new URLSearchParams(location.search);
+  const d0 = (["cron", "systemd"] as const).find((d) => d === q.get("d")) ?? "cron";
+  setDialect(d0, false);
+  expr.value = q.get("e") ?? DEF[d0];
+  const z = q.get("tz") ? resolveZone(q.get("tz")!) : null;
+  if (z) zone = z;
+  tzIn.value = zoneLabel(zone);
+  update();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .editor { display: grid; gap: 16px; }
+  .expr-wrap { position: relative; border-radius: var(--radius); background: var(--sunken); }
+  .expr, .expr-mirror { font-family: var(--mono); font-size: 1.375rem; letter-spacing: 0.02em; padding: 12px 100px 12px 14px; line-height: 30px; }
+  .expr { position: relative; min-height: 56px; background: transparent; }
+  .expr:focus { background: transparent; }
+  .expr-mirror {
+    position: absolute; inset: 0; border: 1px solid transparent; color: transparent; white-space: pre; overflow: hidden; pointer-events: none;
+  }
+  /* fundo suave + sublinhado na cor da categoria: o fundo sozinho mal aparece (≈1,1:1) */
+  .expr-mirror :global(.hl) { background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft), inset 0 -2px 0 var(--accent); border-radius: 4px 4px 0 0; }
+  .expr-copy { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+  .field-row :global(.field.active) label, .field-row :global(.field.active) .f-range { color: var(--accent-text); font-weight: 600; }
+  .field-row :global(.field.active) .f-in { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .next-one { margin: 6px 0 0; font-size: 0.9375rem; color: var(--accent-text); }
+  :global(.invalid) { border-color: var(--danger) !important; }
+  .note { margin: 0; }
+  .fields { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .field-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .field-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .f-in { font-family: var(--mono); text-align: center; }
+  .f-range { display: block; margin-top: 4px; text-align: center; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border-radius: 999px; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero { transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .hero-top > div { flex: 1; min-width: 0; }
+  .sentence { margin: 4px 0 0; font-size: clamp(1.25rem, 1rem + 1vw, 1.625rem); font-weight: 650; line-height: 1.3; }
+
+  .runs-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .runs h2 { margin: 0; font-size: 1.0625rem; }
+  .zone { flex: 0 1 260px; }
+  .zone label { margin-bottom: 4px; }
+  #runs { margin: 0; padding: 0; list-style: none; counter-reset: run; }
+  #runs :global(li) { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  #runs :global(li:first-child) { border-top: 0; font-weight: 600; }
+  #runs :global(.rel) { font-size: 0.875rem; white-space: nowrap; }
+
+  .equiv { margin-top: 28px; display: grid; gap: 12px; }
+  .equiv h2 { margin: 0; }
+  .equiv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+  .eq-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .eq-head h3 { margin: 0; font-size: 1rem; }
+  pre { margin: 0; padding: 12px; border-radius: var(--radius); background: var(--sunken); font-family: var(--mono); font-size: 0.875rem; overflow-x: auto; white-space: pre; }
+  .equiv p { margin: 8px 0 0; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>
