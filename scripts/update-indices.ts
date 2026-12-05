@@ -110,7 +110,10 @@ function parseSdmxCsv(csv: string): Months {
 // `previous`: a série já gravada (ou null), para fontes que só baixam o trecho recente.
 const fetchers: { [K in Source["kind"]]: (s: Extract<Source, { kind: K }>, previous: Fetched | null) => Promise<Fetched> } = {
   async sgs({ code }) {
-    const raw = (await (await get(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json`, "application/json")).json()) as {
+    // período explícito: sem ele, o SGS respondeu 304 vazio (cache do lado deles) para a série
+    // 189 (IGP-M) em dez/2026, mesmo sem cabeçalho condicional; com o período volta 200 completo
+    const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json&dataInicial=01/01/1900&dataFinal=31/12/2099`;
+    const raw = (await (await get(url, "application/json")).json()) as {
       data: string;
       valor: string;
     }[];
