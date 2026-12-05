@@ -3,7 +3,6 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "tool.subnets.name": "Subnet planner",
     "tool.subnets.description": "Split a VPC into subnets per tier and availability zone, then divide or join blocks by hand. Aligned, no overlaps.",
     "net.shortcut.plan": "Plan VPC subnets",
     "net.title": "Subnet calculator and VPC subnet planner",
@@ -99,7 +98,6 @@ extend({
       "Each tier gets one contiguous block with a subnet per zone (public a, b, c, then private a, b, c…), which keeps route tables and security groups easy to read.|Every subnet starts at a multiple of its own size (a /24 at x.x.N.0), as every cloud requires. Tiers are placed in the order given; if that leaves gaps that stop the plan from fitting, they're placed largest first instead.|With room to grow, a tier for 3 zones takes the space of 4 (the next power of 2), so a fourth zone gets the next block without moving anything.|Usable hosts discount the addresses the provider reserves in every subnet. A size given as a number of hosts becomes the smallest prefix that holds them.|The link carries the whole plan. Nothing is sent anywhere: it's all calculated in your browser.|In the table, Divide cuts a block in two and each bar on the right joins everything under it, like the classic visual subnet calculators. The summary, the tiers and the link follow your edits; changing the form rebuilds the plan. Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or the browser's Back and Forward) undo and redo each change; typing in a field counts once you leave it.",
   },
   pt: {
-    "tool.subnets.name": "Planejador de sub-redes",
     "tool.subnets.description": "Divida uma VPC em sub-redes por camada e zona, e ajuste os blocos à mão. Alinhadas e sem sobreposição.",
     "net.shortcut.plan": "Planejar sub-redes da VPC",
     "net.title": "Calculadora de sub-redes (CIDR) e planejador de VPC",
@@ -195,7 +193,6 @@ extend({
       "Cada camada ganha um bloco contínuo com uma sub-rede por zona (pública a, b, c, depois privada a, b, c…), o que deixa tabelas de rota e security groups fáceis de ler.|Toda sub-rede começa num múltiplo do próprio tamanho (uma /24 em x.x.N.0), como toda nuvem exige. As camadas entram na ordem dada; se os buracos que isso deixa impedirem o plano de caber, entram da maior para a menor.|Com espaço para crescer, uma camada para 3 zonas ocupa o espaço de 4 (a próxima potência de 2), então uma quarta zona pega o bloco seguinte sem mexer em nada.|Hosts utilizáveis descontam os endereços que o provedor reserva em cada sub-rede. Um tamanho dado em hosts vira o menor prefixo que os comporta.|O link leva o plano inteiro. Nada é enviado: tudo é calculado no seu navegador.|Na tabela, Dividir corta um bloco em dois e cada barra à direita junta tudo o que está embaixo dela, como nas calculadoras visuais de sub-rede clássicas. O resumo, as camadas e o link seguem as suas edições; mudar o formulário refaz o plano. Ctrl/Cmd+Z e Ctrl/Cmd+Shift+Z (ou Voltar e Avançar do navegador) desfazem e refazem cada mudança; o que se digita num campo conta quando você sai dele.",
   },
   es: {
-    "tool.subnets.name": "Planificador de subredes",
     "tool.subnets.description": "Divide una VPC en subredes por capa y zona, y ajusta los bloques a mano. Alineadas y sin solapamientos.",
     "net.shortcut.plan": "Planificar subredes de la VPC",
     "net.title": "Calculadora de subredes (CIDR) y planificador de VPC",

@@ -10,10 +10,13 @@ interface Props {
   /** Chaves do dicionário: o HTML sai em inglês e o navegador traduz. */
   titleKey: string;
   summaryKey: string;
+  titleParams?: Record<string, string>;
+  summaryParams?: Record<string, string>;
   titleId?: string;
   summaryId?: string;
 }
-const { icon, titleKey, summaryKey, titleId, summaryId } = Astro.props;
+const { icon, titleKey, summaryKey, titleParams, summaryParams, titleId, summaryId } = Astro.props;
+const params = (p?: Record<string, string>) => (p ? JSON.stringify(p) : undefined);
 ---
 
 <div class="tool-header">
@@ -21,8 +24,8 @@ const { icon, titleKey, summaryKey, titleId, summaryId } = Astro.props;
   <div class="row">
     <span class="tool-icon"><Icon name={icon} size={26} /></span>
     <div class="text">
-      <h1 id={titleId} data-t={titleKey}>{t(titleKey)}</h1>
-      <p class="lede" id={summaryId} data-t={summaryKey}>{t(summaryKey)}</p>
+      <h1 id={titleId} data-t={titleKey} data-t-params={params(titleParams)}>{t(titleKey, titleParams)}</h1>
+      <p class="lede" id={summaryId} data-t={summaryKey} data-t-params={params(summaryParams)}>{t(summaryKey, summaryParams)}</p>
     </div>
   </div>
   <slot />

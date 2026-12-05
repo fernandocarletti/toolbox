@@ -293,3 +293,11 @@ export function employerCost(
     government: { inss: y.inss, irrf: y.irrf, employerInss: r2(employerInss + rat), others },
   };
 }
+
+/** Faixas das tabelas para exibir (INSS e IRRF), com início e fim de cada uma; fim null = sem limite. */
+export function brackets(t: Tables = CURRENT) {
+  return {
+    inss: t.inss.map(([to, rate], k) => ({ from: k ? r2(t.inss[k - 1][0] + 0.01) : 0, to, rate })),
+    irrf: t.irrf.map(([to, rate, deduct], k) => ({ from: k ? r2(t.irrf[k - 1][0] + 0.01) : 0, to: to === Infinity ? null : to, rate, deduct })),
+  };
+}

@@ -3,11 +3,24 @@ import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
 import ResultBar from "../components/ResultBar.astro";
-import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import { getLocale, setBuildLocale, t, tag, tList, type Locale } from "../i18n";
 import "../i18n/salary";
-import { REGIMES } from "../lib/payroll";
+import { brackets, CURRENT, REGIMES } from "../lib/payroll";
 
 const { lang = "en" } = Astro.props as { lang?: Locale };
+// tabelas do ano em vigor no HTML (o script refaz no idioma da tela: renderTaxTables)
+const bk = brackets(CURRENT);
+const brlB = new Intl.NumberFormat(tag(lang), { style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" });
+const rateB = new Intl.NumberFormat(tag(lang), { maximumFractionDigits: 2 });
+const range = (from: number, to: number | null) =>
+  from === 0 ? t("sal.tables.upTo", { to: brlB.format(to!) }) : to === null ? t("sal.tables.above", { from: brlB.format(from - 0.01) }) : t("sal.tables.range", { from: brlB.format(from), to: brlB.format(to) });
+const taxNote = {
+  dep: brlB.format(CURRENT.dependent),
+  simp: brlB.format(CURRENT.simplified),
+  full: brlB.format(CURRENT.reduction?.fullUpTo ?? 0),
+  end: brlB.format(CURRENT.reduction?.endAt ?? 0),
+  ceil: brlB.format(CURRENT.inss.at(-1)![0]),
+};
 setBuildLocale(lang);
 const T = (key: string, params?: Record<string, string>) => ({
   "data-t": key,
@@ -158,6 +171,35 @@ const T = (key: string, params?: Record<string, string>) => ({
       <dl class="remote-grid" id="remote"></dl>
       <p class="muted small" id="fx-note"></p>
     </div>
+    <section class="card tax-tables">
+      <h2 {...T("sal.tables.title", { year: String(CURRENT.year) })}>{t("sal.tables.title", { year: String(CURRENT.year) })}</h2>
+      <div class="tax-grid">
+        <div>
+          <h3 {...T("sal.tables.inss")}>{t("sal.tables.inss")}</h3>
+          <table>
+            <thead><tr><th {...T("sal.tables.salary")}>{t("sal.tables.salary")}</th><th class="r" {...T("sal.tables.rate")}>{t("sal.tables.rate")}</th></tr></thead>
+            <tbody id="tbl-inss">
+              {bk.inss.map((b) => (
+                <tr><td>{range(b.from, b.to)}</td><td class="r num">{rateB.format(b.rate * 100)}%</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3 {...T("sal.tables.irrf")}>{t("sal.tables.irrf")}</h3>
+          <table>
+            <thead><tr><th {...T("sal.tables.base")}>{t("sal.tables.base")}</th><th class="r" {...T("sal.tables.rate")}>{t("sal.tables.rate")}</th><th class="r" {...T("sal.tables.deduct")}>{t("sal.tables.deduct")}</th></tr></thead>
+            <tbody id="tbl-irrf">
+              {bk.irrf.map((b) => (
+                <tr><td>{range(b.from, b.to)}</td><td class="r num">{rateB.format(b.rate * 100)}%</td><td class="r num">{b.deduct ? brlB.format(b.deduct) : "—"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="muted small" id="tbl-note">{t("sal.tables.note", taxNote)}</p>
+    </section>
+
     <details class="card about">
       <summary><Icon name="info-circle" size={18} /> <span {...T("sal.about.title")}>{t("sal.about.title")}</span></summary>
       <ul data-list="sal.about.items">
@@ -177,6 +219,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   import rates from "../../data/rates.json";
   import {
     annual,
+    brackets,
     CURRENT,
     employerCost,
     grossFor,
@@ -602,7 +645,27 @@ const T = (key: string, params?: Record<string, string>) => ({
   $("emp-copy").addEventListener("click", () => {
     if (empTable) void copyText(formatTable(empTable, "tsv"));
   });
+  // tabelas do ano no idioma da tela (o HTML vem no idioma do build)
+  function renderTaxTables() {
+    const b = brackets(CURRENT);
+    const rate = nf({ maximumFractionDigits: 2 });
+    const range = (from: number, to: number | null) =>
+      from === 0 ? t("sal.tables.upTo", { to: brl(to!) }) : to === null ? t("sal.tables.above", { from: brl(from - 0.01) }) : t("sal.tables.range", { from: brl(from), to: brl(to) });
+    $("tbl-inss").innerHTML = b.inss.map((x) => `<tr><td>${esc(range(x.from, x.to))}</td><td class="r num">${rate.format(x.rate * 100)}%</td></tr>`).join("");
+    $("tbl-irrf").innerHTML = b.irrf
+      .map((x) => `<tr><td>${esc(range(x.from, x.to))}</td><td class="r num">${rate.format(x.rate * 100)}%</td><td class="r num">${x.deduct ? esc(brl(x.deduct)) : "—"}</td></tr>`)
+      .join("");
+    $("tbl-note").textContent = t("sal.tables.note", {
+      dep: brl(CURRENT.dependent),
+      simp: brl(CURRENT.simplified),
+      full: brl(CURRENT.reduction?.fullUpTo ?? 0),
+      end: brl(CURRENT.reduction?.endAt ?? 0),
+      ceil: brl(CURRENT.inss.at(-1)![0]),
+    });
+  }
+
   onLocaleChange(() => {
+    renderTaxTables();
     const vals = Object.fromEntries(["s", "a", "o", "ben", "ip", "rat", "fap", "ot"].map((id) => [id, inp(id).value.trim() ? num(inp(id).value) : NaN]));
     fmt = makeFormats();
     sep = decimalSep();
@@ -616,6 +679,14 @@ const T = (key: string, params?: Record<string, string>) => ({
 </script>
 
 <style>
+  .tax-tables h2 { margin: 0 0 12px; font-size: 1.0625rem; }
+  .tax-tables h3 { margin: 0 0 6px; font-size: 0.9375rem; }
+  .tax-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; margin-bottom: 10px; }
+  .tax-tables table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .tax-tables th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 4px 6px 6px 0; }
+  .tax-tables td { padding: 5px 6px 5px 0; border-top: 1px solid var(--border); }
+  .tax-tables .r { text-align: right; }
+  .tax-tables p { margin: 0; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (min-width: 1000px) {
     .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }

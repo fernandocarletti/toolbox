@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { annual, employerCost, grossFor, inss, irrfReduction, irrfTable, monthly, regimeRates, type EmployerCost } from "./payroll";
+import { annual, brackets, employerCost, grossFor, inss, irrfReduction, irrfTable, monthly, regimeRates, TABLES, type EmployerCost } from "./payroll";
 
 describe("INSS 2026 (Portaria Interministerial MPS/MF nº 13/2026)", () => {
   it("faixas progressivas", () => {
@@ -108,5 +108,14 @@ describe("custo para o empregador (R$ 8.000, ano típico)", () => {
     expect(c.benefits).toBe(12000);
     expect(c.employee.deductions).toBe(5280); // VT: 6% de 8.000 × 11 meses
     expect(sum(c)).toBe(c.total);
+  });
+});
+
+describe("faixas para exibir", () => {
+  it("cada faixa começa um centavo depois da anterior; a última do IRRF não tem fim", () => {
+    const b = brackets(TABLES.find((x) => x.year === 2026)!);
+    expect(b.inss[0]).toEqual({ from: 0, to: 1621, rate: 0.075 });
+    expect(b.inss[1].from).toBe(1621.01);
+    expect(b.irrf.at(-1)).toEqual({ from: 4664.69, to: null, rate: 0.275, deduct: 908.73 });
   });
 });

@@ -3,14 +3,13 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "tool.cpf-cnpj.name": "CPF and CNPJ (Brazil)",
     "tool.cpf-cnpj.description": "Validate Brazilian CPF and CNPJ numbers, including the new alphanumeric CNPJ, and generate valid test numbers.",
     "doc.shortcut.validate": "Validate CPF/CNPJ",
     "doc.shortcut.generate": "Generate test CPF/CNPJ",
-    "doc.title": "CPF and CNPJ validator and generator",
-    "doc.description":
-      "Check Brazilian CPF (individual taxpayer) and CNPJ (company) numbers, including the alphanumeric CNPJ from July 2026, and generate valid numbers for testing.",
-    "doc.summary": "Check CPF and CNPJ numbers (the new alphanumeric CNPJ too) and generate valid ones for testing. Nothing you type leaves the page.",
+    "doc.validate.title": "CPF and CNPJ validator (alphanumeric CNPJ too)",
+    "doc.validate.description": "Check Brazilian CPF and CNPJ numbers, including the alphanumeric CNPJ from July 2026: check digits, fiscal region and branch. Nothing leaves the page.",
+    "doc.generate.title": "CPF and CNPJ generator for testing",
+    "doc.generate.description": "Generate valid CPF and CNPJ numbers for testing, including the alphanumeric CNPJ, by fiscal region or branch, formatted or plain, in bulk.",
     "doc.validate": "Validate",
     "doc.input.placeholder": "Paste CPFs or CNPJs, one per line",
     "doc.input.hint": "With or without dots, dashes and slashes. Never saved or put in the link.",
@@ -41,14 +40,13 @@ extend({
       "CPF: 9 digits + 2 check digits (modulo 11). The 9th digit is the fiscal region where it was issued. Numbers with all 11 digits equal pass the math but are never issued.|CNPJ: 8-character root (the company) + 4-character order (0001 = head office, others = branches) + 2 check digits.|Alphanumeric CNPJ (IN RFB 2.229/2024, for new registrations from July 2026): the root and the order may have capital letters; the check digits stay numeric. Existing numeric CNPJs don't change.|Check digits of the alphanumeric CNPJ: each character is worth its ASCII code minus 48 (digits are themselves, A = 17 … Z = 42), then the same modulo 11 as before (Nota Técnica Conjunta 2025.001). Example: 12.ABC.345/01DE-35.|A valid check digit only means the number is well formed, not that it exists or is active. That needs the Receita Federal's own lookup.",
   },
   pt: {
-    "tool.cpf-cnpj.name": "CPF e CNPJ",
     "tool.cpf-cnpj.description": "Valide CPF e CNPJ, inclusive o novo CNPJ alfanumérico, e gere números válidos para teste.",
     "doc.shortcut.validate": "Validar CPF/CNPJ",
     "doc.shortcut.generate": "Gerar CPF/CNPJ de teste",
-    "doc.title": "Validador e gerador de CPF e CNPJ",
-    "doc.description":
-      "Valide CPF e CNPJ, inclusive o CNPJ alfanumérico de julho de 2026, e gere números válidos para testes.",
-    "doc.summary": "Confira CPF e CNPJ (o novo CNPJ alfanumérico também) e gere números válidos para teste. Nada do que você digita sai da página.",
+    "doc.validate.title": "Validar CPF e CNPJ (inclusive CNPJ alfanumérico)",
+    "doc.validate.description": "Valide CPF e CNPJ, inclusive o CNPJ alfanumérico de julho de 2026: dígitos verificadores, região fiscal e filial. Nada sai do seu navegador.",
+    "doc.generate.title": "Gerador de CPF e CNPJ válidos para teste",
+    "doc.generate.description": "Gere CPF e CNPJ válidos para testes, inclusive o CNPJ alfanumérico, por região fiscal ou filial, com ou sem máscara, em lote.",
     "doc.validate": "Validar",
     "doc.input.placeholder": "Cole CPFs ou CNPJs, um por linha",
     "doc.input.hint": "Com ou sem pontos, traços e barras. Nunca é salvo nem vai para o link.",
@@ -79,14 +77,13 @@ extend({
       "CPF: 9 dígitos + 2 verificadores (módulo 11). O 9º dígito é a região fiscal onde foi emitido. Números com os 11 dígitos iguais passam na conta, mas nunca são emitidos.|CNPJ: raiz de 8 caracteres (a empresa) + ordem de 4 (0001 = matriz, os outros = filiais) + 2 verificadores.|CNPJ alfanumérico (IN RFB 2.229/2024, para novas inscrições a partir de julho de 2026): a raiz e a ordem podem ter letras maiúsculas; os verificadores continuam numéricos. Os CNPJs numéricos que já existem não mudam.|Verificadores do CNPJ alfanumérico: cada caractere vale o código ASCII menos 48 (dígitos valem eles mesmos, A = 17 … Z = 42), e segue o mesmo módulo 11 de antes (Nota Técnica Conjunta 2025.001). Exemplo: 12.ABC.345/01DE-35.|Dígito verificador certo só quer dizer que o número está bem formado, não que existe ou está ativo. Para isso, só a consulta da Receita Federal.",
   },
   es: {
-    "tool.cpf-cnpj.name": "CPF y CNPJ (Brasil)",
     "tool.cpf-cnpj.description": "Valida CPF y CNPJ de Brasil, incluido el nuevo CNPJ alfanumérico, y genera números válidos de prueba.",
     "doc.shortcut.validate": "Validar CPF/CNPJ",
     "doc.shortcut.generate": "Generar CPF/CNPJ de prueba",
-    "doc.title": "Validador y generador de CPF y CNPJ",
-    "doc.description":
-      "Valida CPF (personas) y CNPJ (empresas) de Brasil, incluido el CNPJ alfanumérico de julio de 2026, y genera números válidos para pruebas.",
-    "doc.summary": "Verifica CPF y CNPJ (también el nuevo CNPJ alfanumérico) y genera números válidos para pruebas. Nada de lo que escribes sale de la página.",
+    "doc.validate.title": "Validador de CPF y CNPJ (también CNPJ alfanumérico)",
+    "doc.validate.description": "Valida CPF y CNPJ de Brasil, incluido el CNPJ alfanumérico de julio de 2026: dígitos verificadores, región fiscal y sucursal. Nada sale de tu navegador.",
+    "doc.generate.title": "Generador de CPF y CNPJ válidos para pruebas",
+    "doc.generate.description": "Genera CPF y CNPJ válidos para pruebas, incluido el CNPJ alfanumérico, por región fiscal o sucursal, con o sin formato, en lote.",
     "doc.validate": "Validar",
     "doc.input.placeholder": "Pega CPFs o CNPJs, uno por línea",
     "doc.input.hint": "Con o sin puntos, guiones y diagonales. Nunca se guarda ni va en el enlace.",

@@ -1,4 +1,4 @@
-# Conversores e datas não têm página própria na raiz: 301 para a sub-página padrão.
+# Conversores, datas e CPF/CNPJ não têm página própria na raiz: 301 para a sub-página padrão.
 /converters /converters/json-yaml/ 301
 /converters/ /converters/json-yaml/ 301
 /date-time /date-time/timestamp/ 301
@@ -11,3 +11,9 @@
 /pt/date-time/ /pt/date-time/timestamp/ 301
 /es/date-time /es/date-time/timestamp/ 301
 /es/date-time/ /es/date-time/timestamp/ 301
+/cpf-cnpj /cpf-cnpj/validate/ 301
+/cpf-cnpj/ /cpf-cnpj/validate/ 301
+/pt/cpf-cnpj /pt/cpf-cnpj/validate/ 301
+/pt/cpf-cnpj/ /pt/cpf-cnpj/validate/ 301
+/es/cpf-cnpj /es/cpf-cnpj/validate/ 301
+/es/cpf-cnpj/ /es/cpf-cnpj/validate/ 301

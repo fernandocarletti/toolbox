@@ -3,7 +3,6 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "tool.cron.name": "Cron expressions",
     "tool.cron.description": "Explain and build cron and systemd schedules, and see the next runs.",
     "cron.shortcut.cron": "Cron explainer",
     "cron.shortcut.systemd": "systemd OnCalendar",
@@ -71,7 +70,6 @@ extend({
     "cron.err.unsupported": "“{value}” isn't supported here.",
   },
   pt: {
-    "tool.cron.name": "Expressões cron",
     "tool.cron.description": "Entenda e monte agendamentos cron e systemd e veja as próximas execuções.",
     "cron.shortcut.cron": "Explicar cron",
     "cron.shortcut.systemd": "OnCalendar do systemd",
@@ -139,7 +137,6 @@ extend({
     "cron.err.unsupported": "“{value}” não é aceito aqui.",
   },
   es: {
-    "tool.cron.name": "Expresiones cron",
     "tool.cron.description": "Entiende y arma programaciones cron y systemd, y ve las próximas ejecuciones.",
     "cron.shortcut.cron": "Explicar cron",
     "cron.shortcut.systemd": "OnCalendar de systemd",

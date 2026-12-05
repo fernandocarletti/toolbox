@@ -3,6 +3,15 @@ import { extend } from "./index";
 
 extend({
   en: {
+    "inf.idx.title": "{name} inflation calculator",
+    "inf.idx.summary": "Adjust an amount by the {name} between any two months, with every month's rate and the accumulated change.",
+    "inf.idx.description": "Adjust amounts by the {name} month by month, with every month's rate. {name} over 12 months: {y12}; in {month}: {m1}.",
+    "inf.stats.title": "{name} in numbers",
+    "inf.stats.last": "Latest month",
+    "inf.stats.ytd": "Year to date ({year})",
+    "inf.stats.y12": "Last 12 months",
+    "inf.stats.note": "Accumulated from the monthly rates published by {publisher}.",
+    "inf.others": "Other indices",
     "inf.title": "Inflation calculator: CPI, IPCA, HICP and more",
     "inf.description":
       "Adjust amounts for inflation month by month: US CPI-U, euro HICP, Mexico's INPC and Brazil's IPCA, IGP-M, INPC, IPCA-E, IPC-Fipe, INCC and more.",
@@ -87,6 +96,15 @@ extend({
     "curname.peso-mx": "Mexican peso",
   },
   pt: {
+    "inf.idx.title": "Calculadora {name}: correção de valores pelo {name}",
+    "inf.idx.summary": "Corrija um valor pelo {name} entre dois meses quaisquer, com a taxa de cada mês e o acumulado.",
+    "inf.idx.description": "Corrija valores pelo {name} mês a mês, com a taxa de cada mês. {name} em 12 meses: {y12}; em {month}: {m1}.",
+    "inf.stats.title": "{name} em números",
+    "inf.stats.last": "Último mês divulgado",
+    "inf.stats.ytd": "No ano ({year})",
+    "inf.stats.y12": "Em 12 meses",
+    "inf.stats.note": "Acumulado a partir das taxas mensais divulgadas por {publisher}.",
+    "inf.others": "Outros índices",
     "inf.title": "Calculadora de correção monetária: IPCA, IGP-M, INPC",
     "inf.description":
       "Correção monetária mês a mês pelo IPCA, IGP-M, INPC, IPCA-E, IGP-DI, IPC-Fipe e INCC, e também pelo CPI dos EUA, HICP do euro e INPC do México.",
@@ -171,6 +189,15 @@ extend({
     "curname.peso-mx": "peso mexicano",
   },
   es: {
+    "inf.idx.title": "Calculadora de inflación {name}",
+    "inf.idx.summary": "Ajusta un monto por el {name} entre dos meses cualesquiera, con la tasa de cada mes y el acumulado.",
+    "inf.idx.description": "Ajusta montos por el {name} mes a mes, con la tasa de cada mes. {name} en 12 meses: {y12}; en {month}: {m1}.",
+    "inf.stats.title": "{name} en cifras",
+    "inf.stats.last": "Último mes publicado",
+    "inf.stats.ytd": "En el año ({year})",
+    "inf.stats.y12": "En 12 meses",
+    "inf.stats.note": "Acumulado a partir de las tasas mensuales publicadas por {publisher}.",
+    "inf.others": "Otros índices",
     "inf.title": "Calculadora de inflación: INPC, IPCA, CPI y más",
     "inf.description":
       "Ajusta montos por inflación mes a mes: INPC de México, CPI de EE. UU., HICP del euro e IPCA, IGP-M, INPC, IPC-Fipe e INCC de Brasil.",

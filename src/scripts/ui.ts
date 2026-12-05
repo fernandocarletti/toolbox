@@ -83,7 +83,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeB
 function syncTitle() {
   const d = document.documentElement;
   if (!d.dataset.titleKey) return;
-  const title = t(d.dataset.titleKey);
+  const title = t(d.dataset.titleKey, d.dataset.titleParams ? JSON.parse(d.dataset.titleParams) : undefined);
   document.title = d.dataset.titleSuffix ? `${title} · toolbox` : title;
 }
 // Links entre páginas: o HTML traz os links no idioma em que a página foi gerada (é o que os

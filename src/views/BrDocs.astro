@@ -2,10 +2,13 @@
 import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
+import Tabs from "../components/Tabs.astro";
 import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
 import "../i18n/br-docs";
 
-const { lang = "en" } = Astro.props as { lang?: Locale };
+// Duas páginas (/cpf-cnpj/validate/ e /cpf-cnpj/generate/): cada uma com o seu título e só o seu cartão.
+export type DocMode = "validate" | "generate";
+const { lang = "en", mode } = Astro.props as { lang?: Locale; mode: DocMode };
 setBuildLocale(lang);
 const T = (key: string, params?: Record<string, string>) => ({
   "data-t": key,
@@ -13,10 +16,18 @@ const T = (key: string, params?: Record<string, string>) => ({
 });
 ---
 
-<Base titleKey="doc.title" descriptionKey="doc.description" category="dev" wide sharePt>
-  <ToolHeader icon="id-badge-2" titleKey="doc.title" summaryKey="doc.summary" />
+<Base titleKey={`doc.${mode}.title`} descriptionKey={`doc.${mode}.description`} category="dev" sharePt>
+  <ToolHeader icon="id-badge-2" titleKey={`doc.${mode}.title`} summaryKey={`doc.${mode}.description`}>
+    <Tabs
+      id="doc-tabs"
+      labelKey="tool.cpf-cnpj.name"
+      current={mode}
+      items={(["validate", "generate"] as const).map((m) => ({ value: m, labelKey: `doc.${m}`, href: `/cpf-cnpj/${m}/`, icon: m === "validate" ? "circle-check" : "wand" }))}
+    />
+  </ToolHeader>
 
   <div class="layout">
+    {mode === "validate" && (
     <section class="card validate">
       <h2 {...T("doc.validate")}>{t("doc.validate")}</h2>
       <div class="field">
@@ -27,7 +38,9 @@ const T = (key: string, params?: Record<string, string>) => ({
       <p id="tally" class="tally" hidden></p>
       <ul id="checks" class="checks" aria-live="polite"></ul>
     </section>
+    )}
 
+    {mode === "generate" && (
     <section class="card generate">
       <h2 {...T("doc.generate")}>{t("doc.generate")}</h2>
       <div class="tabs tabs-line" role="tablist" aria-label={t("doc.generate")} data-t-attr="aria-label:doc.generate">
@@ -60,6 +73,7 @@ const T = (key: string, params?: Record<string, string>) => ({
       <ol id="out" class="out"></ol>
       <p class="note note-info small" {...T("doc.gen.note")}>{t("doc.gen.note")}</p>
     </section>
+    )}
   </div>
 
   <details class="card about">
@@ -81,8 +95,9 @@ const T = (key: string, params?: Record<string, string>) => ({
   // para o armazenamento. A URL guarda só as opções do gerador.
   type Gen = "cpf" | "cnpj" | "cnpj-alpha";
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>("input");
-  const countIn = $<HTMLInputElement>("count");
+  // cada página tem só uma das partes: o que não está na página fica de fora
+  const input = $<HTMLTextAreaElement>("input") as HTMLTextAreaElement | null;
+  const countIn = $<HTMLInputElement>("count") as HTMLInputElement | null;
   const regionSel = $<HTMLSelectElement>("region");
   const branchIn = $<HTMLInputElement>("branch");
   const fmtBox = $<HTMLInputElement>("formatted");
@@ -90,7 +105,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   let list: string[] = [];
   const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
-  for (const [k, states] of Object.entries(CPF_REGIONS)) regionSel.append(new Option(`${k} · ${states.join(", ")}`, k));
+  if (regionSel) for (const [k, states] of Object.entries(CPF_REGIONS)) regionSel.append(new Option(`${k} · ${states.join(", ")}`, k));
 
   // ---------------------------------------------------------------- validar
   function details(c: Check): string {
@@ -102,6 +117,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     return "";
   }
   function validate() {
+    if (!input) return;
     const lines = input.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 500);
     const checks = lines.map(check);
     $("checks").innerHTML = checks
@@ -133,7 +149,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     tally.classList.toggle("has-bad", bad > 0);
   }
   let fixes: string[] = [];
-  $("checks").addEventListener("click", (e) => {
+  $("checks")?.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fix]");
     if (b) void copyText(fixes[Number(b.dataset.fix)]);
   });
@@ -147,6 +163,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     regenerate();
   }
   function regenerate() {
+    if (!countIn) return;
     const n = Math.max(1, Math.min(1000, Number(countIn.value) || 1));
     const region = regionSel.value === "" ? undefined : Number(regionSel.value);
     // ordem: 4 caracteres; no numérico só dígitos
@@ -159,6 +176,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   }
   const show = (v: string) => (fmtBox.checked ? (v.length === 11 ? formatCpf(v) : formatCnpj(v)) : v);
   function render() {
+    if (!countIn) return;
     $("out").innerHTML = list
       .map((v, i) => `<li><code>${esc(show(v))}</code><button type="button" class="btn btn-sm btn-ghost btn-icon" data-i="${i}" aria-label="${esc(t("btn.copy"))}">${icons.copy}</button></li>`)
       .join("");
@@ -167,7 +185,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   function syncUrl() {
     const p = new URLSearchParams();
     if (gen !== "cpf") p.set("t", gen);
-    if (countIn.value !== "5") p.set("n", countIn.value);
+    if (countIn!.value !== "5") p.set("n", countIn!.value);
     if (gen === "cpf" && regionSel.value !== "") p.set("r", regionSel.value);
     if (gen !== "cpf" && branchIn.value.toUpperCase() !== "0001") p.set("b", branchIn.value.toUpperCase());
     if (!fmtBox.checked) p.set("plain", "1");
@@ -176,35 +194,35 @@ const T = (key: string, params?: Record<string, string>) => ({
   }
 
   // ---------------------------------------------------------------- eventos
-  input.addEventListener("input", validate);
-  document.querySelectorAll<HTMLElement>("[data-gen]").forEach((b) => b.addEventListener("click", () => setGen(b.dataset.gen as Gen)));
-  for (const el of [countIn, branchIn]) el.addEventListener("input", regenerate);
-  regionSel.addEventListener("change", regenerate);
-  fmtBox.addEventListener("change", render);
-  $("regen").addEventListener("click", regenerate);
-  $("copy-all").addEventListener("click", () => void copyText(list.map(show).join("\n")));
-  $("out").addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
-    if (b) void copyText(show(list[Number(b.dataset.i)]));
-  });
+  input?.addEventListener("input", validate);
   onLocaleChange(() => {
-    regionSel.options[0].textContent = t("doc.region.any");
+    if (regionSel) regionSel.options[0].textContent = t("doc.region.any");
     validate();
     render();
   });
-
-  const q = new URLSearchParams(location.search);
-  if (q.get("n")) countIn.value = q.get("n")!;
-  if (q.get("r") && q.get("r")! in CPF_REGIONS) regionSel.value = q.get("r")!;
-  if (q.get("b")) branchIn.value = q.get("b")!;
-  fmtBox.checked = q.get("plain") !== "1";
-  const t0 = (["cpf", "cnpj", "cnpj-alpha"] as const).find((g) => g === q.get("t")) ?? "cpf";
-  setGen(t0);
+  if (countIn) {
+    document.querySelectorAll<HTMLElement>("[data-gen]").forEach((b) => b.addEventListener("click", () => setGen(b.dataset.gen as Gen)));
+    for (const el of [countIn, branchIn]) el.addEventListener("input", regenerate);
+    regionSel.addEventListener("change", regenerate);
+    fmtBox.addEventListener("change", render);
+    $("regen").addEventListener("click", regenerate);
+    $("copy-all").addEventListener("click", () => void copyText(list.map(show).join("\n")));
+    $("out").addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
+      if (b) void copyText(show(list[Number(b.dataset.i)]));
+    });
+    const q = new URLSearchParams(location.search);
+    if (q.get("n")) countIn.value = q.get("n")!;
+    if (q.get("r") && q.get("r")! in CPF_REGIONS) regionSel.value = q.get("r")!;
+    if (q.get("b")) branchIn.value = q.get("b")!;
+    fmtBox.checked = q.get("plain") !== "1";
+    const t0 = (["cpf", "cnpj", "cnpj-alpha"] as const).find((g) => g === q.get("t")) ?? "cpf";
+    setGen(t0);
+  }
 </script>
 
 <style>
   .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   .validate, .generate { display: grid; gap: 14px; }
   h2 { margin: 0; font-size: 1.0625rem; }
   textarea { font-family: var(--mono); font-size: 0.9375rem; resize: vertical; }

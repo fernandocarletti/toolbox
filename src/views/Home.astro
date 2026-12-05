@@ -80,6 +80,7 @@ const T = (key: string) => ({ "data-t": key });
 </Base>
 
 <script>
+  import { indexBySlug } from "../lib/indices";
   import { getLocale, onLocaleChange, t } from "../i18n";
   import { search, type SearchItem } from "../lib/search";
   import "../i18n/common";
@@ -183,6 +184,7 @@ const T = (key: string) => ({ "data-t": key });
       // nome curto da ferramenta pelo link (o título da página é longo, feito para buscadores)
       const shortName = (href: string): string | null => {
         const [tool, sub] = href.split("/").filter(Boolean);
+        if (tool === "inflation" && sub) return indexBySlug(sub)?.name ?? null;
         const key = tool === "converters" && sub ? `conv.${sub}.name` : tool === "date-time" && sub ? `dt.${sub}.name` : `tool.${tool}.name`;
         const name = t(key);
         return name === key ? null : name;

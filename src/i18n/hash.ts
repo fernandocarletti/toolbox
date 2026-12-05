@@ -3,7 +3,6 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "tool.hash.name": "Hash generator",
     "tool.hash.description": "MD5, SHA-1, SHA-256, SHA-3, BLAKE3, CRC32 and more for text or files, with HMAC and checksum verification.",
     "hash.shortcut.text": "Hash text",
     "hash.shortcut.file": "File checksum",
@@ -39,7 +38,6 @@ extend({
       "Everything is calculated on this device (the @noble/hashes library, plus CRC32); text and files never leave the page, and the link carries only the output format.|Text is hashed as UTF-8 bytes, exactly as typed, including line breaks and trailing spaces.|To verify a download, paste the hash the site publishes: hex (with or without spaces or colons) or Base64. The algorithm is detected by length and value.|Passwords need a slow hash with a salt (bcrypt, scrypt, Argon2), not any of these.|Keccak-256 is the one Ethereum uses; it differs from SHA3-256 only in padding.",
   },
   pt: {
-    "tool.hash.name": "Gerador de hash",
     "tool.hash.description": "MD5, SHA-1, SHA-256, SHA-3, BLAKE3, CRC32 e outros de texto ou arquivos, com HMAC e conferência de checksum.",
     "hash.shortcut.text": "Hash de texto",
     "hash.shortcut.file": "Checksum de arquivo",
@@ -75,7 +73,6 @@ extend({
       "Tudo é calculado neste aparelho (biblioteca @noble/hashes, mais o CRC32); texto e arquivos nunca saem da página, e o link guarda só o formato da saída.|O texto vira bytes UTF-8 exatamente como digitado, com quebras de linha e espaços no fim.|Para conferir um download, cole o hash que o site publica: hex (com ou sem espaços ou dois-pontos) ou Base64. O algoritmo é reconhecido pelo tamanho e pelo valor.|Senhas precisam de um hash lento com sal (bcrypt, scrypt, Argon2), não de nenhum destes.|O Keccak-256 é o do Ethereum; difere do SHA3-256 só no preenchimento.",
   },
   es: {
-    "tool.hash.name": "Generador de hash",
     "tool.hash.description": "MD5, SHA-1, SHA-256, SHA-3, BLAKE3, CRC32 y más de texto o archivos, con HMAC y verificación de checksum.",
     "hash.shortcut.text": "Hash de texto",
     "hash.shortcut.file": "Checksum de archivo",

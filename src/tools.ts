@@ -73,7 +73,7 @@ const inflationShortcuts: Shortcut[] = indices.map((i) => {
     hintKey: "shortcut.inflation.hint",
     hintParams: { country: c.countryKey },
     shortLabel: i.name,
-    href: `/inflation/?i=${i.slug}`,
+    href: `/inflation/${i.slug}/`,
     keywords: [
       i.name,
       i.fullName,
@@ -214,8 +214,8 @@ export const tools: Tool[] = [
     category: "dev",
     icon: "id-badge-2",
     shortcuts: [
-      { key: "validate", href: "/cpf-cnpj/" },
-      { key: "generate", href: "/cpf-cnpj/" },
+      { key: "validate", href: "/cpf-cnpj/validate/" },
+      { key: "generate", href: "/cpf-cnpj/generate/" },
     ].map((s) => ({
       labelKey: `doc.shortcut.${s.key}`,
       href: s.href,
@@ -258,5 +258,6 @@ export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;
 export function toolHref(slug: string): string {
   if (slug === "converters") return `/converters/${DEFAULT_CONVERTER}/`;
   if (slug === "date-time") return `/date-time/${DEFAULT_DATE_TOOL}/`;
+  if (slug === "cpf-cnpj") return "/cpf-cnpj/validate/";
   return `/${slug}/`;
 }

@@ -3,10 +3,23 @@ import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
 import ResultBar from "../components/ResultBar.astro";
-import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import { getLocale, setBuildLocale, t, tag, tList, type Locale } from "../i18n";
+import { formatMonth } from "../i18n/format";
 import "../i18n/fixed-income";
+import rates from "../../data/rates.json";
 
 const { lang = "en" } = Astro.props as { lang?: Locale };
+// taxas de hoje no HTML (os buscadores e quem abre a página veem sem esperar o script)
+const ratePct = (v: number) => `${new Intl.NumberFormat(tag(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}%`;
+const buildDate = (iso: string) =>
+  new Intl.DateTimeFormat(tag(lang), { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${iso}T00:00:00Z`));
+const today = [
+  { key: "fi.today.cdi", value: rates.cdi.rate },
+  { key: "fi.today.selic", value: rates.selicTarget.rate },
+  { key: "fi.today.ipca12", value: rates.ipca12.rate },
+  { key: "fi.today.ipca10", value: rates.ipcaAvg10.rate },
+];
+const todayNote = { date: buildDate(rates.cdi.date), month: formatMonth(rates.ipca12.until, lang) };
 setBuildLocale(lang);
 const T = (key: string, params?: Record<string, string>) => ({
   "data-t": key,
@@ -107,6 +120,19 @@ const units = ["d", "m", "y"];
         <p class="muted small" {...T("fi.be.hint")}>{t("fi.be.hint")}</p>
       </div>
 
+      <section class="card today">
+        <h2 {...T("fi.today.title")}>{t("fi.today.title")}</h2>
+        <dl class="today-grid">
+          {today.map((x) => (
+            <div>
+              <dt {...T(x.key)}>{t(x.key)}</dt>
+              <dd class="num" data-rate={x.value}>{ratePct(x.value)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="muted small" id="today-note">{t("fi.today.note", todayNote)}</p>
+      </section>
+
       <details class="card about">
         <summary><Icon name="info-circle" size={18} /> <span {...T("fi.about.title")}>{t("fi.about.title")}</span></summary>
         <ul data-list="fi.about.items">
@@ -119,7 +145,7 @@ const units = ["d", "m", "y"];
   <ResultBar goKey="fi.bar.go" />
 
   <Fragment slot="footer">
-    <p><span {...T("fi.footer.source")}>{t("fi.footer.source")}</span> <span id="source-date"></span></p>
+    <p><span {...T("fi.footer.source")}>{t("fi.footer.source")}</span> <span id="source-date">{buildDate(rates.cdi.date)}</span></p>
     <p {...T("fi.footer")}>{t("fi.footer")}</p>
   </Fragment>
 </Base>
@@ -454,6 +480,9 @@ const units = ["d", "m", "y"];
       ipca12: `${fmt.pct.format(rates.ipca12.rate)}%`,
     });
     $("source-date").textContent = fmtDate(rates.cdi.date);
+    // taxas de hoje: o HTML vem formatado no idioma do build; aqui, no idioma da tela
+    for (const el of document.querySelectorAll<HTMLElement>("[data-rate]")) el.textContent = `${fmt.pct.format(Number(el.dataset.rate))}%`;
+    $("today-note").textContent = t("fi.today.note", { date: fmtDate(rates.cdi.date), month: formatMonth(rates.ipca12.until) });
   }
 
   onLocaleChange(() => {
@@ -479,6 +508,11 @@ const units = ["d", "m", "y"];
 </script>
 
 <style>
+  .today h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 20px; margin: 0 0 10px; }
+  .today-grid dt { font-size: 0.8125rem; color: var(--muted); }
+  .today-grid dd { margin: 2px 0 0; font-size: 1.25rem; font-weight: 650; }
+  .today p { margin: 0; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (min-width: 1000px) {
     .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }

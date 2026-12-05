@@ -3,6 +3,7 @@
 // sitemap. Sem dependências de Astro, para testar.
 import { converters } from "./converters/registry";
 import { dateTools } from "./datetime/tools";
+import { indices } from "./indices";
 
 export const SEO_LOCALES = ["pt", "es"] as const;
 export type SeoLocale = (typeof SEO_LOCALES)[number];
@@ -53,6 +54,8 @@ export const OG_LOCALE = { en: "en_US", pt: "pt_BR", es: "es_MX" } as const;
 export function ogImageName(path: string): string {
   const n = neutralPath(path);
   if (!pagePaths().includes(n) || n === "/") return "home";
+  if (n.startsWith("/inflation/")) return "inflation"; // os índices usam a imagem da inflação
+  if (n.startsWith("/cpf-cnpj/")) return "cpf-cnpj";
   return n.replace(/^\/|\/$/g, "").replace(/\//g, "-");
 }
 
@@ -61,6 +64,7 @@ export function pagePaths(): string[] {
   return [
     "/",
     "/inflation/",
+    ...indices.map((i) => `/inflation/${i.slug}/`),
     "/mortgage/",
     "/fixed-income/",
     "/rent-or-buy/",
@@ -68,7 +72,8 @@ export function pagePaths(): string[] {
     "/cron/",
     "/hash/",
     "/uuid/",
-    "/cpf-cnpj/",
+    "/cpf-cnpj/validate/",
+    "/cpf-cnpj/generate/",
     "/subnets/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),

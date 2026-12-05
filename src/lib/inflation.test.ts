@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { indexBySlug, indices } from "./indices";
-import { byYear, correct as correctIn, currencies, currencyAt, InflationError, parseAmount, type Month, type Series } from "./inflation";
+import { byYear, correct as correctIn, currencies, currencyAt, InflationError, parseAmount, recentStats, type Month, type Series } from "./inflation";
 import { loadSeries } from "./series";
 
 const all: Record<string, Series> = {};
@@ -252,4 +252,19 @@ it("erros têm código e parâmetros", () => {
     expect((e as InflationError).code).toBe("seriesStarts");
     expect((e as InflationError).params).toEqual({ month: "1980-01" });
   }
+});
+
+describe("números recentes (página de cada índice)", () => {
+  it("último mês, acumulado no ano e em 12 meses", () => {
+    const s: Series = [
+      ["2025-11", 1],
+      ...Array.from({ length: 11 }, (_, k) => [`2026-${String(k + 1).padStart(2, "0")}`, 1] as const),
+    ];
+    const r = recentStats(s);
+    expect(r.last).toBe("2026-11");
+    expect(r.lastRate).toBe(1);
+    expect(r.ytd).toBeCloseTo((1.01 ** 11 - 1) * 100, 10);
+    expect(r.y12).toBeCloseTo((1.01 ** 12 - 1) * 100, 10);
+    expect(recentStats([["2026-01", 0.5]]).y12).toBeNull();
+  });
 });

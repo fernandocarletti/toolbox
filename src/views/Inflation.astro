@@ -3,15 +3,19 @@ import Base from "../layouts/Base.astro";
 import Picker from "../components/Picker.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
-import { DEFAULT_INDEX, currencyInfo, groupOf, indices } from "../lib/indices";
-import { currencies, prevMonth } from "../lib/inflation";
-import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import { DEFAULT_INDEX, currencyInfo, groupOf, indexBySlug, indices } from "../lib/indices";
+import { currencies, prevMonth, recentStats } from "../lib/inflation";
+import { pageHref } from "../lib/seo";
+import { getLocale, setBuildLocale, t, tag, tList, type Locale } from "../i18n";
 import { formatMonth, monthsShort } from "../i18n/format";
 import "../i18n/inflation";
 import "../i18n/indices";
 
-const { lang = "en" } = Astro.props as { lang?: Locale };
+// Sem `slug`: a página geral (/inflation/, calculadora com o IPCA e a tabela comparativa).
+// Com `slug`: a página de um índice (/inflation/ipca/…), com título, números e texto só dele.
+const { lang = "en", slug } = Astro.props as { lang?: Locale; slug?: string };
 setBuildLocale(lang);
+const current = indexBySlug(slug ?? DEFAULT_INDEX)!;
 
 // Só no build (não vai para o bundle): ano mais recente presente em qualquer série.
 const data = import.meta.glob<{ months: [string, number][] }>("../../data/indices/*.json", {
@@ -32,6 +36,14 @@ const firstYear = Math.min(
 const years: number[] = [];
 for (let y = lastYear; y >= firstYear; y--) years.push(y);
 const months = monthsShort(getLocale());
+// números recentes do índice da página (só no build; o navegador reformata no idioma da tela)
+const stats = recentStats(data[`../../data/indices/${current.slug}.json`].months);
+const pctFmt = new Intl.NumberFormat(tag(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (v: number) => `${pctFmt.format(v)}%`;
+const titleParams = slug ? { name: current.name } : undefined;
+const descParams = slug
+  ? { name: current.name, y12: stats.y12 === null ? "—" : pct(stats.y12), month: formatMonth(stats.last, lang), m1: pct(stats.lastRate) }
+  : undefined;
 // O HTML sai em inglês; data-t / data-t-params deixam o navegador traduzir.
 const T = (key: string, params?: Record<string, string>) => ({
   "data-t": key,
@@ -39,16 +51,28 @@ const T = (key: string, params?: Record<string, string>) => ({
 });
 ---
 
-<Base titleKey="inf.title" descriptionKey="inf.description" category="fin">
-  <ToolHeader icon="trending-up" titleKey="inf.title" summaryKey="inf.summary" />
+<Base
+  titleKey={slug ? "inf.idx.title" : "inf.title"}
+  descriptionKey={slug ? "inf.idx.description" : "inf.description"}
+  titleParams={titleParams}
+  descriptionParams={descParams}
+  category="fin"
+>
+  <ToolHeader
+    icon="trending-up"
+    titleKey={slug ? "inf.idx.title" : "inf.title"}
+    summaryKey={slug ? "inf.idx.summary" : "inf.summary"}
+    titleParams={titleParams}
+    summaryParams={titleParams}
+  />
 
-  <form id="form" class="card form" novalidate>
+  <form id="form" class="card form" novalidate data-index={current.slug} data-page={slug ? "index" : "hub"}>
     <div class="field index">
       <label id="index-label" {...T("inf.index")}>{t("inf.index")}</label>
       <Picker
         id="index"
         labelId="index-label"
-        value={DEFAULT_INDEX}
+        value={current.slug}
         options={indices.map((i) => {
           const g = groupOf(i);
           return {
@@ -117,8 +141,36 @@ const T = (key: string, params?: Record<string, string>) => ({
     </div>
 
     {
-      indices.map((i) => (
-        <article class="about card" data-index={i.slug} hidden={i.slug !== DEFAULT_INDEX}>
+      slug && (
+        <section class="card recent">
+          <h2 {...T("inf.stats.title", { name: current.name })}>{t("inf.stats.title", { name: current.name })}</h2>
+          <dl class="recent-stats">
+            <div>
+              <dt {...T("inf.stats.last")}>{t("inf.stats.last")}</dt>
+              <dd>
+                <span class="num pct" data-pct={stats.lastRate}>{pct(stats.lastRate)}</span>
+                <span class="muted month-label" data-month={stats.last}>{formatMonth(stats.last, lang)}</span>
+              </dd>
+            </div>
+            <div>
+              <dt {...T("inf.stats.ytd", { year: stats.last.slice(0, 4) })}>{t("inf.stats.ytd", { year: stats.last.slice(0, 4) })}</dt>
+              <dd><span class="num pct" data-pct={stats.ytd}>{pct(stats.ytd)}</span></dd>
+            </div>
+            {stats.y12 !== null && (
+              <div>
+                <dt {...T("inf.stats.y12")}>{t("inf.stats.y12")}</dt>
+                <dd><span class="num pct" data-pct={stats.y12}>{pct(stats.y12)}</span></dd>
+              </div>
+            )}
+          </dl>
+          <p class="muted small" {...T("inf.stats.note", { publisher: current.publisher })}>{t("inf.stats.note", { publisher: current.publisher })}</p>
+        </section>
+      )
+    }
+
+    {
+      indices.filter((i) => i.slug === slug).map((i) => (
+        <article class="about card" data-index={i.slug}>
           <div class="about-head">
             <span class="about-icon">
               <Icon name="info-circle" size={20} />
@@ -182,43 +234,64 @@ const T = (key: string, params?: Record<string, string>) => ({
     <p id="estimated-note" class="muted small" hidden></p>
   </section>
 
-  <section class="compare">
-    <h2 class="section-title" {...T("inf.compare.title")}>{t("inf.compare.title")}</h2>
-    <p class="muted" {...T("inf.compare.lede")}>{t("inf.compare.lede")}</p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th {...T("inf.compare.index")}>{t("inf.compare.index")}</th>
-            <th {...T("inf.compare.purpose")}>{t("inf.compare.purpose")}</th>
-            <th {...T("inf.compare.coverage")}>{t("inf.compare.coverage")}</th>
-            <th {...T("inf.compare.since")}>{t("inf.compare.since")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {
-            indices.map((i) => (
-              <tr>
-                <td>
-                  <a href={`?i=${i.slug}`} data-pick={i.slug}>
-                    {i.name}
-                  </a>
-                  <span class="muted small">
-                    {i.publisher} · {currencyInfo[i.currency].code}
-                  </span>
-                </td>
-                <td {...T(`idx.${i.slug}.description`)}>{t(`idx.${i.slug}.description`)}</td>
-                <td {...T(`idx.${i.slug}.coverage`)}>{t(`idx.${i.slug}.coverage`)}</td>
-                <td class="num month-label" data-month={startOf(i.slug, i.convention)}>
-                  {formatMonth(startOf(i.slug, i.convention), getLocale())}
-                </td>
-              </tr>
-            ))
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
+  {
+    slug && (
+      <nav class="others" aria-label={t("inf.others")} data-t-attr="aria-label:inf.others">
+        <h2 class="section-title" {...T("inf.others")}>{t("inf.others")}</h2>
+        <ul>
+          {indices
+            .filter((i) => i.slug !== slug)
+            .map((i) => (
+              <li>
+                <a href={pageHref(`/inflation/${i.slug}/`, lang)}>{i.name}</a>
+              </li>
+            ))}
+        </ul>
+      </nav>
+    )
+  }
+
+  {
+    !slug && (
+    <section class="compare">
+      <h2 class="section-title" {...T("inf.compare.title")}>{t("inf.compare.title")}</h2>
+      <p class="muted" {...T("inf.compare.lede")}>{t("inf.compare.lede")}</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th {...T("inf.compare.index")}>{t("inf.compare.index")}</th>
+              <th {...T("inf.compare.purpose")}>{t("inf.compare.purpose")}</th>
+              <th {...T("inf.compare.coverage")}>{t("inf.compare.coverage")}</th>
+              <th {...T("inf.compare.since")}>{t("inf.compare.since")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              indices.map((i) => (
+                <tr>
+                  <td>
+                    <a href={pageHref(`/inflation/${i.slug}/`, lang)}>
+                      {i.name}
+                    </a>
+                    <span class="muted small">
+                      {i.publisher} · {currencyInfo[i.currency].code}
+                    </span>
+                  </td>
+                  <td {...T(`idx.${i.slug}.description`)}>{t(`idx.${i.slug}.description`)}</td>
+                  <td {...T(`idx.${i.slug}.coverage`)}>{t(`idx.${i.slug}.coverage`)}</td>
+                  <td class="num month-label" data-month={startOf(i.slug, i.convention)}>
+                    {formatMonth(startOf(i.slug, i.convention), getLocale())}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    )
+  }
 
   <Fragment slot="footer">
     <p><span {...T("inf.footer.selected")}>{t("inf.footer.selected")}</span> <span id="source">—</span>.</p>
@@ -230,15 +303,26 @@ const T = (key: string, params?: Record<string, string>) => ({
 <script>
   import { byYear, correct, currencyAt, InflationError, parseAmount, prevMonth, type Currency, type Month, type Series } from "../lib/inflation";
   import { DEFAULT_INDEX, indexBySlug, type IndexInfo } from "../lib/indices";
+  import { pageHref } from "../lib/seo";
   import { loadSeries } from "../lib/series";
   import { copyText } from "../scripts/ui";
   import { track } from "../scripts/track";
-  import { onLocaleChange, t, tList } from "../i18n";
+  import { getLocale, onLocaleChange, t, tList } from "../i18n";
   import { decimalSep, formatMonth, monthsShort, nf } from "../i18n/format";
   import "../i18n/inflation";
   import "../i18n/indices";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>("form");
+  // Link antigo (/inflation/?i=igp-m…) na página geral: vai para a página do índice, com o resto da URL.
+  {
+    const q0 = new URLSearchParams(location.search);
+    const legacy = q0.get("i");
+    if (form.dataset.page === "hub" && legacy && legacy !== DEFAULT_INDEX && indexBySlug(legacy)) {
+      q0.delete("i");
+      location.replace(`/inflation/${legacy}/${q0.size ? `?${q0}` : ""}`);
+    }
+  }
   const value = $<HTMLInputElement>("value");
   const picker = $<HTMLElement & { value: string }>("index");
   const sel = {
@@ -268,7 +352,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     sel[k][0].value = m.slice(5, 7);
   };
 
-  let idx: IndexInfo = indexBySlug(DEFAULT_INDEX)!;
+  let idx: IndexInfo = indexBySlug(form.dataset.index!) ?? indexBySlug(DEFAULT_INDEX)!;
   let series: Series | null = null;
   let estimated: ReadonlySet<Month> = new Set();
   let lastMonth: Month | null = null;
@@ -287,6 +371,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     const names = monthsShort();
     for (const k of ["from", "to"] as const) [...sel[k][0].options].forEach((o, n) => (o.textContent = names[n]));
     for (const el of document.querySelectorAll<HTMLElement>(".month-label")) el.textContent = formatMonth(el.dataset.month!);
+    for (const el of document.querySelectorAll<HTMLElement>("[data-pct]")) el.textContent = `${fmt.pct.format(Number(el.dataset.pct))}%`;
     for (const ul of document.querySelectorAll<HTMLElement>("[data-uses]")) {
       ul.replaceChildren(
         ...tList(ul.dataset.uses!).map((u) => {
@@ -305,7 +390,6 @@ const T = (key: string, params?: Record<string, string>) => ({
   async function selectIndex(slug: string, months: "clamp" | "url" | "latest" = "clamp") {
     idx = indexBySlug(slug) ?? indexBySlug(DEFAULT_INDEX)!;
     picker.value = idx.slug;
-    for (const a of document.querySelectorAll<HTMLElement>(".about")) a.hidden = a.dataset.index !== idx.slug;
     $("source").textContent = sourceText(idx);
     const token = ++loading;
     const s = await loadSeries(idx.slug);
@@ -328,7 +412,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     render();
   }
 
-  // Estado inicial: URL (?i=&v=&from=&to=; "de"/"ate" ainda são aceitos) ou padrão (1 no último mês do IPCA).
+  // Estado inicial: índice da página; valor e meses da URL (?v=&from=&to=; "de"/"ate" ainda são aceitos) ou padrão (1 no último mês).
   const q = new URLSearchParams(location.search);
   const isM = (x: string | null) => /^\d{4}-\d{2}$/.test(x ?? "");
   const qFrom = q.get("from") ?? q.get("de");
@@ -399,7 +483,7 @@ const T = (key: string, params?: Record<string, string>) => ({
         }),
       );
 
-      const p = new URLSearchParams({ i: idx.slug, v: String(v), from, to });
+      const p = new URLSearchParams({ v: String(v), from, to });
       history.replaceState(null, "", `?${p}`);
     } catch (e) {
       if (!(e instanceof InflationError)) throw e;
@@ -419,19 +503,12 @@ const T = (key: string, params?: Record<string, string>) => ({
   }
 
   $("form").addEventListener("input", render);
+  // Outro índice: cada um tem a sua página (/inflation/igp-m/…); vai para ela levando valor e meses.
   picker.addEventListener("change", () => {
+    if (picker.value === idx.slug) return;
     track("option", { key: "index", value: picker.value });
-    void selectIndex(picker.value);
+    location.assign(`${pageHref(`/inflation/${picker.value}/`, getLocale())}${location.search}`);
   });
-  // Links da tabela comparativa: troca o índice sem recarregar e volta ao formulário.
-  for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-pick]")) {
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      track("option", { key: "index", value: a.dataset.pick! });
-      void selectIndex(a.dataset.pick!);
-      $("form").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }
   $("form").addEventListener("submit", (e) => e.preventDefault());
   value.addEventListener("blur", () => {
     const v = parseAmount(value.value, decimalSep());
@@ -445,7 +522,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     localizeStatic();
     render();
   });
-  void selectIndex(q.get("i") ?? DEFAULT_INDEX, fromUrl ? "url" : "latest");
+  void selectIndex(idx.slug, fromUrl ? "url" : "latest");
 </script>
 
 <style>
@@ -499,6 +576,15 @@ const T = (key: string, params?: Record<string, string>) => ({
   #years :global(td) { text-align: right; padding: 6px 4px; border-top: 1px solid var(--border); }
   #years :global(th:first-child), #years :global(td:first-child) { text-align: left; }
 
+  .recent h2 { margin: 0 0 10px; }
+  .recent-stats { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0 0 10px; }
+  .recent-stats dt { font-size: 0.8125rem; color: var(--muted); }
+  .recent-stats dd { margin: 2px 0 0; display: flex; align-items: baseline; gap: 8px; }
+  .recent-stats .num { font-size: 1.375rem; font-weight: 650; }
+  .recent p { margin: 0; }
+  .others ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .others a { display: inline-block; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 500; text-decoration: none; }
+  .others a:hover { border-color: var(--accent-line); background: var(--accent-soft); }
   .compare { margin-top: 12px; }
   .compare p { margin: -2px 0 14px; }
   .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }

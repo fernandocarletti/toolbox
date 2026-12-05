@@ -18,8 +18,11 @@ import { formatMonth } from "./format";
 import { converters } from "../lib/converters/registry";
 import { dateTools } from "../lib/datetime/tools";
 import { CURRENT } from "../lib/payroll";
+import { indices } from "../lib/indices";
+import { recentStats } from "../lib/inflation";
+import { tag } from "./index";
 
-const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const params = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 
 describe("dicionários", () => {
   it("os três idiomas têm as mesmas chaves", () => {
@@ -54,12 +57,23 @@ describe("títulos e descrições para buscadores", () => {
   // datas usam o resumo da sub-página (que também é o texto de abertura)
   const descriptions = [
     "home.description",
-    ...["inf", "mtg", "fi", "rb", "sal", "cron", "hash", "uuid", "doc", "net"].map((p) => `${p}.description`),
+    ...["inf", "mtg", "fi", "rb", "sal", "cron", "hash", "uuid", "net", "doc.validate", "doc.generate"].map((p) => `${p}.description`),
     ...converters.map((c) => `conv.${c.slug}.summary`),
     ...dateTools.map((d) => `dt.${d.slug}.summary`),
   ];
   it("descrições com no máximo 160 caracteres em cada idioma (o Google corta o resto)", () => {
     for (const key of descriptions) for (const l of LOCALES) expect(t(key, undefined, l).length, `${l} ${key}`).toBeLessThanOrEqual(160);
+  });
+  it("página de cada índice: a descrição (com os números do build) cabe em 160 caracteres", () => {
+    const data = import.meta.glob<{ months: [string, number][] }>("../../data/indices/*.json", { eager: true, import: "default" });
+    for (const i of indices) {
+      const s = recentStats(data[`../../data/indices/${i.slug}.json`].months);
+      for (const l of LOCALES) {
+        const pct = (v: number) => `${new Intl.NumberFormat(tag(l), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}%`;
+        const d = t("inf.idx.description", { name: i.name, y12: s.y12 === null ? "—" : pct(s.y12), month: formatMonth(s.last, l), m1: pct(s.lastRate) }, l);
+        expect(d.length, `${l} ${i.slug}: ${d}`).toBeLessThanOrEqual(160);
+      }
+    }
   });
   it("o título do salário traz o ano das tabelas em vigor", () => {
     for (const l of LOCALES) expect(t("sal.title", undefined, l), l).toContain(String(CURRENT.year));

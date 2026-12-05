@@ -5,6 +5,7 @@
 // Este arquivo vai para todas as páginas: fica pequeno. Sem DOM.
 import { converters } from "./converters/registry";
 import { dateTools } from "./datetime/tools";
+import { indices } from "./indices";
 
 /** Eventos aceitos e os campos de cada um (no máximo dois, gravados em blob5 e blob6). */
 export const EVENTS = {
@@ -46,6 +47,8 @@ export const TOOLS = [
 export const SUBS: Record<string, readonly string[]> = {
   converters: converters.map((c) => c.slug),
   "date-time": dateTools.map((d) => d.slug),
+  inflation: indices.map((i) => i.slug),
+  "cpf-cnpj": ["validate", "generate"],
 };
 
 export const DEVICES = ["mobile", "desktop"] as const;

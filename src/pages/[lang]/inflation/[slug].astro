@@ -1,0 +1,12 @@
+---
+import Inflation from "../../../views/Inflation.astro";
+import { indices } from "../../../lib/indices";
+import { SEO_LOCALES } from "../../../lib/seo";
+
+export function getStaticPaths() {
+  return SEO_LOCALES.flatMap((lang) => indices.map((i) => ({ params: { lang, slug: i.slug } })));
+}
+const { lang, slug } = Astro.params as { lang: "pt" | "es"; slug: string };
+---
+
+<Inflation lang={lang} slug={slug} />

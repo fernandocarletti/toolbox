@@ -4,7 +4,6 @@ import { extend } from "./index";
 extend({
   en: {
     "uuid.inspect.default": "Showing the first generated UUID. Paste another one to read it.",
-    "tool.uuid.name": "UUID generator",
     "tool.uuid.description": "Generate UUIDs of every version (v4, v7, v1, v6, v3, v5, v8), read one, and see how they differ.",
     "uuid.shortcut.v4": "UUID v4",
     "uuid.shortcut.v7": "UUID v7",
@@ -93,7 +92,6 @@ extend({
   },
   pt: {
     "uuid.inspect.default": "Mostrando o primeiro UUID gerado. Cole outro para ler.",
-    "tool.uuid.name": "Gerador de UUID",
     "tool.uuid.description": "Gere UUIDs de todas as versões (v4, v7, v1, v6, v3, v5, v8), leia um UUID e veja a diferença entre elas.",
     "uuid.shortcut.v4": "UUID v4",
     "uuid.shortcut.v7": "UUID v7",
@@ -182,7 +180,6 @@ extend({
   },
   es: {
     "uuid.inspect.default": "Mostrando el primer UUID generado. Pega otro para leerlo.",
-    "tool.uuid.name": "Generador de UUID",
     "tool.uuid.description": "Genera UUIDs de todas las versiones (v4, v7, v1, v6, v3, v5, v8), lee un UUID y ve en qué se diferencian.",
     "uuid.shortcut.v4": "UUID v4",
     "uuid.shortcut.v7": "UUID v7",

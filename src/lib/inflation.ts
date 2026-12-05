@@ -215,3 +215,25 @@ export function byYear(rows: Row[]): { year: string; percent: number; rows: Row[
   for (const g of out) g.percent = (g.rows.reduce((f, r) => f * (1 + r.rate / 100), 1) - 1) * 100;
   return out;
 }
+
+/** Números recentes de uma série (para a página de cada índice): último mês, no ano e em 12 meses (%). */
+export interface RecentStats {
+  last: Month;
+  lastRate: number;
+  /** Acumulado de janeiro até o último mês publicado, no ano dele. */
+  ytd: number;
+  /** Acumulado dos 12 últimos meses publicados (null se a série tiver menos de 12). */
+  y12: number | null;
+}
+
+export function recentStats(series: Series): RecentStats {
+  const [last, lastRate] = series[series.length - 1];
+  const acc = (rows: readonly (readonly [Month, number])[]) => (rows.reduce((f, [, r]) => f * (1 + r / 100), 1) - 1) * 100;
+  const year = last.slice(0, 4);
+  return {
+    last,
+    lastRate,
+    ytd: acc(series.filter(([m]) => m.startsWith(year))),
+    y12: series.length >= 12 ? acc(series.slice(-12)) : null,
+  };
+}

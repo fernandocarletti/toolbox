@@ -14,6 +14,9 @@ interface Props {
   /** Chave do título (dicionário); o HTML sai em inglês e o navegador traduz. */
   titleKey: string;
   descriptionKey: string;
+  /** Parâmetros do título e da descrição ({name} etc.). */
+  titleParams?: Record<string, string>;
+  descriptionParams?: Record<string, string>;
   /** Acrescenta " · toolbox" ao título da aba. */
   suffix?: boolean;
   category?: Category;
@@ -29,11 +32,11 @@ interface Props {
   sharePt?: boolean;
 }
 
-const { titleKey, descriptionKey, suffix = true, category, wide = false, noindex = false, sharePt = false } = Astro.props;
+const { titleKey, descriptionKey, titleParams, descriptionParams, suffix = true, category, wide = false, noindex = false, sharePt = false } = Astro.props;
 const htmlClass = [category && `cat-${category}`, wide && "wide"].filter(Boolean).join(" ") || undefined;
-const title = t(titleKey);
+const title = t(titleKey, titleParams);
 const fullTitle = suffix ? `${title} · toolbox` : title;
-const description = t(descriptionKey);
+const description = t(descriptionKey, descriptionParams);
 // Idioma em que esta página foi gerada (a view chamou setBuildLocale). Fora do inglês, é
 // uma versão /pt/ ou /es/ para buscadores: o idioma fica fixo nesta visita.
 const lang = getLocale();
@@ -42,8 +45,8 @@ const alts = noindex ? [] : alternates(Astro.url.pathname, String(Astro.site));
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 // prévia de link: em português nas ferramentas só do Brasil (mesmo na URL neutra)
 const shareLang = sharePt && lang === "en" ? "pt" : lang;
-const shareTitle = shareLang === lang ? fullTitle : `${t(titleKey, undefined, shareLang)}${suffix ? " · toolbox" : ""}`;
-const shareDescription = shareLang === lang ? description : t(descriptionKey, undefined, shareLang);
+const shareTitle = shareLang === lang ? fullTitle : `${t(titleKey, titleParams, shareLang)}${suffix ? " · toolbox" : ""}`;
+const shareDescription = shareLang === lang ? description : t(descriptionKey, descriptionParams, shareLang);
 // rodapé: as ferramentas e esta página nos três idiomas (links que buscadores seguem; no
 // navegador, o clique num idioma troca o idioma na hora, sem recarregar: ui.ts)
 const neutral = noindex ? "/" : neutralPath(Astro.url.pathname);
@@ -60,6 +63,7 @@ const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site
   data-fixed-lang={fixed ? lang : undefined}
   class={htmlClass}
   data-title-key={titleKey}
+  data-title-params={titleParams ? JSON.stringify(titleParams) : undefined}
   data-title-suffix={suffix ? "1" : undefined}
 >
   <head>

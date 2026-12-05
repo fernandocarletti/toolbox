@@ -28,7 +28,7 @@ export type Source =
 export type Convention = "inclusive" | "level";
 
 export interface IndexInfo {
-  slug: string; // nome do arquivo em data/indices/ e valor de ?i= na URL
+  slug: string; // nome do arquivo em data/indices/ e da página /inflation/<slug>/
   name: string;
   /** Nome na lista de escolha, onde o grupo (país) já desambigua. Ex.: "INPC" sob "México". */
   pickerName?: string;

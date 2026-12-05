@@ -1,0 +1,11 @@
+---
+// Duas páginas: /cpf-cnpj/validate/ e /cpf-cnpj/generate/ (/cpf-cnpj/ é um 301 para a primeira).
+import BrDocs, { type DocMode } from "../../views/BrDocs.astro";
+
+export function getStaticPaths() {
+  return (["validate", "generate"] as const).map((mode) => ({ params: { mode } }));
+}
+const { mode } = Astro.params as { mode: DocMode };
+---
+
+<BrDocs lang="en" mode={mode} />

@@ -1,0 +1,12 @@
+---
+// Uma página por índice (/inflation/ipca/, /inflation/igp-m/…), todas com a mesma view.
+import Inflation from "../../views/Inflation.astro";
+import { indices } from "../../lib/indices";
+
+export function getStaticPaths() {
+  return indices.map((i) => ({ params: { slug: i.slug } }));
+}
+const { slug } = Astro.params as { slug: string };
+---
+
+<Inflation lang="en" slug={slug} />
