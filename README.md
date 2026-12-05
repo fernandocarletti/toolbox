@@ -29,6 +29,7 @@ src/lib/payroll.ts     CLT take-home pay: INSS and IRRF tables per year, yearly 
 src/lib/cron/          cron and systemd OnCalendar: parse, describe, next runs, convert
 src/lib/hash/          hashes (via @noble/hashes) and CRC32, HMAC, checksum matching
 src/lib/uuid/          UUID v1–v8, nil, max (RFC 9562): generate, parse, inspect, format
+src/lib/br-docs/       CPF and CNPJ (incl. alphanumeric): validate, format, generate test numbers
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes

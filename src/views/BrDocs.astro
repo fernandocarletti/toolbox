@@ -1,0 +1,250 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/br-docs";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="doc.title" descriptionKey="doc.description" category="dev" wide>
+  <ToolHeader icon="id-badge-2" titleKey="doc.title" summaryKey="doc.summary" />
+
+  <div class="layout">
+    <section class="card validate">
+      <h2 {...T("doc.validate")}>{t("doc.validate")}</h2>
+      <div class="field">
+        <label for="input" class="sr-only" {...T("doc.validate")}>{t("doc.validate")}</label>
+        <textarea id="input" rows="5" spellcheck="false" autocomplete="off" placeholder={t("doc.input.placeholder")} data-t-attr="placeholder:doc.input.placeholder"></textarea>
+        <span class="hint" {...T("doc.input.hint")}>{t("doc.input.hint")}</span>
+      </div>
+      <p id="tally" class="tally" hidden></p>
+      <ul id="checks" class="checks" aria-live="polite"></ul>
+    </section>
+
+    <section class="card generate">
+      <h2 {...T("doc.generate")}>{t("doc.generate")}</h2>
+      <div class="tabs tabs-line" role="tablist" aria-label={t("doc.generate")} data-t-attr="aria-label:doc.generate">
+        <button type="button" role="tab" data-gen="cpf" aria-selected="true">CPF</button>
+        <button type="button" role="tab" data-gen="cnpj" aria-selected="false">CNPJ</button>
+        <button type="button" role="tab" data-gen="cnpj-alpha" aria-selected="false" {...T("doc.gen.alpha")}>{t("doc.gen.alpha")}</button>
+      </div>
+      <div class="row">
+        <div class="field count">
+          <label for="count" {...T("doc.count")}>{t("doc.count")}</label>
+          <input id="count" inputmode="numeric" class="num" value="5" autocomplete="off" />
+        </div>
+        <div class="field" id="region-box">
+          <label for="region" {...T("doc.region")}>{t("doc.region")}</label>
+          <select id="region">
+            <option value="" {...T("doc.region.any")}>{t("doc.region.any")}</option>
+          </select>
+        </div>
+        <div class="field" id="branch-box" hidden>
+          <label for="branch" {...T("doc.branch")}>{t("doc.branch")}</label>
+          <input id="branch" class="num" value="0001" maxlength="4" autocomplete="off" spellcheck="false" />
+          <span class="hint" {...T("doc.branch.hint")}>{t("doc.branch.hint")}</span>
+        </div>
+        <label class="check"><input type="checkbox" id="formatted" checked /> <span {...T("doc.formatted")}>{t("doc.formatted")}</span></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="copy-all" class="btn btn-primary"><Icon name="copy" /> <span {...T("doc.copyAll")}>{t("doc.copyAll")}</span></button>
+        <button type="button" id="regen" class="btn"><Icon name="refresh" /> <span {...T("doc.regen")}>{t("doc.regen")}</span></button>
+      </div>
+      <ol id="out" class="out"></ol>
+      <p class="note note-info small" {...T("doc.gen.note")}>{t("doc.gen.note")}</p>
+    </section>
+  </div>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("doc.about.title")}>{t("doc.about.title")}</span></summary>
+    <ul data-list="doc.about.items">
+      {tList("doc.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+</Base>
+
+<script>
+  import { check, CPF_REGIONS, generateCnpj, generateCpf, formatCnpj, formatCpf, type Check } from "../lib/br-docs/br-docs";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { onLocaleChange, t } from "../i18n";
+  import "../i18n/br-docs";
+
+  // Privacidade: o que se digita para validar (CPFs e CNPJs reais) nunca vai para a URL nem
+  // para o armazenamento. A URL guarda só as opções do gerador.
+  type Gen = "cpf" | "cnpj" | "cnpj-alpha";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>("input");
+  const countIn = $<HTMLInputElement>("count");
+  const regionSel = $<HTMLSelectElement>("region");
+  const branchIn = $<HTMLInputElement>("branch");
+  const fmtBox = $<HTMLInputElement>("formatted");
+  let gen: Gen = "cpf";
+  let list: string[] = [];
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+  for (const [k, states] of Object.entries(CPF_REGIONS)) regionSel.append(new Option(`${k} · ${states.join(", ")}`, k));
+
+  // ---------------------------------------------------------------- validar
+  function details(c: Check): string {
+    if (c.kind === "cpf" && c.region !== undefined) return t("doc.d.region", { n: String(c.region), states: CPF_REGIONS[c.region].join(", ") });
+    if (c.kind === "cnpj" && c.branch) {
+      const which = c.branch === "0001" ? t("doc.d.head") : t("doc.d.branch", { n: c.branch });
+      return c.alphanumeric ? `${which} · ${t("doc.d.alpha")}` : which;
+    }
+    return "";
+  }
+  function validate() {
+    const lines = input.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 500);
+    const checks = lines.map(check);
+    $("checks").innerHTML = checks
+      .map((c, i) => {
+        const kind = c.kind ? `<span class="kind">${c.kind.toUpperCase()}</span>` : "";
+        let why = esc(c.ok ? t("doc.valid") : t("doc.invalid"));
+        if (c.ok) {
+          const d = details(c);
+          if (d) why += ` · ${esc(d)}`;
+        } else if (c.error === "digits" && c.formatted && c.expected) {
+          // número corrigido, com os verificadores certos em destaque e botão de copiar
+          const base = c.formatted.slice(0, -2);
+          why += ` · ${esc(t("doc.err.digits"))} <span class="fix"><code>${esc(base)}<b>${c.expected}</b></code><button type="button" class="btn btn-sm btn-ghost btn-icon" data-fix="${i}" aria-label="${esc(t("btn.copy"))}">${icons.copy}</button></span>`;
+        } else {
+          why += ` · ${esc(t(`doc.err.${c.error}`))}`;
+        }
+        return `<li class="${c.ok ? "ok" : "bad"}">
+          <span class="mark" aria-hidden="true">${c.ok ? icons.check : icons.x}</span>
+          <div><code>${esc(c.formatted ?? lines[i])}</code>${kind}
+          <span class="why">${why}</span></div>
+        </li>`;
+      })
+      .join("");
+    fixes = checks.map((c) => (c.formatted && c.expected ? c.formatted.slice(0, -2) + c.expected : ""));
+    const tally = $("tally");
+    tally.hidden = checks.length < 2;
+    const bad = checks.filter((c) => !c.ok).length;
+    tally.textContent = t("doc.tally", { ok: String(checks.length - bad), bad: String(bad) });
+    tally.classList.toggle("has-bad", bad > 0);
+  }
+  let fixes: string[] = [];
+  $("checks").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fix]");
+    if (b) void copyText(fixes[Number(b.dataset.fix)]);
+  });
+
+  // ---------------------------------------------------------------- gerar
+  function setGen(g: Gen) {
+    gen = g;
+    for (const b of document.querySelectorAll<HTMLElement>("[data-gen]")) b.setAttribute("aria-selected", String(b.dataset.gen === g));
+    $("region-box").hidden = g !== "cpf";
+    $("branch-box").hidden = g === "cpf";
+    regenerate();
+  }
+  function regenerate() {
+    const n = Math.max(1, Math.min(1000, Number(countIn.value) || 1));
+    const region = regionSel.value === "" ? undefined : Number(regionSel.value);
+    // ordem: 4 caracteres; no numérico só dígitos
+    const raw = branchIn.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    const branchOk = gen === "cpf" || (raw.length === 4 && (gen === "cnpj-alpha" || /^\d{4}$/.test(raw)));
+    branchIn.classList.toggle("invalid", !branchOk);
+    const branch = branchOk ? raw : "0001";
+    list = Array.from({ length: n }, () => (gen === "cpf" ? generateCpf(undefined, region) : generateCnpj(undefined, { alphanumeric: gen === "cnpj-alpha", branch })));
+    render();
+  }
+  const show = (v: string) => (fmtBox.checked ? (v.length === 11 ? formatCpf(v) : formatCnpj(v)) : v);
+  function render() {
+    $("out").innerHTML = list
+      .map((v, i) => `<li><code>${esc(show(v))}</code><button type="button" class="btn btn-sm btn-ghost btn-icon" data-i="${i}" aria-label="${esc(t("btn.copy"))}">${icons.copy}</button></li>`)
+      .join("");
+    syncUrl();
+  }
+  function syncUrl() {
+    const p = new URLSearchParams();
+    if (gen !== "cpf") p.set("t", gen);
+    if (countIn.value !== "5") p.set("n", countIn.value);
+    if (gen === "cpf" && regionSel.value !== "") p.set("r", regionSel.value);
+    if (gen !== "cpf" && branchIn.value.toUpperCase() !== "0001") p.set("b", branchIn.value.toUpperCase());
+    if (!fmtBox.checked) p.set("plain", "1");
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- eventos
+  input.addEventListener("input", validate);
+  document.querySelectorAll<HTMLElement>("[data-gen]").forEach((b) => b.addEventListener("click", () => setGen(b.dataset.gen as Gen)));
+  for (const el of [countIn, branchIn]) el.addEventListener("input", regenerate);
+  regionSel.addEventListener("change", regenerate);
+  fmtBox.addEventListener("change", render);
+  $("regen").addEventListener("click", regenerate);
+  $("copy-all").addEventListener("click", () => void copyText(list.map(show).join("\n")));
+  $("out").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
+    if (b) void copyText(show(list[Number(b.dataset.i)]));
+  });
+  onLocaleChange(() => {
+    regionSel.options[0].textContent = t("doc.region.any");
+    validate();
+    render();
+  });
+
+  const q = new URLSearchParams(location.search);
+  if (q.get("n")) countIn.value = q.get("n")!;
+  if (q.get("r") && q.get("r")! in CPF_REGIONS) regionSel.value = q.get("r")!;
+  if (q.get("b")) branchIn.value = q.get("b")!;
+  fmtBox.checked = q.get("plain") !== "1";
+  const t0 = (["cpf", "cnpj", "cnpj-alpha"] as const).find((g) => g === q.get("t")) ?? "cpf";
+  setGen(t0);
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .validate, .generate { display: grid; gap: 14px; }
+  h2 { margin: 0; font-size: 1.0625rem; }
+  textarea { font-family: var(--mono); font-size: 0.9375rem; resize: vertical; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .checks:empty { display: none; }
+  .checks :global(li) { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); }
+  .checks :global(li:first-child) { border-top: 0; }
+  .checks :global(.mark svg) { width: 18px; height: 18px; margin-top: 2px; }
+  .checks :global(li.ok .mark) { color: var(--accent-text); }
+  .checks :global(li.bad .mark) { color: var(--danger); }
+  .checks :global(code) { font-family: var(--mono); font-size: 0.9375rem; word-break: break-all; }
+  .checks :global(.kind) { margin-left: 8px; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--sunken); border: 1px solid var(--border); color: var(--muted); }
+  .checks :global(.why) { display: block; font-size: 0.875rem; color: var(--muted); margin-top: 2px; }
+  .checks :global(li.bad .why) { color: var(--danger); }
+  .checks :global(.fix) { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+  .checks :global(.fix code) { color: var(--text); }
+  .checks :global(.fix b) { color: var(--accent-text); }
+  .checks :global(.fix .btn) { min-height: 28px; width: 28px; margin-block: -4px; }
+  .tally { margin: 0; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tally.has-bad { color: var(--text); }
+  /* topo: a dica da ordem não desalinha os campos; a caixa de seleção desce até o meio do campo */
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .count { width: 110px; }
+  #region-box { flex: 1 1 200px; }
+  #branch-box { width: 160px; }
+  #branch-box .hint { white-space: nowrap; }
+  .check { display: flex; align-items: center; gap: 6px; margin: 28px 0 0; min-height: 42px; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  @media (max-width: 440px) { .check { margin-top: 0; min-height: 0; } }
+  .check input { width: auto; }
+  .actions { display: flex; gap: 8px; }
+  @media (max-width: 520px) { .actions .btn { flex: 1 1 0; padding: 0 10px; } }
+  .out { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); max-height: 360px; overflow: auto; }
+  .out :global(li) { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 6px 3px 12px; border-top: 1px solid var(--border); }
+  .out :global(li:first-child) { border-top: 0; }
+  .out :global(code) { font-family: var(--mono); font-size: 0.9375rem; white-space: nowrap; }
+  .note { margin: 0; }
+  .about { margin-top: 16px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>

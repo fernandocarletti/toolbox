@@ -131,7 +131,7 @@ const versionName = (v: string) => (v === "nil" || v === "max" ? `${v[0].toUpper
   import { format, generate, inspect, NAMESPACES, parse, type Format, type Version } from "../lib/uuid/uuid";
   import { copyText } from "../scripts/ui";
   import { icons } from "../scripts/icons";
-  import { onLocaleChange, t, tList, tag } from "../i18n";
+  import { onLocaleChange, t, tag } from "../i18n";
   import "../i18n/uuid";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -262,8 +262,6 @@ const versionName = (v: string) => (v === "nil" || v === "max" ? `${v[0].toUpper
   );
   onLocaleChange(() => {
     picker.value = version();
-    const ul = document.querySelector<HTMLElement>("[data-list]")!;
-    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
     render();
     inspectInput();
   });

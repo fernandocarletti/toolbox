@@ -193,7 +193,7 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
   import type { Guarantee } from "../lib/rent-or-buy";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
-  import { onLocaleChange, t, tList } from "../i18n";
+  import { onLocaleChange, t } from "../i18n";
   import { decimalSep, formatMonth, nf } from "../i18n/format";
   import "../i18n/rent-or-buy";
 
@@ -479,8 +479,6 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
     fmt = makeFormats();
     sep = decimalSep();
     for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) write(id, x);
-    const ul = document.querySelector<HTMLElement>("[data-list]")!;
-    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
     staticTexts();
     render();
   });

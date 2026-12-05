@@ -104,7 +104,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   import { annual, CURRENT, grossFor, monthly, type Monthly, type Options } from "../lib/payroll";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
-  import { onLocaleChange, t, tList } from "../i18n";
+  import { onLocaleChange, t } from "../i18n";
   import { decimalSep, nf } from "../i18n/format";
   import "../i18n/salary";
 
@@ -288,8 +288,6 @@ const T = (key: string, params?: Record<string, string>) => ({
     sep = decimalSep();
     for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = fmt.money.format(x);
     setMode(mode);
-    const ul = document.querySelector<HTMLElement>("[data-list]")!;
-    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
     render();
   });
 

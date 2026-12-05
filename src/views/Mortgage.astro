@@ -277,7 +277,7 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
   import { formatTable, type TableFormat, type TextTable } from "../lib/table-format";
   import { copyText } from "../scripts/ui";
   import { icons } from "../scripts/icons";
-  import { onLocaleChange, t, tList } from "../i18n";
+  import { onLocaleChange, t } from "../i18n";
   import { decimalSep, formatMonth, nf } from "../i18n/format";
   import "../i18n/mortgage";
 
@@ -944,8 +944,6 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
     $("extras").replaceChildren();
     extras.forEach(extraRow);
     sel("em").value = em;
-    const ul = document.querySelector<HTMLElement>("[data-list]")!;
-    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
     setSystem(system);
     render();
   });

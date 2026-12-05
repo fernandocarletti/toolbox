@@ -66,6 +66,17 @@ export function applyDom(root: ParentNode = document) {
     const p = el.dataset.tParams ? (JSON.parse(el.dataset.tParams) as Params) : undefined;
     el.textContent = t(el.dataset.t!, p);
   }
+  // listas "a|b|c" (data-list="chave") viram um <li> por item
+  for (const el of root.querySelectorAll<HTMLElement>("[data-list]")) {
+    if (!has(el.dataset.list!)) continue;
+    el.replaceChildren(
+      ...tList(el.dataset.list!).map((x) => {
+        const li = document.createElement("li");
+        li.textContent = x;
+        return li;
+      }),
+    );
+  }
   for (const el of root.querySelectorAll<HTMLElement>("[data-t-attr]")) {
     for (const pair of el.dataset.tAttr!.split(";")) {
       const [attr, key] = pair.split(":");

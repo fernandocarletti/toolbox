@@ -43,6 +43,7 @@ export function pagePaths(): string[] {
     "/cron/",
     "/hash/",
     "/uuid/",
+    "/cpf-cnpj/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

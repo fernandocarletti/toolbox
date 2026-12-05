@@ -15,6 +15,7 @@ import "./i18n/salary";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
+import "./i18n/br-docs";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -204,6 +205,20 @@ export const tools: Tool[] = [
       labelKey: `uuid.shortcut.${s.key}`,
       href: s.href,
       keywords: `${allLangs("tool.uuid.name")} uuid guid ulid id identificador identifier random aleatório aleatorio v1 v3 v4 v5 v6 v7 v8 rfc 9562 4122`,
+      featured: true,
+    })),
+  },
+  {
+    slug: "cpf-cnpj",
+    category: "dev",
+    icon: "id-badge-2",
+    shortcuts: [
+      { key: "validate", href: "/cpf-cnpj/" },
+      { key: "generate", href: "/cpf-cnpj/" },
+    ].map((s) => ({
+      labelKey: `doc.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.cpf-cnpj.name")} ${allLangs(`doc.shortcut.${s.key}`)} cpf cnpj validar validador gerar gerador alfanumérico dígito verificador receita federal`,
       featured: true,
     })),
   },

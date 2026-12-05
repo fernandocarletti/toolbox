@@ -117,7 +117,7 @@ const presets = [
   import { localCity, resolveZone, zoneDatalistId, zoneLabel } from "../scripts/zone-input";
   import type { City } from "../lib/datetime/meeting";
   import { copyText } from "../scripts/ui";
-  import { onLocaleChange, t, tList, tag } from "../i18n";
+  import { onLocaleChange, t, tag } from "../i18n";
   import "../i18n/cron";
 
   type Dialect = "cron" | "systemd";
@@ -334,8 +334,6 @@ const presets = [
   onLocaleChange(() => {
     setDialect(dialect, false);
     tzIn.value = zoneLabel(zone);
-    const ul = document.querySelector<HTMLElement>("[data-list]")!;
-    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
     update();
   });
 

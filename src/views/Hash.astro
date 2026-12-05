@@ -85,7 +85,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   import { ALGOS, encode, matches, multiHasher, utf8, type Encoding } from "../lib/hash/hash";
   import { copyText } from "../scripts/ui";
   import { icons } from "../scripts/icons";
-  import { onLocaleChange, t, tList, tag } from "../i18n";
+  import { onLocaleChange, t, tag } from "../i18n";
   import "../i18n/hash";
 
   // Privacidade: o texto e o arquivo nunca vão para a URL nem para o armazenamento; a URL só
@@ -242,8 +242,6 @@ const T = (key: string, params?: Record<string, string>) => ({
     if (b && results[b.dataset.id!]) void copyText(encode(results[b.dataset.id!], encSel.value as Encoding));
   });
   onLocaleChange(() => {
-    const ul = document.querySelector<HTMLElement>("[data-list]")!;
-    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
     if (file) setFile(file);
     else void compute();
   });
