@@ -39,6 +39,7 @@ export function pagePaths(): string[] {
     "/mortgage/",
     "/fixed-income/",
     "/rent-or-buy/",
+    "/salary/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

@@ -1,0 +1,355 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/salary";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="sal.title" descriptionKey="sal.description" category="fin" wide>
+  <ToolHeader icon="cash" titleKey="sal.title" summaryKey="sal.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <div class="tabs tabs-line" role="tablist" aria-label={t("sal.mode")} data-t-attr="aria-label:sal.mode">
+        <button type="button" role="tab" id="mode-gross" data-mode="gross" aria-selected="true" {...T("sal.mode.gross")}>{t("sal.mode.gross")}</button>
+        <button type="button" role="tab" id="mode-net" data-mode="net" aria-selected="false" {...T("sal.mode.net")}>{t("sal.mode.net")}</button>
+      </div>
+      <div class="field">
+        <label for="s" id="s-label" {...T("sal.gross")}>{t("sal.gross")}</label>
+        <input id="s" inputmode="decimal" autocomplete="off" class="num money big" />
+        <span id="s-hint" class="hint"></span>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="d" {...T("sal.dependents")}>{t("sal.dependents")}</label>
+          <input id="d" inputmode="numeric" autocomplete="off" class="num" />
+          <span id="d-hint" class="hint"></span>
+        </div>
+        <div class="field">
+          <label for="a" {...T("sal.alimony")}>{t("sal.alimony")}</label>
+          <input id="a" inputmode="decimal" autocomplete="off" class="num money" />
+        </div>
+        <div class="field">
+          <label for="o" {...T("sal.other")}>{t("sal.other")}</label>
+          <input id="o" inputmode="decimal" autocomplete="off" class="num money" />
+          <span class="hint" {...T("sal.other.hint")}>{t("sal.other.hint")}</span>
+        </div>
+        <div class="field check-field">
+          <label class="check"><input type="checkbox" id="vt" /> <span {...T("sal.transport")}>{t("sal.transport")}</span></label>
+          <span class="hint" {...T("sal.transport.hint")}>{t("sal.transport.hint")}</span>
+        </div>
+      </div>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" id="hero-label">—</p>
+            <p id="hero-value" class="hero-value">—</p>
+            <p id="lead" class="lead-line"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+
+      <div class="card slip">
+        <h2 {...T("sal.slip")}>{t("sal.slip")}</h2>
+        <div id="slip"></div>
+        <p class="muted small" id="slip-note"></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="year" id="year-sec">
+    <div class="card">
+      <h2 {...T("sal.year")}>{t("sal.year")}</h2>
+      <p class="muted small" {...T("sal.year.lede")}>{t("sal.year.lede")}</p>
+      <div class="scroll"><table id="year"></table></div>
+    </div>
+    <div class="card remote">
+      <h2 {...T("sal.remote")}>{t("sal.remote")}</h2>
+      <p class="muted small" {...T("sal.remote.lede")}>{t("sal.remote.lede")}</p>
+      <dl class="remote-grid" id="remote"></dl>
+      <p class="muted small" id="fx-note"></p>
+    </div>
+    <details class="card about">
+      <summary><Icon name="info-circle" size={18} /> <span {...T("sal.about.title")}>{t("sal.about.title")}</span></summary>
+      <ul data-list="sal.about.items">
+        {tList("sal.about.items", getLocale()).map((x) => <li>{x}</li>)}
+      </ul>
+    </details>
+  </section>
+
+  <ResultBar goKey="sal.bar.go" />
+
+  <Fragment slot="footer">
+    <p {...T("sal.footer")}>{t("sal.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { annual, CURRENT, grossFor, monthly, type Monthly, type Options } from "../lib/payroll";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t, tList } from "../i18n";
+  import { decimalSep, nf } from "../i18n/format";
+  import "../i18n/salary";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const DEF = { s: 8000, d: 0, a: 0, o: 0 };
+  let mode: "gross" | "net" = "gross";
+
+  let sep = decimalSep();
+  const num = (s: string) => (s.trim() === "" ? 0 : parseAmount(s, sep));
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      brl0: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      usd: nf({ style: "currency", currency: "USD", maximumFractionDigits: 0 }), // "US$" em pt, "$" em en
+      eur: nf({ style: "currency", currency: "EUR", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      pct: nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      fx: nf({ minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+    };
+  }
+  const brl = (v: number) => fmt.brl.format(v);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const fmtDate = (iso: string) =>
+    new Intl.DateTimeFormat(document.documentElement.lang, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${iso}T00:00:00Z`));
+
+  function setMode(m: "gross" | "net") {
+    mode = m;
+    for (const b of document.querySelectorAll<HTMLElement>("[data-mode]")) b.setAttribute("aria-selected", String(b.dataset.mode === m));
+    const label = $("s-label");
+    label.dataset.t = m === "gross" ? "sal.gross" : "sal.net";
+    label.textContent = t(label.dataset.t);
+  }
+
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const n = (k: string, d: number) => {
+      const x = Number(q.get(k));
+      return q.has(k) && Number.isFinite(x) ? x : d;
+    };
+    setMode(q.get("m") === "net" ? "net" : "gross");
+    inp("s").value = fmt.money.format(n("s", DEF.s));
+    inp("d").value = String(n("d", DEF.d));
+    inp("a").value = n("a", 0) ? fmt.money.format(n("a", 0)) : "";
+    inp("o").value = n("o", 0) ? fmt.money.format(n("o", 0)) : "";
+    inp("vt").checked = q.get("vt") === "1";
+  }
+  function syncUrl(s: number, o: Options) {
+    const p = new URLSearchParams();
+    if (mode === "net") p.set("m", "net");
+    if (s !== DEF.s) p.set("s", String(s));
+    if (o.dependents) p.set("d", String(o.dependents));
+    if (o.alimony) p.set("a", String(o.alimony));
+    if (o.other) p.set("o", String(o.other));
+    if (o.transport) p.set("vt", "1");
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  function fail(msg: string, id: string) {
+    $("error").textContent = msg;
+    $("error").hidden = false;
+    $("hero").classList.add("stale");
+    inp(id).classList.add("invalid");
+    $("mbar-value").textContent = "—";
+  }
+
+  function render() {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    const s = num(inp("s").value);
+    const dep = Number(inp("d").value || 0);
+    const alimony = num(inp("a").value);
+    const other = num(inp("o").value);
+    if (!(s > 0)) return fail(t("sal.err.salary"), "s");
+    if (!Number.isInteger(dep) || dep < 0 || dep > 20) return fail(t("sal.err.dependents"), "d");
+    if (Number.isNaN(alimony) || alimony < 0) return fail(t("sal.err.number"), "a");
+    if (Number.isNaN(other) || other < 0) return fail(t("sal.err.number"), "o");
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+    const o: Options = { dependents: dep, alimony, other, transport: inp("vt").checked };
+    const gross = mode === "gross" ? s : grossFor(s, o);
+    const m = monthly(gross, o);
+    const y = annual(gross, o);
+
+    $("d-hint").textContent = t("sal.dependents.hint", { value: brl(CURRENT.dependent) });
+    $("s-hint").textContent = mode === "net" ? t("sal.net.hint", { gross: brl(gross) }) : "";
+    $("hero-label").textContent = t(mode === "gross" ? "sal.hero.net" : "sal.hero.gross");
+    $("hero-value").textContent = brl(mode === "gross" ? m.net : gross);
+    const pack = y.gross + y.fgts;
+    $("lead").textContent = t("sal.hero.year", { net: fmt.brl0.format(y.net), pack: fmt.brl0.format(pack), usd: fmt.usd.format(pack / rates.usd.rate) });
+    const taxRate = (m.inss + m.irrf) / gross;
+    const stat = (key: string, value: string) => `<div><dt>${esc(t(key))}</dt><dd class="num">${esc(value)}</dd></div>`;
+    $("stats").innerHTML = [
+      stat("sal.stat.inss", brl(m.inss)),
+      stat("sal.stat.irrf", brl(m.irrf)),
+      stat("sal.stat.rate", `${fmt.pct.format(taxRate * 100)}%`),
+      stat("sal.stat.fgts", brl(gross * 0.08)),
+    ].join("");
+    $("mbar-label").textContent = $("hero-label").textContent;
+    $("mbar-value").textContent = $("hero-value").textContent!;
+    $("mbar-extra").textContent = t("sal.bar.year", { net: fmt.brl0.format(y.net) });
+
+    renderSlip(m, o);
+    renderYear(y);
+    renderRemote(y.gross + y.fgts, y.net);
+    syncUrl(s, o);
+  }
+
+  function renderSlip(m: Monthly, o: Options) {
+    const line = (key: string, value: number, sign: "+" | "−" | "", note = "", cls = "") =>
+      `<div class="sl ${cls}"><span>${esc(t(key))}${note ? `<span class="note-inline">${esc(note)}</span>` : ""}</span><span class="num">${sign === "−" ? "− " : ""}${esc(brl(value))}</span></div>`;
+    const irrfNote = m.reduction > 0 ? t("sal.slip.irrfNote", { table: brl(m.irrfTable), reduction: brl(m.reduction) }) : "";
+    $("slip").innerHTML = [
+      line("sal.slip.gross", m.gross, ""),
+      line("sal.slip.inss", m.inss, "−", t("sal.slip.pct", { pct: `${fmt.pct.format((m.inss / m.gross) * 100)}%` })),
+      line("sal.slip.irrf", m.irrf, "−", irrfNote),
+      m.transport ? line("sal.slip.transport", m.transport, "−") : "",
+      o.alimony ? line("sal.slip.alimony", o.alimony, "−") : "",
+      m.other ? line("sal.slip.other", m.other, "−") : "",
+      line("sal.slip.net", m.net, "", "", "total"),
+    ].join("");
+    $("slip-note").textContent = t(m.simplifiedUsed ? "sal.slip.baseSimplified" : "sal.slip.baseLegal", {
+      base: brl(m.irrfBase),
+      simplified: brl(CURRENT.simplified),
+    });
+  }
+
+  function renderYear(y: ReturnType<typeof annual>) {
+    const head = ["sal.col.what", "sal.col.gross", "sal.col.inss", "sal.col.irrf", "sal.col.net"];
+    const row = (key: string, n: number, m: Monthly, params?: Record<string, string>) =>
+      `<tr><td>${esc(t(key, params))}</td><td>${esc(brl(n * m.gross))}</td><td>${esc(brl(n * m.inss))}</td><td>${esc(brl(n * m.irrf))}</td><td>${esc(brl(n * m.net))}</td></tr>`;
+    $("year").innerHTML =
+      `<thead><tr>${head.map((k) => `<th>${esc(t(k))}</th>`).join("")}</tr></thead><tbody>` +
+      row("sal.row.months", 11, y.regular) +
+      row("sal.row.vacation", 1, y.vacation) +
+      row("sal.row.thirteenth", 1, y.thirteenth) +
+      `<tr class="total"><td>${esc(t("sal.row.total"))}</td><td>${esc(brl(y.gross))}</td><td>${esc(brl(y.inss))}</td><td>${esc(brl(y.irrf))}</td><td>${esc(brl(y.net))}</td></tr>` +
+      `<tr class="fgts"><td>${esc(t("sal.row.fgts"))}</td><td>${esc(brl(y.fgts))}</td><td></td><td></td><td></td></tr></tbody>`;
+  }
+
+  function renderRemote(packageBrl: number, netBrl: number) {
+    const item = (key: string, brlV: number) =>
+      `<div><dt>${esc(t(key))}</dt><dd><strong>${esc(fmt.brl0.format(brlV))}</strong><span class="fx"><span>${esc(fmt.usd.format(brlV / rates.usd.rate))}</span><span>${esc(fmt.eur.format(brlV / rates.eur.rate))}</span></span></dd></div>`;
+    $("remote").innerHTML = [
+      item("sal.remote.package", packageBrl),
+      item("sal.remote.monthly", packageBrl / 12),
+      item("sal.remote.net", netBrl),
+    ].join("");
+    $("fx-note").textContent = t("sal.remote.fx", {
+      usd: fmt.fx.format(rates.usd.rate),
+      eur: fmt.fx.format(rates.eur.rate),
+      date: fmtDate(rates.usd.date),
+    });
+  }
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-mode]");
+    if (!b || b.dataset.mode === mode) return;
+    // troca de modo mantendo o mesmo contracheque: o campo passa a mostrar o outro valor
+    const s = num(inp("s").value);
+    const o: Options = { dependents: Number(inp("d").value || 0), alimony: num(inp("a").value), other: num(inp("o").value), transport: inp("vt").checked };
+    if (s > 0) inp("s").value = fmt.money.format(mode === "gross" ? monthly(s, o).net : grossFor(s, o));
+    setMode(b.dataset.mode as "gross" | "net");
+    render();
+  });
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!(el instanceof HTMLInputElement) || !el.classList.contains("money") || !el.value.trim()) return;
+    const x = num(el.value);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  onLocaleChange(() => {
+    const vals = Object.fromEntries(["s", "a", "o"].map((id) => [id, inp(id).value.trim() ? num(inp(id).value) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = fmt.money.format(x);
+    setMode(mode);
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    render();
+  });
+
+  loadFromUrl();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  }
+  .form { display: grid; gap: 18px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .big { font-size: 1.25rem; min-height: 50px; }
+  .check-field { align-self: center; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-top > div { flex: 1 1 240px; min-width: 0; }
+  .lead-line { margin: 4px 0 0; font-size: 0.9375rem; color: var(--accent-text); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+  .note { margin: 0; }
+
+  .slip h2, .year h2, .remote h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  #slip :global(.sl) { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.9375rem; }
+  #slip :global(.sl:first-child) { border-top: 0; }
+  #slip :global(.sl .num) { font-family: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #slip :global(.sl.total) { font-weight: 650; font-size: 1rem; }
+  #slip :global(.note-inline) { display: block; font-size: 0.8125rem; color: var(--muted); }
+  .slip p { margin: 8px 0 0; }
+
+  .year { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .year p { margin: 0 0 10px; }
+  .scroll { overflow-x: auto; }
+  #year { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 560px; }
+  #year :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  #year :global(td) { text-align: right; padding: 7px 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  #year :global(th:first-child), #year :global(td:first-child) { text-align: left; white-space: normal; }
+  #year :global(tr.total td) { font-weight: 650; }
+  #year :global(tr.fgts td) { color: var(--muted); }
+
+  .remote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; margin: 0 0 10px; }
+  .remote-grid :global(dt) { font-size: 0.8125rem; color: var(--muted); }
+  .remote-grid :global(dd) { margin: 2px 0 0; display: grid; }
+  .remote-grid :global(strong) { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  /* dólar e euro com o mesmo peso do real: são os números de quem compara com vagas lá fora */
+  .remote-grid :global(.fx) { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
+  .remote-grid :global(.fx span) { font-size: 1.0625rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>

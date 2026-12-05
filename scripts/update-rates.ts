@@ -3,6 +3,8 @@
 //   1178  Selic over anualizada (base 252), % a.a.
 //   432   meta da Selic (Copom), % a.a. — decide a regra da poupança
 //   7811  TR mensal (período que começa no dia 1º), % a.m.
+//   1     dólar (PTAX venda), R$
+//   21619 euro (PTAX venda), R$
 // e o IPCA acumulado em 12 meses e a média anual dos últimos 10 anos, calculados de
 // data/indices/ipca.json (rode update:indices antes).
 // São só valores padrão da calculadora: a pessoa pode trocar qualquer um.
@@ -57,7 +59,7 @@ const latest = async (code: number) => {
   return r;
 };
 
-const [cdi, selicOver, selicTarget, trRows] = await Promise.all([latest(4389), latest(1178), latest(432), last(7811, 12)]);
+const [cdi, selicOver, selicTarget, trRows, usd, eur] = await Promise.all([latest(4389), latest(1178), latest(432), last(7811, 12), latest(1), latest(21619)]);
 if (trRows.length < 12) throw new Error("TR: menos de 12 meses");
 
 const ipca = JSON.parse(await readFile("data/indices/ipca.json", "utf8")) as { months: [string, number][] };
@@ -68,12 +70,14 @@ const last120 = ipca.months.slice(-120);
 const ipca10 = (Math.pow(last120.reduce((f, [, p]) => f * (1 + p / 100), 1), 1 / 10) - 1) * 100;
 
 const out = {
-  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR); IPCA from data/indices/ipca.json",
+  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX); IPCA from data/indices/ipca.json",
   cdi: { date: cdi.date, rate: cdi.value },
   selicOver: { date: selicOver.date, rate: selicOver.value },
   selicTarget: { date: selicTarget.date, rate: selicTarget.value },
   tr: { months: trRows.map((r) => [r.date.slice(0, 7), r.value]) },
   ipca12: { until: last12.at(-1)![0], rate: Math.round(ipca12 * 100) / 100 },
+  usd: { date: usd.date, rate: usd.value },
+  eur: { date: eur.date, rate: eur.value },
   ipcaAvg10: { from: last120[0][0], until: last120.at(-1)![0], rate: Math.round(ipca10 * 100) / 100 },
 };
 await writeFile("data/rates.json", `${JSON.stringify(out, null, 2)}\n`);

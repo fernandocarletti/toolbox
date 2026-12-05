@@ -11,6 +11,7 @@ import "./i18n/inflation";
 import "./i18n/mortgage";
 import "./i18n/fixed-income";
 import "./i18n/rent-or-buy";
+import "./i18n/salary";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -135,6 +136,20 @@ export const tools: Tool[] = [
         featured: true,
       },
     ],
+  },
+  {
+    slug: "salary",
+    category: "fin",
+    icon: "cash",
+    shortcuts: [
+      { key: "net", href: "/salary/" },
+      { key: "year", href: "/salary/#year-sec" },
+    ].map((s) => ({
+      labelKey: `sal.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.salary.name")} ${allLangs(`sal.shortcut.${s.key}`)} salário salario salary líquido neto net bruto gross clt inss irrf imposto de renda income tax 13º décimo terceiro férias fgts contracheque holerite payslip nómina remoto remote dólar dollar`,
+      featured: true,
+    })),
   },
   {
     slug: "converters",

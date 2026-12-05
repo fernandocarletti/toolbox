@@ -1,5 +1,5 @@
 {
-  "source": "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR); IPCA from data/indices/ipca.json",
+  "source": "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX); IPCA from data/indices/ipca.json",
   "cdi": {
     "date": "2026-12-03",
     "rate": 13.65
@@ -67,6 +67,14 @@
   "ipca12": {
     "until": "2026-10",
     "rate": 4.63
+  },
+  "usd": {
+    "date": "2026-12-04",
+    "rate": 5.6934
+  },
+  "eur": {
+    "date": "2026-12-04",
+    "rate": 6.1728
   },
   "ipcaAvg10": {
     "from": "2016-11",
