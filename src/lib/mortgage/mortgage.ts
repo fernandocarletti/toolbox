@@ -129,8 +129,10 @@ export function addMonths(date: string, k: number): string {
   const total = y * 12 + (m - 1) + k;
   const ny = Math.floor(total / 12);
   const nm = (total % 12) + 1;
-  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
-  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+  // dias do mês sem Date.UTC (que lê anos 0–99 como 1900–1999); ano sempre com 4 dígitos
+  const leap = (ny % 4 === 0 && ny % 100 !== 0) || ny % 400 === 0;
+  const last = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][nm - 1];
+  return `${String(ny).padStart(4, "0")}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
 }
 
 /** Idade (anos completos) numa data, contando o aniversário a partir do 1º do mês. */
@@ -141,13 +143,17 @@ export function ageAt(birth: string, date: string): number {
 }
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+// o campo de data passa por 0002, 0020, 0202… enquanto se digita o ano: fora disso é inválido
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2200;
+const isSigningDate = (s: string) => isDate(s) && Number(s.slice(0, 4)) >= MIN_YEAR && Number(s.slice(0, 4)) <= MAX_YEAR;
 
 export function validate(loan: Loan): LoanError | null {
   if (!(loan.principal > 0)) return "principal";
   if (!(loan.propertyValue >= 0)) return "property";
   if (!Number.isInteger(loan.months) || loan.months < 1 || loan.months > 600) return "months";
   if (!(loan.rate >= 0) || loan.rate > 0.2) return "rate";
-  if (!isDate(loan.start)) return "start";
+  if (!isSigningDate(loan.start)) return "start";
   return null;
 }
 

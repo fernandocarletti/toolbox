@@ -229,6 +229,11 @@ describe("datas e idade", () => {
     expect(addMonths("2026-01-28", 1)).toBe("2026-02-28");
     expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
     expect(addMonths("2026-11-23", 240)).toBe("2046-11-23");
+    // ano bissexto e anos com menos de 4 dígitos (o campo de data passa por 0002, 0202… ao digitar)
+    expect(addMonths("2028-01-31", 1)).toBe("2028-02-29");
+    expect(addMonths("2100-01-31", 1)).toBe("2100-02-28");
+    expect(addMonths("0002-01-31", 1)).toBe("0002-02-28");
+    expect(addMonths("0202-12-15", 1)).toBe("0203-01-15");
   });
   it("idade conta o aniversário a partir do mês", () => {
     expect(ageAt("1985-07", "2026-06-28")).toBe(40);
@@ -250,5 +255,7 @@ describe("validação", () => {
     expect(validate({ ...banestes, months: 12.5 })).toBe("months");
     expect(validate({ ...banestes, rate: -0.01 })).toBe("rate");
     expect(validate({ ...banestes, start: "2026-13-01" })).toBe("start");
+    for (const start of ["0002-01-01", "0202-01-01", "1899-12-31", "2201-01-01", "", "20271-01-01"]) expect(validate({ ...banestes, start }), start).toBe("start");
+    expect(validate({ ...banestes, start: "1900-01-01" })).toBeNull();
   });
 });
