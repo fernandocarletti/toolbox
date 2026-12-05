@@ -2,6 +2,7 @@
 import "@fontsource-variable/inter/wght.css";
 import "../styles/global.css";
 import Icon from "../components/Icon.astro";
+import CommandPalette from "../components/CommandPalette.astro";
 import type { Category } from "../tools";
 import { getLocale, locales, LOCALES, t, tag } from "../i18n";
 import { alternates } from "../lib/seo";
@@ -104,6 +105,18 @@ const alts = alternates(Astro.url.pathname, String(Astro.site));
           toolbox
         </a>
         <span class="spacer"></span>
+        <button
+          type="button"
+          id="cmdk-open"
+          class="btn btn-ghost cmdk-btn"
+          aria-keyshortcuts="Control+K Meta+K"
+          aria-label={t("cmdk.open")}
+          data-t-attr="aria-label:cmdk.open"
+        >
+          <Icon name="search" size={18} />
+          <span class="cmdk-btn-text" data-t="cmdk.button">{t("cmdk.button")}</span>
+          <kbd class="cmdk-key" data-cmdk-key aria-hidden="true">Ctrl K</kbd>
+        </button>
         <label class="lang">
           <Icon name="language" size={18} />
           <span class="sr-only" data-t="site.lang">{t("site.lang")}</span>
@@ -126,6 +139,7 @@ const alts = alternates(Astro.url.pathname, String(Astro.site));
         <p data-t="site.footer">{t("site.footer")}</p>
       </div>
     </footer>
+    <CommandPalette />
     <script>
       import "../scripts/ui";
     </script>
@@ -151,6 +165,17 @@ const alts = alternates(Astro.url.pathname, String(Astro.site));
     background-color: transparent; border-color: transparent; color: var(--muted); background-position: right 8px center;
   }
   .lang select:hover { background-color: var(--hover); color: var(--text); border-color: transparent; }
+  /* botão da paleta: no celular, só a lupa */
+  .cmdk-btn { min-height: 38px; padding: 0 8px 0 10px; gap: 8px; color: var(--muted); font-size: 0.9375rem; }
+  .cmdk-btn:hover { color: var(--text); }
+  .cmdk-key {
+    font-family: var(--sans); font-size: 0.75rem; padding: 1px 6px; border: 1px solid var(--border-strong);
+    border-bottom-width: 2px; border-radius: 6px; background: var(--sunken); color: var(--muted);
+  }
+  @media (max-width: 640px) {
+    .cmdk-btn-text, .cmdk-key { display: none; }
+    .cmdk-btn { padding: 0; width: 38px; }
+  }
   @media (max-width: 480px) {
     .lang select { padding-left: 30px; padding-right: 24px; font-size: 0.875rem; }
   }

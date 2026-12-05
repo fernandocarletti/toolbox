@@ -1,0 +1,235 @@
+---
+// Paleta Ctrl/Cmd+K: ir para qualquer ferramenta ou atalho a partir de qualquer página.
+// Usa o mesmo índice e a mesma busca da página inicial (/search.json, baixado na primeira
+// vez que abre). Na página inicial, Ctrl/Cmd+K só foca a busca que já está na tela.
+import Icon from "./Icon.astro";
+import { t } from "../i18n";
+---
+
+<dialog id="cmdk" class="cmdk" aria-label={t("cmdk.title")} data-t-attr="aria-label:cmdk.title">
+  <div class="cmdk-input">
+    <Icon name="search" size={20} />
+    <input
+      id="cmdk-input"
+      type="search"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="cmdk-list"
+      aria-autocomplete="list"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={t("cmdk.placeholder")}
+      aria-label={t("cmdk.title")}
+      data-t-attr="placeholder:cmdk.placeholder;aria-label:cmdk.title"
+    />
+    <kbd>Esc</kbd>
+  </div>
+  <p class="cmdk-section" id="cmdk-section"></p>
+  <ul id="cmdk-list" class="cmdk-list" role="listbox" aria-labelledby="cmdk-section"></ul>
+  <p class="cmdk-foot" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> <span data-t="cmdk.move">{t("cmdk.move")}</span></span>
+    <span><kbd>Enter</kbd> <span data-t="cmdk.go">{t("cmdk.go")}</span></span>
+    <span><kbd>Esc</kbd> <span data-t="cmdk.close">{t("cmdk.close")}</span></span>
+  </p>
+</dialog>
+
+<script>
+  import { getLocale, onLocaleChange, t } from "../i18n";
+  import { search, type SearchItem } from "../lib/search";
+
+  const dialog = document.getElementById("cmdk") as HTMLDialogElement;
+  const input = document.getElementById("cmdk-input") as HTMLInputElement;
+  const list = document.getElementById("cmdk-list")!;
+  const section = document.getElementById("cmdk-section")!;
+  let items: SearchItem[] | null = null;
+  let loading: Promise<void> | null = null;
+  let shown: SearchItem[] = [];
+  let active = 0;
+
+  // ⌘K no Mac, Ctrl K no resto (o rótulo do botão do cabeçalho)
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  for (const k of document.querySelectorAll<HTMLElement>("[data-cmdk-key]")) k.textContent = mac ? "⌘K" : "Ctrl K";
+
+  function load() {
+    loading ??= fetch("/search.json")
+      .then((r) => r.json())
+      .then((j: SearchItem[]) => {
+        items = j;
+        if (dialog.open) render();
+      })
+      .catch(() => {
+        loading = null; // tenta de novo na próxima abertura
+      });
+    return loading;
+  }
+
+  /** Sem busca: as ferramentas, com as usadas por último primeiro e sem a da página atual. */
+  function toolsByRecent(all: SearchItem[]): SearchItem[] {
+    let recent: string[] = [];
+    try {
+      recent = (JSON.parse(localStorage.getItem("toolbox.recent") ?? "[]") as { href: string }[]).map((r) => r.href);
+    } catch {
+      /* sem armazenamento */
+    }
+    const here = location.pathname.replace(/^\/(pt|es)\//, "/");
+    const tools = all.filter((x) => x.tool && !here.startsWith(x.href));
+    const rank = (x: SearchItem) => {
+      const i = recent.findIndex((h) => h === x.href || h.startsWith(x.href));
+      return i < 0 ? Infinity : i;
+    };
+    return tools.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(({ x }) => x);
+  }
+
+  function render() {
+    const lang = getLocale();
+    const q = input.value.trim();
+    if (!items) {
+      section.textContent = t("cmdk.loading");
+      list.replaceChildren();
+      return;
+    }
+    shown = q ? search(items, q, lang, 10) : toolsByRecent(items);
+    section.textContent = q ? (shown.length ? t("cmdk.results") : t("cmdk.empty")) : t("cmdk.tools");
+    if (active >= shown.length) active = Math.max(0, shown.length - 1);
+    list.replaceChildren(
+      ...shown.map((it, i) => {
+        const li = document.createElement("li");
+        li.id = `cmdk-${i}`;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(i === active));
+        li.className = `cat-${it.cat}`;
+        const a = document.createElement("a");
+        a.href = it.href;
+        a.tabIndex = -1;
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        const label = document.createElement("span");
+        label.className = "res-name";
+        label.textContent = it.label[lang];
+        const hint = document.createElement("span");
+        hint.className = "res-hint";
+        hint.textContent = it.hint[lang];
+        const text = document.createElement("span");
+        text.className = "text";
+        text.append(label, hint);
+        a.append(dot, text);
+        li.append(a);
+        li.addEventListener("mousemove", () => {
+          if (active !== i) {
+            active = i;
+            mark();
+          }
+        });
+        return li;
+      }),
+    );
+    mark();
+  }
+  function mark() {
+    list.querySelectorAll("li").forEach((li, i) => li.setAttribute("aria-selected", String(i === active)));
+    const li = document.getElementById(`cmdk-${active}`);
+    if (li) {
+      input.setAttribute("aria-activedescendant", li.id);
+      li.scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  }
+
+  function open() {
+    // na página inicial a busca já está na tela: só leva o foco até ela
+    const home = document.querySelector<HTMLInputElement>("[data-cmdk]");
+    if (home) {
+      home.scrollIntoView({ block: "center" });
+      home.focus();
+      home.select();
+      return;
+    }
+    if (dialog.open) return;
+    input.value = "";
+    active = 0;
+    dialog.showModal();
+    render();
+    void load();
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (dialog.open) dialog.close();
+      else open();
+    }
+  });
+  document.getElementById("cmdk-open")?.addEventListener("click", open);
+  document.getElementById("cmdk-open")?.addEventListener("pointerenter", () => void load(), { once: true });
+
+  input.addEventListener("input", () => {
+    active = 0;
+    render();
+  });
+  input.addEventListener("keydown", (e) => {
+    // campo type="search": o primeiro Esc só limparia o texto; aqui ele sempre fecha
+    if (e.key === "Escape") {
+      e.preventDefault();
+      dialog.close();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!shown.length) return;
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length;
+      mark();
+    } else if (e.key === "Enter" && shown[active]) {
+      e.preventDefault();
+      // Ctrl/Cmd+Enter abre numa aba nova, como um clique com Ctrl/Cmd
+      if (e.metaKey || e.ctrlKey) window.open(shown[active].href, "_blank");
+      else location.href = shown[active].href;
+    }
+  });
+  // clique fora da caixa (no fundo escurecido) fecha
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  onLocaleChange(() => dialog.open && render());
+</script>
+
+<style>
+  .cmdk {
+    width: min(640px, calc(100% - 32px));
+    max-height: min(560px, calc(100dvh - 120px));
+    margin: 12vh auto auto;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-pop);
+    overflow: hidden;
+  }
+  .cmdk[open] { display: flex; flex-direction: column; }
+  .cmdk::backdrop { background: rgb(0 0 0 / 0.45); }
+  .cmdk-input { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); color: var(--muted); }
+  .cmdk-input input {
+    flex: 1; border: 0; background: transparent; box-shadow: none; padding: 16px 0; font-size: 1.0625rem; color: var(--text); outline: none;
+  }
+  .cmdk-input input::-webkit-search-cancel-button { display: none; }
+  kbd {
+    font-family: var(--sans); font-size: 0.75rem; color: var(--muted); padding: 1px 6px; min-width: 20px; text-align: center;
+    border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 6px; background: var(--sunken);
+  }
+  .cmdk-section { margin: 0; padding: 10px 16px 4px; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  .cmdk-list { list-style: none; margin: 0; padding: 4px 8px 8px; overflow-y: auto; flex: 1; }
+  /* nome na primeira linha, com o ponto ao lado; descrição logo abaixo */
+  .cmdk-list :global(li a) {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 7px 10px; border-radius: 10px; color: inherit; text-decoration: none; line-height: 1.35;
+  }
+  .cmdk-list :global(.text) { display: flex; flex-direction: column; min-width: 0; }
+  .cmdk-list :global(li[aria-selected="true"] a) { background: var(--hover); }
+  .cmdk-list :global(.dot) { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; margin-top: 7px; }
+  .cmdk-list :global(.res-name) { font-weight: 550; }
+  .cmdk-list :global(.res-hint) { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cmdk-foot {
+    display: flex; gap: 16px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--muted);
+  }
+  .cmdk-foot > span { display: inline-flex; align-items: center; gap: 4px; }
+  @media (hover: none) { .cmdk-foot { display: none; } }
+</style>

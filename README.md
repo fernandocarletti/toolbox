@@ -27,6 +27,7 @@ src/lib/fixed-income.ts Brazilian fixed income: CDB, LCI/LCA, Tesouro, poupança
 src/lib/rent-or-buy.ts rent and invest vs buy with a mortgage, year by year
 src/lib/payroll.ts     CLT take-home pay: INSS and IRRF tables per year, yearly package, employer cost
 src/lib/sankey.ts      three-column Sankey layout (root → groups → leaves) and label spreading
+src/lib/search.ts      tool/shortcut search shared by the home page and the Ctrl/Cmd+K palette
 src/lib/cron/          cron and systemd OnCalendar: parse, describe, next runs, convert
 src/lib/hash/          hashes (via @noble/hashes) and CRC32, HMAC, checksum matching
 src/lib/uuid/          UUID v1–v8, nil, max (RFC 9562): generate, parse, inspect, format

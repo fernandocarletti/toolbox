@@ -2,31 +2,15 @@
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
 import { categoryKeys, tools } from "../tools";
+import { buildSearchIndex } from "../search-index";
 import { setBuildLocale, t, type Locale } from "../i18n";
 
 const { lang = "en" } = Astro.props as { lang?: Locale };
 setBuildLocale(lang);
 
-// índice de busca: ferramentas + atalhos (sub-ferramentas, índices). Rótulos são chaves;
-// o navegador traduz no idioma atual. As palavras-chave já juntam os três idiomas.
-const searchIndex = tools.flatMap((x) => [
-  {
-    labelKey: `tool.${x.slug}.name`,
-    hintKey: `tool.${x.slug}.description`,
-    href: `/${x.slug}/`,
-    keywords: (["en", "pt", "es"] as const).map((l) => `${t(`tool.${x.slug}.name`, undefined, l)} ${t(`tool.${x.slug}.description`, undefined, l)}`).join(" "),
-    cat: x.category,
-  },
-  ...x.shortcuts.map((s) => ({
-    labelKey: s.labelKey,
-    labelParams: s.labelParams,
-    hintKey: s.hintKey ?? `tool.${x.slug}.name`,
-    hintParams: s.hintParams,
-    href: s.href,
-    keywords: s.keywords,
-    cat: x.category,
-  })),
-]);
+// índice de busca: ferramentas + atalhos, com os textos nos três idiomas (o mesmo da paleta
+// Ctrl/Cmd+K, que o baixa de /search.json)
+const searchIndex = buildSearchIndex();
 const T = (key: string) => ({ "data-t": key });
 ---
 
@@ -46,6 +30,7 @@ const T = (key: string) => ({ "data-t": key });
         aria-label={t("home.search.label")}
         data-t-attr="placeholder:home.search;aria-label:home.search.label"
         aria-controls="search-results"
+        data-cmdk
         aria-autocomplete="list"
       />
       <kbd class="kbd" aria-hidden="true">/</kbd>
@@ -94,7 +79,8 @@ const T = (key: string) => ({ "data-t": key });
 </Base>
 
 <script>
-  import { onLocaleChange, t } from "../i18n";
+  import { getLocale, onLocaleChange, t } from "../i18n";
+  import { search, type SearchItem } from "../lib/search";
   import "../i18n/common";
   import "../i18n/converters";
   import "../i18n/datetime";
@@ -109,51 +95,18 @@ const T = (key: string) => ({ "data-t": key });
   import "../i18n/uuid";
   import "../i18n/br-docs";
 
-  type Item = {
-    labelKey: string;
-    labelParams?: Record<string, string>;
-    hintKey: string;
-    hintParams?: Record<string, string>;
-    href: string;
-    keywords: string;
-    cat: string;
-  };
+  type Item = SearchItem;
   const data = JSON.parse(document.getElementById("search-data")!.textContent!) as { items: Item[] };
   const input = document.getElementById("search") as HTMLInputElement;
   const list = document.getElementById("search-results")!;
   const box = input.closest(".search")!;
   let active = -1;
   let shown: Item[] = [];
-
-  const norm = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-  // parâmetros que são chaves (ex.: país) são traduzidos também
-  const params = (p?: Record<string, string>) => (p ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, t(v)])) : undefined);
-  const label = (it: Item) => t(it.labelKey, it.labelParams);
-  const hint = (it: Item) => t(it.hintKey, params(it.hintParams));
-
-  function search(q: string): Item[] {
-    const words = norm(q).split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    return data.items
-      .map((it) => {
-        const l = norm(label(it));
-        const hay = norm(`${label(it)} ${hint(it)} ${it.keywords}`);
-        if (!words.every((w) => hay.includes(w))) return null;
-        const score = l.startsWith(words[0]) ? 0 : l.includes(words[0]) ? 1 : 2;
-        return { it, score };
-      })
-      .filter((x): x is { it: Item; score: number } => x !== null)
-      .sort((a, b) => a.score - b.score)
-      .slice(0, 8)
-      .map((x) => x.it);
-  }
+  const label = (it: Item) => it.label[getLocale()];
+  const hint = (it: Item) => it.hint[getLocale()];
 
   function render() {
-    shown = search(input.value);
+    shown = search(data.items, input.value, getLocale());
     if (active >= shown.length) active = shown.length - 1;
     list.replaceChildren(
       ...shown.map((it, i) => {
