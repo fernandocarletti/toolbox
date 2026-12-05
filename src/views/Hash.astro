@@ -1,0 +1,308 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/hash";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="hash.title" descriptionKey="hash.description" category="dev" wide>
+  <ToolHeader icon="fingerprint" titleKey="hash.title" summaryKey="hash.summary" />
+
+  <div class="layout">
+    <section class="card input">
+      <div class="tabs tabs-line" role="tablist" aria-label={t("hash.source")} data-t-attr="aria-label:hash.source">
+        <button type="button" role="tab" data-src="text" aria-selected="true" {...T("hash.src.text")}>{t("hash.src.text")}</button>
+        <button type="button" role="tab" data-src="file" aria-selected="false" {...T("hash.src.file")}>{t("hash.src.file")}</button>
+      </div>
+
+      <div class="field" id="text-box">
+        <label for="text" class="sr-only" {...T("hash.src.text")}>{t("hash.src.text")}</label>
+        <textarea id="text" rows="8" spellcheck="false" placeholder={t("hash.text.placeholder")} data-t-attr="placeholder:hash.text.placeholder"></textarea>
+        <span id="text-info" class="hint"></span>
+      </div>
+
+      <div id="file-box" hidden>
+        <label class="drop" id="drop">
+          <input type="file" id="file" class="sr-only" />
+          <Icon name="file-upload" size={28} />
+          <span class="drop-title" {...T("hash.file.choose")}>{t("hash.file.choose")}</span>
+          <span class="hint" {...T("hash.file.private")}>{t("hash.file.private")}</span>
+        </label>
+        <p id="file-info" class="file-info" hidden></p>
+        <progress id="progress" max="1" value="0" hidden></progress>
+      </div>
+
+    </section>
+
+    <section class="card results" aria-live="polite">
+      <div class="results-head">
+        <h2 {...T("hash.results")}>{t("hash.results")}</h2>
+        <div class="controls">
+          <select id="enc" aria-label={t("hash.format")} data-t-attr="aria-label:hash.format">
+            <option value="hex">hex</option>
+            <option value="HEX">HEX</option>
+            <option value="base64">Base64</option>
+          </select>
+          <label class="check small"><input type="checkbox" id="all" /> <span {...T("hash.all")}>{t("hash.all")}</span></label>
+        </div>
+      </div>
+      <p id="empty-note" class="muted small empty-note" hidden></p>
+      <ul id="list"></ul>
+      <p class="muted small" id="insecure-note" {...T("hash.insecure.note")}>{t("hash.insecure.note")}</p>
+    </section>
+
+    <section class="card options">
+      <div class="field">
+        <label for="expected" {...T("hash.expected")}>{t("hash.expected")}</label>
+        <input id="expected" autocomplete="off" spellcheck="false" class="num" placeholder={t("hash.expected.placeholder")} data-t-attr="placeholder:hash.expected.placeholder" />
+        <span id="verdict" class="hint"></span>
+      </div>
+      <div class="field">
+        <label for="key" {...T("hash.key")}>{t("hash.key")}</label>
+        <input id="key" autocomplete="off" spellcheck="false" class="num" />
+        <span class="hint" {...T("hash.key.hint")}>{t("hash.key.hint")}</span>
+      </div>
+    </section>
+  </div>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("hash.about.title")}>{t("hash.about.title")}</span></summary>
+    <ul data-list="hash.about.items">
+      {tList("hash.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+</Base>
+
+<script>
+  import { ALGOS, encode, matches, multiHasher, utf8, type Encoding } from "../lib/hash/hash";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { onLocaleChange, t, tList, tag } from "../i18n";
+  import "../i18n/hash";
+
+  // Privacidade: o texto e o arquivo nunca vão para a URL nem para o armazenamento; a URL só
+  // guarda o formato de saída e "todos os algoritmos".
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const text = $<HTMLTextAreaElement>("text");
+  const keyIn = $<HTMLInputElement>("key");
+  const expected = $<HTMLInputElement>("expected");
+  const encSel = $<HTMLSelectElement>("enc");
+  const allBox = $<HTMLInputElement>("all");
+  let source: "text" | "file" = "text";
+  let file: File | null = null;
+  let results: Record<string, Uint8Array> = {};
+  let job = 0;
+  /** Sem texto e sem arquivo: mostra "—" em vez dos hashes de um texto vazio. */
+  let waiting = true;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const nf = () => new Intl.NumberFormat(tag());
+  const size = (n: number) => {
+    const units = ["B", "KB", "MB", "GB"];
+    let i = 0;
+    let v = n;
+    while (v >= 1024 && i < units.length - 1) {
+      v /= 1024;
+      i++;
+    }
+    return `${new Intl.NumberFormat(tag(), { maximumFractionDigits: i ? 1 : 0 }).format(v)} ${units[i]}`;
+  };
+
+  const visibleIds = () => ALGOS.filter((a) => allBox.checked || a.common).map((a) => a.id);
+  // chave preenchida = HMAC; vazia = hash comum
+  const key = () => (keyIn.value ? utf8(keyIn.value) : undefined);
+
+  function render() {
+    const enc = encSel.value as Encoding;
+    const exp = expected.value.trim();
+    const ok = exp && !waiting ? matches(exp, results) : [];
+    const k = !!key();
+    $("list").innerHTML = ALGOS.filter((a) => visibleIds().includes(a.id))
+      .map((a) => {
+        const v = results[a.id];
+        const value = waiting ? "—" : v ? encode(v, enc) : k && !a.hmac ? t("hash.noHmac") : "…";
+        const match = ok.includes(a.id);
+        return `<li class="${match ? "match" : ""}${!v ? " empty" : ""}">
+          <div class="algo"><strong>${esc(k && a.hmac ? `HMAC-${a.name}` : a.name)}</strong>${a.insecure ? `<span class="badge">${esc(t("hash.insecure"))}</span>` : ""}${match ? `<span class="ok">${icons.check}${esc(t("hash.match"))}</span>` : ""}</div>
+          <code>${esc(value)}</code>
+          ${v && !waiting ? `<button type="button" class="btn btn-sm btn-ghost btn-icon copy" data-id="${a.id}" aria-label="${esc(t("btn.copy"))} ${esc(a.name)}">${icons.copy}</button>` : ""}
+        </li>`;
+      })
+      .join("");
+    const note = $("empty-note");
+    note.hidden = !waiting;
+    note.textContent = t(source === "text" ? "hash.empty.text" : "hash.empty.file");
+    const verdict = $("verdict");
+    verdict.className = `hint ${exp && !waiting ? (ok.length ? "good" : "bad") : ""}`;
+    verdict.textContent = !exp || waiting ? "" : ok.length ? t("hash.verdict.ok", { algo: ok.map((id) => ALGOS.find((a) => a.id === id)!.name).join(", ") }) : t("hash.verdict.no");
+    syncUrl();
+  }
+
+  async function compute() {
+    const my = ++job;
+    const ids = visibleIds();
+    waiting = source === "text" ? text.value === "" : !file;
+    if (source === "text") {
+      const bytes = utf8(text.value);
+      $("text-info").textContent = t("hash.text.info", { chars: nf().format(text.value.length), bytes: nf().format(bytes.length) });
+      const m = multiHasher(ids, key());
+      m.update(bytes);
+      results = m.digest();
+      return render();
+    }
+    if (!file) {
+      results = {};
+      return render();
+    }
+    // arquivo: lê em pedaços, sem carregar tudo na memória
+    const m = multiHasher(ids, key());
+    const bar = $<HTMLProgressElement>("progress");
+    bar.hidden = file.size < 8 * 1024 * 1024;
+    let done = 0;
+    results = {};
+    render();
+    const reader = file.stream().getReader();
+    for (;;) {
+      const { value, done: end } = await reader.read();
+      if (my !== job) return void reader.cancel();
+      if (end) break;
+      m.update(value);
+      done += value.length;
+      bar.value = file.size ? done / file.size : 1;
+    }
+    bar.hidden = true;
+    results = m.digest();
+    render();
+  }
+
+  function setSource(s: "text" | "file") {
+    source = s;
+    for (const b of document.querySelectorAll<HTMLElement>("[data-src]")) b.setAttribute("aria-selected", String(b.dataset.src === s));
+    $("text-box").hidden = s !== "text";
+    $("file-box").hidden = s !== "file";
+    void compute();
+  }
+  function setFile(f: File | null) {
+    file = f;
+    const info = $("file-info");
+    info.hidden = !f;
+    if (f) info.textContent = t("hash.file.info", { name: f.name, size: size(f.size) });
+    void compute();
+  }
+
+  function syncUrl() {
+    const p = new URLSearchParams();
+    if (encSel.value !== "hex") p.set("f", encSel.value);
+    if (allBox.checked) p.set("all", "1");
+    if (source === "file") p.set("src", "file");
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- eventos
+  document.querySelectorAll<HTMLElement>("[data-src]").forEach((b) => b.addEventListener("click", () => setSource(b.dataset.src as "text" | "file")));
+  text.addEventListener("input", () => void compute());
+  keyIn.addEventListener("input", () => void compute());
+  allBox.addEventListener("change", () => void compute());
+  encSel.addEventListener("change", render);
+  expected.addEventListener("input", render);
+  $<HTMLInputElement>("file").addEventListener("change", (e) => setFile((e.target as HTMLInputElement).files?.[0] ?? null));
+  const drop = $("drop");
+  drop.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    drop.classList.add("over");
+  });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    const f = e.dataTransfer?.files?.[0];
+    if (f) setFile(f);
+  });
+  // soltar um arquivo em qualquer lugar da página muda para a aba "Arquivo"
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    if (drop.contains(e.target as Node)) return;
+    e.preventDefault();
+    const f = e.dataTransfer?.files?.[0];
+    if (f) {
+      setSource("file");
+      setFile(f);
+    }
+  });
+  $("list").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>(".copy");
+    if (b && results[b.dataset.id!]) void copyText(encode(results[b.dataset.id!], encSel.value as Encoding));
+  });
+  onLocaleChange(() => {
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    if (file) setFile(file);
+    else void compute();
+  });
+
+  const q = new URLSearchParams(location.search);
+  if (["HEX", "base64"].includes(q.get("f") ?? "")) encSel.value = q.get("f")!;
+  allBox.checked = q.get("all") === "1";
+  if (q.get("src") === "file") setSource("file");
+  else void compute();
+</script>
+
+<style>
+  /* celular: texto → resultados → opções; desktop: entrada e opções à esquerda, resultados à direita */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; grid-template-areas: "input" "results" "options"; }
+  .input { grid-area: input; }
+  .results { grid-area: results; }
+  .options { grid-area: options; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "input results" "options results"; grid-template-rows: auto 1fr; }
+  }
+  .input { display: grid; gap: 16px; }
+  textarea { font-family: var(--mono); font-size: 0.9375rem; resize: vertical; min-height: 180px; }
+  /* no celular, caixa menor para os primeiros resultados aparecerem enquanto se digita */
+  @media (max-width: 999px) { textarea { min-height: 96px; height: 96px; } }
+  .empty-note { margin: 4px 0 8px; }
+  .drop {
+    display: grid; justify-items: center; gap: 6px; padding: 32px 16px; text-align: center; cursor: pointer;
+    border: 2px dashed var(--border-strong); border-radius: var(--radius-lg); color: var(--muted); margin: 0;
+  }
+  .drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+  .drop-title { font-weight: 600; color: var(--text); font-size: 1rem; }
+  .file-info { margin: 10px 0 0; font-size: 0.9375rem; word-break: break-all; }
+  progress { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+  .options { display: grid; gap: 14px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  .check.small { font-size: 0.875rem; color: var(--muted); }
+  :global(.hint.good) { color: var(--accent-text); font-weight: 600; }
+  :global(.hint.bad) { color: var(--danger); font-weight: 600; }
+
+  .results-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .results-head h2 { margin: 0; font-size: 1.0625rem; }
+  .controls { display: flex; align-items: center; gap: 14px; }
+  .controls select { width: auto; min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 0.875rem; }
+  #list { list-style: none; margin: 0; padding: 0; }
+  #list :global(li) { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 2px 8px; padding: 10px 0; border-top: 1px solid var(--border); align-items: center; }
+  #list :global(li:first-child) { border-top: 0; }
+  #list :global(.algo) { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; grid-column: 1; flex-wrap: wrap; }
+  #list :global(code) { grid-column: 1; font-family: var(--mono); font-size: 0.875rem; word-break: break-all; color: var(--text); }
+  #list :global(.empty code) { color: var(--muted); }
+  #list :global(.copy) { grid-column: 2; grid-row: 1 / span 2; }
+  #list :global(.badge) { font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--sunken); color: var(--muted); border: 1px solid var(--border); }
+  #list :global(.ok) { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; font-weight: 650; color: var(--accent-text); }
+  #list :global(.ok svg) { width: 16px; height: 16px; }
+  #list :global(li.match) { background: var(--accent-soft); margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: var(--radius); }
+  .results p { margin: 10px 0 0; }
+  .about { margin-top: 16px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>

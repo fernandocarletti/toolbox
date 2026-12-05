@@ -10,6 +10,7 @@ import "./fixed-income";
 import "./rent-or-buy";
 import "./salary";
 import "./cron";
+import "./hash";
 import { formatMonth } from "./format";
 
 const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();

@@ -41,6 +41,7 @@ export function pagePaths(): string[] {
     "/rent-or-buy/",
     "/salary/",
     "/cron/",
+    "/hash/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

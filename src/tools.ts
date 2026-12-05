@@ -13,6 +13,7 @@ import "./i18n/fixed-income";
 import "./i18n/rent-or-buy";
 import "./i18n/salary";
 import "./i18n/cron";
+import "./i18n/hash";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -174,6 +175,20 @@ export const tools: Tool[] = [
       labelKey: `cron.shortcut.${s.key}`,
       href: s.href,
       keywords: `${allLangs("tool.cron.name")} ${allLangs(`cron.shortcut.${s.key}`)} cron crontab cronjob schedule agendamento agendar programar systemd timer oncalendar kubernetes k8s`,
+      featured: true,
+    })),
+  },
+  {
+    slug: "hash",
+    category: "dev",
+    icon: "fingerprint",
+    shortcuts: [
+      { key: "text", href: "/hash/" },
+      { key: "file", href: "/hash/?src=file" },
+    ].map((s) => ({
+      labelKey: `hash.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.hash.name")} ${allLangs(`hash.shortcut.${s.key}`)} hash md5 sha sha1 sha256 sha512 sha3 blake2 blake3 crc32 ripemd keccak hmac checksum soma de verificação suma de verificación digest`,
       featured: true,
     })),
   },
