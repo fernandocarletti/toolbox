@@ -1,36 +1,36 @@
-// Localiza o primeiro erro de sintaxe de um JSON, com mensagem em português.
+// Localiza o primeiro erro de sintaxe de um JSON, com um código de mensagem (traduzido na interface).
 // Só roda quando JSON.parse falha: a mensagem e a posição do JSON.parse mudam de
 // navegador para navegador (o Safari nem dá posição), então refazemos a leitura
 // aqui para apontar linha/coluna do mesmo jeito em todos.
 
 export interface JsonErrorAt {
   offset: number;
-  message: string;
+  code: string;
+  params?: Record<string, string>;
 }
 
 class Stop extends Error {
   constructor(
     public offset: number,
-    message: string,
+    public code: string,
+    public params?: Record<string, string>,
   ) {
-    super(message);
+    super(code);
   }
 }
-
-const show = (ch: string) => (ch === "\n" ? "quebra de linha" : ch === "'" ? `"'"` : `'${ch}'`);
 
 export function locateJsonError(text: string): JsonErrorAt | null {
   let i = 0;
   const ws = () => {
     while (i < text.length && (text[i] === " " || text[i] === "\t" || text[i] === "\n" || text[i] === "\r")) i++;
   };
-  const end = (what: string): never => {
-    throw new Stop(text.length, `O texto terminou antes da hora: faltou ${what}.`);
+  const end = (what: "value" | "closeObject" | "colon" | "closeArray"): never => {
+    throw new Stop(text.length, "end", { what });
   };
 
   const value = (): void => {
     ws();
-    if (i >= text.length) end("um valor");
+    if (i >= text.length) end("value");
     const ch = text[i];
     if (ch === "{") return object();
     if (ch === "[") return array();
@@ -42,9 +42,9 @@ export function locateJsonError(text: string): JsonErrorAt | null {
         return;
       }
     }
-    if (ch === "'") throw new Stop(i, "JSON só aceita aspas duplas (\").");
-    if (ch === "}" || ch === "]") throw new Stop(i, `Esperava um valor, mas veio ${show(ch)}. Sobrou uma vírgula antes?`);
-    throw new Stop(i, `Esperava um valor (texto entre aspas, número, objeto, lista, true, false ou null), mas veio ${show(ch)}.`);
+    if (ch === "'") throw new Stop(i, "singleQuotes");
+    if (ch === "}" || ch === "]") throw new Stop(i, "valueThenClose", { ch });
+    throw new Stop(i, "expectedValue", { ch });
   };
 
   const object = () => {
@@ -56,15 +56,15 @@ export function locateJsonError(text: string): JsonErrorAt | null {
     }
     for (;;) {
       ws();
-      if (i >= text.length) end("fechar o objeto com }");
-      if (text[i] === "}") throw new Stop(i, "Vírgula sobrando antes do }.");
+      if (i >= text.length) end("closeObject");
+      if (text[i] === "}") throw new Stop(i, "trailingComma", { ch: "}" });
       if (text[i] !== '"') {
-        throw new Stop(i, text[i] === "'" ? "JSON só aceita aspas duplas (\")." : `Esperava o nome de uma chave entre aspas duplas, mas veio ${show(text[i])}.`);
+        throw text[i] === "'" ? new Stop(i, "singleQuotes") : new Stop(i, "expectedKey", { ch: text[i] });
       }
       string();
       ws();
-      if (i >= text.length) end("':' depois da chave");
-      if (text[i] !== ":") throw new Stop(i, `Esperava ':' depois da chave, mas veio ${show(text[i])}.`);
+      if (i >= text.length) end("colon");
+      if (text[i] !== ":") throw new Stop(i, "expectedColon", { ch: text[i] });
       i++;
       value();
       ws();
@@ -77,7 +77,7 @@ export function locateJsonError(text: string): JsonErrorAt | null {
         i++;
         return;
       }
-      throw new Stop(i, `Esperava ',' ou '}', mas veio ${show(text[i])}. Faltou uma vírgula?`);
+      throw new Stop(i, "expectedComma", { close: "}", ch: text[i] });
     }
   };
 
@@ -90,10 +90,10 @@ export function locateJsonError(text: string): JsonErrorAt | null {
     }
     for (;;) {
       ws();
-      if (text[i] === "]") throw new Stop(i, "Vírgula sobrando antes do ].");
+      if (text[i] === "]") throw new Stop(i, "trailingComma", { ch: "]" });
       value();
       ws();
-      if (i >= text.length) end("fechar a lista com ]");
+      if (i >= text.length) end("closeArray");
       if (text[i] === ",") {
         i++;
         continue;
@@ -102,7 +102,7 @@ export function locateJsonError(text: string): JsonErrorAt | null {
         i++;
         return;
       }
-      throw new Stop(i, `Esperava ',' ou ']', mas veio ${show(text[i])}. Faltou uma vírgula?`);
+      throw new Stop(i, "expectedComma", { close: "]", ch: text[i] });
     }
   };
 
@@ -110,22 +110,22 @@ export function locateJsonError(text: string): JsonErrorAt | null {
     const start = i;
     i++; // "
     for (;;) {
-      if (i >= text.length) throw new Stop(start, "Aspas abertas aqui e nunca fechadas.");
+      if (i >= text.length) throw new Stop(start, "unclosedString");
       const ch = text[i];
       if (ch === '"') {
         i++;
         return;
       }
-      if (ch === "\n") throw new Stop(i, "Quebra de linha dentro de texto: use \\n.");
-      if (ch < " ") throw new Stop(i, "Caractere de controle dentro de texto: use um escape como \\t.");
+      if (ch === "\n") throw new Stop(i, "newlineInString");
+      if (ch < " ") throw new Stop(i, "controlChar");
       if (ch === "\\") {
         const e = text[i + 1];
         if (e === "u") {
-          if (!/^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) throw new Stop(i, "Escape \\u precisa de 4 dígitos hexadecimais.");
+          if (!/^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) throw new Stop(i, "badUnicodeEscape");
           i += 6;
           continue;
         }
-        if (e === undefined || !'"\\/bfnrt'.includes(e)) throw new Stop(i, `Escape inválido: \\${e ?? ""}.`);
+        if (e === undefined || !'"\\/bfnrt'.includes(e)) throw new Stop(i, "badEscape", { esc: `\\${e ?? ""}` });
         i += 2;
         continue;
       }
@@ -135,10 +135,10 @@ export function locateJsonError(text: string): JsonErrorAt | null {
 
   const number = () => {
     const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i));
-    if (!m || m[0] === "-") throw new Stop(i, "Número inválido.");
+    if (!m || m[0] === "-") throw new Stop(i, "badNumber");
     const after = text[i + m[0].length];
     if (after !== undefined && /[0-9.eE]/.test(after)) {
-      throw new Stop(i, /^-?0\d/.test(text.slice(i)) ? "Números não podem começar com 0." : "Número inválido.");
+      throw new Stop(i, /^-?0\d/.test(text.slice(i)) ? "leadingZero" : "badNumber");
     }
     i += m[0].length;
   };
@@ -148,10 +148,10 @@ export function locateJsonError(text: string): JsonErrorAt | null {
     if (i >= text.length) return null; // vazio não é erro aqui; quem chama decide
     value();
     ws();
-    if (i < text.length) throw new Stop(i, `Sobrou texto depois do fim do JSON: ${show(text[i])}.`);
+    if (i < text.length) throw new Stop(i, "extraText", { ch: text[i] });
     return null;
   } catch (e) {
-    if (e instanceof Stop) return { offset: e.offset, message: e.message };
+    if (e instanceof Stop) return { offset: e.offset, code: e.code, ...(e.params ? { params: e.params } : {}) };
     throw e;
   }
 }

@@ -2,23 +2,26 @@
 // Fusos para marcar reunião. Estado na URL (para mandar aos participantes):
 // ?c=America/Sao_Paulo,São Paulo,9,18&c=Europe/Lisbon,Lisboa,9,18&d=2026-12-09&h=11
 // Sem ?c=, usa a última lista desta pessoa (localStorage) ou a cidade do navegador.
+// Nomes de cidades da lista aparecem no idioma de quem abre o link.
+import { t } from "../../i18n";
+import "../../i18n/datetime";
 ---
 
 <div class="zones">
   <div class="card form">
     <div class="row">
       <div class="field">
-        <label for="tz-date">Data</label>
+        <label for="tz-date" data-t="tz.date">{t("tz.date")}</label>
         <div class="with-btn">
           <input type="date" id="tz-date" />
-          <button type="button" id="tz-today">Hoje</button>
+          <button type="button" id="tz-today" data-t="btn.today">{t("btn.today")}</button>
         </div>
       </div>
       <div class="field grow">
-        <label for="tz-add">Adicionar cidade ou fuso</label>
+        <label for="tz-add" data-t="tz.add">{t("tz.add")}</label>
         <div class="with-btn">
-          <input id="tz-add" autocomplete="off" spellcheck="false" placeholder="Lisboa, Nova York, Tóquio, Europe/Berlin…" />
-          <button type="button" id="tz-add-btn">Adicionar</button>
+          <input id="tz-add" autocomplete="off" spellcheck="false" placeholder={t("tz.add.placeholder")} data-t-attr="placeholder:tz.add.placeholder" />
+          <button type="button" id="tz-add-btn" data-t="btn.add">{t("btn.add")}</button>
         </div>
         <span id="tz-add-error" class="error small" hidden></span>
       </div>
@@ -32,34 +35,33 @@
       <table id="tz-grid" class="grid"></table>
     </div>
     <div class="legend small muted">
-      <span><i class="k work"></i> expediente</span>
-      <span><i class="k edge"></i> até 2 h antes ou depois</span>
-      <span><i class="k night"></i> fora de hora</span>
-      <span><i class="k best"></i> todos no expediente</span>
+      <span><i class="k work"></i> <span data-t="tz.legend.work">{t("tz.legend.work")}</span></span>
+      <span><i class="k edge"></i> <span data-t="tz.legend.edge">{t("tz.legend.edge")}</span></span>
+      <span><i class="k night"></i> <span data-t="tz.legend.night">{t("tz.legend.night")}</span></span>
+      <span><i class="k best"></i> <span data-t="tz.legend.best">{t("tz.legend.best")}</span></span>
     </div>
   </div>
 
   <div class="hero pick" aria-live="polite">
-    <p id="tz-summary" class="summary">Clique numa hora da grade para escolher o horário da reunião.</p>
+    <p id="tz-summary" class="summary">{t("tz.pick")}</p>
     <div class="pick-actions">
-      <button type="button" id="tz-copy" disabled>Copiar horário</button>
-      <button type="button" id="tz-link">Copiar link</button>
+      <button type="button" id="tz-copy" disabled data-t="tz.copy">{t("tz.copy")}</button>
+      <button type="button" id="tz-link" data-t="btn.copyLink">{t("btn.copyLink")}</button>
     </div>
   </div>
-  <p class="muted small">
-    O horário de verão de cada lugar é aplicado automaticamente para a data escolhida. A grade segue o dia no fuso da primeira
-    cidade; use ↑ para trocar a referência.
-  </p>
+  <p class="muted small" data-t="tz.note">{t("tz.note")}</p>
 </div>
 
 <script>
   import { formatYMD, parseYMD, type YMD } from "../../lib/datetime/calendar";
   import { DEFAULT_HOURS, dayGrid, decodePlace, encodePlace, offsetLabel, summary, type Place, type Slot } from "../../lib/datetime/meeting";
   import { pad2, wallAt } from "../../lib/datetime/tz";
-  import { localCity, resolveZone, zoneDatalistId } from "../../scripts/zone-input";
+  import { localCity, nameOf, placeName, resolveZone, zoneDatalistId } from "../../scripts/zone-input";
   import { copyText } from "../../scripts/ui";
+  import { onLocaleChange, t, tag } from "../../i18n";
+  import "../../i18n/datetime";
 
-  const root = document.querySelector<HTMLElement>('[data-tool="fusos"]')!;
+  const root = document.querySelector<HTMLElement>('[data-tool="time-zones"]')!;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const dateIn = $<HTMLInputElement>("tz-date");
   const addIn = $<HTMLInputElement>("tz-add");
@@ -107,25 +109,26 @@
         const info = document.createElement("div");
         info.className = "info";
         const name = document.createElement("strong");
-        name.textContent = p.name;
+        const label = placeName(p.name, p.tz);
+        name.textContent = label;
         const meta = document.createElement("span");
         meta.className = "muted small";
         const w = wallAt(now, p.tz);
-        meta.textContent = `${offsetLabel(now, p.tz)} · agora ${pad2(w.hour)}:${pad2(w.minute)}${i === 0 ? " · referência" : ""}`;
+        meta.textContent = t("tz.meta", { offset: offsetLabel(now, p.tz), time: `${pad2(w.hour)}:${pad2(w.minute)}` }) + (i === 0 ? ` · ${t("tz.reference")}` : "");
         info.append(name, meta);
 
         const hours = document.createElement("label");
         hours.className = "hours small";
-        hours.append("Expediente ");
+        hours.append(`${t("tz.hours")} `);
         const s = document.createElement("select");
-        s.setAttribute("aria-label", `Início do expediente em ${p.name}`);
+        s.setAttribute("aria-label", t("tz.hours.start", { city: label }));
         hourOptions(s, 0, 23, p.start);
         const e = document.createElement("select");
-        e.setAttribute("aria-label", `Fim do expediente em ${p.name}`);
+        e.setAttribute("aria-label", t("tz.hours.end", { city: label }));
         hourOptions(e, 1, 24, p.end);
         s.addEventListener("change", () => update(i, { start: Number(s.value) }));
         e.addEventListener("change", () => update(i, { end: Number(e.value) }));
-        hours.append(s, " às ", e);
+        hours.append(s, ` ${t("tz.hours.to")} `, e);
 
         const actions = document.createElement("div");
         actions.className = "row-actions";
@@ -133,16 +136,16 @@
           const up = document.createElement("button");
           up.type = "button";
           up.textContent = "↑";
-          up.title = "Subir (a primeira cidade é a referência da grade)";
-          up.setAttribute("aria-label", `Subir ${p.name}`);
+          up.title = t("tz.up");
+          up.setAttribute("aria-label", t("tz.up.label", { city: label }));
           up.addEventListener("click", () => move(i, i - 1));
           actions.append(up);
         }
         const rm = document.createElement("button");
         rm.type = "button";
         rm.textContent = "✕";
-        rm.title = "Remover";
-        rm.setAttribute("aria-label", `Remover ${p.name}`);
+        rm.title = t("btn.remove");
+        rm.setAttribute("aria-label", t("tz.remove.label", { city: label }));
         rm.addEventListener("click", () => remove(i));
         actions.append(rm);
 
@@ -164,7 +167,7 @@
     const hr = document.createElement("tr");
     const corner = document.createElement("th");
     corner.className = "corner";
-    corner.textContent = places[0].name;
+    corner.textContent = placeName(places[0].name, places[0].tz);
     hr.append(corner);
     slots.forEach((sl, i) => {
       const th = document.createElement("th");
@@ -174,7 +177,7 @@
       b.className = "hour";
       const c = sl.cells[0];
       b.textContent = pad2(c.hour);
-      b.setAttribute("aria-label", `${pad2(c.hour)}:${pad2(c.minute)} em ${places[0].name}`);
+      b.setAttribute("aria-label", t("tz.hourLabel", { time: `${pad2(c.hour)}:${pad2(c.minute)}`, city: placeName(places[0].name, places[0].tz) }));
       b.setAttribute("aria-pressed", String(selected === i));
       b.addEventListener("click", () => select(i));
       th.append(b);
@@ -188,7 +191,7 @@
       const tr = document.createElement("tr");
       const th = document.createElement("th");
       th.scope = "row";
-      th.textContent = p.name;
+      th.textContent = placeName(p.name, p.tz);
       tr.append(th);
       slots.forEach((sl, i) => {
         const c = sl.cells[r];
@@ -198,7 +201,7 @@
         if (c.dayShift) {
           const sup = document.createElement("sup");
           sup.textContent = c.dayShift > 0 ? `+${c.dayShift}` : String(c.dayShift);
-          sup.title = c.dayShift > 0 ? "dia seguinte" : "dia anterior";
+          sup.title = t(c.dayShift > 0 ? "tz.nextDay" : "tz.prevDay");
           td.append(sup);
         }
         td.addEventListener("click", () => select(i));
@@ -213,11 +216,15 @@
     const p = $("tz-summary");
     const copy = $<HTMLButtonElement>("tz-copy");
     if (selected === null || !slots[selected]) {
-      p.textContent = places.length ? "Clique numa hora da grade para escolher o horário da reunião." : "Adicione as cidades dos participantes.";
+      p.textContent = t(places.length ? "tz.pick" : "tz.empty");
       copy.disabled = true;
       return;
     }
-    p.textContent = summary(slots[selected].epochMs, places);
+    p.textContent = summary(
+      slots[selected].epochMs,
+      places.map((x) => ({ ...x, name: placeName(x.name, x.tz) })),
+      tag(),
+    );
     copy.disabled = false;
   }
 
@@ -283,13 +290,13 @@
     const err = $("tz-add-error");
     const c = resolveZone(addIn.value);
     if (!c) {
-      err.textContent = "Não encontrei essa cidade ou fuso. Escolha uma das sugestões.";
+      err.textContent = t("tz.notFound");
       err.hidden = false;
       return;
     }
     err.hidden = true;
-    if (!places.some((p) => p.tz === c.tz && p.name === c.name)) {
-      places.push({ name: c.name, tz: c.tz, ...DEFAULT_HOURS });
+    if (!places.some((p) => p.tz === c.tz && placeName(p.name, p.tz) === nameOf(c))) {
+      places.push({ name: nameOf(c), tz: c.tz, ...DEFAULT_HOURS });
       save();
     }
     addIn.value = "";
@@ -311,7 +318,7 @@
       if (stored.length) places = stored;
       else {
         const me = localCity();
-        places = [{ name: me.name, tz: me.tz, ...DEFAULT_HOURS }];
+        places = [{ name: nameOf(me), tz: me.tz, ...DEFAULT_HOURS }];
       }
     }
     date = parseYMD(q.get("d") ?? "") ?? todayIn(places[0]?.tz ?? "UTC");
@@ -346,8 +353,13 @@
   addIn.addEventListener("change", () => {
     if (resolveZone(addIn.value)) add();
   });
-  $("tz-copy").addEventListener("click", () => void copyText($("tz-summary").textContent!, "Horário copiado"));
-  $("tz-link").addEventListener("click", () => void copyText(location.href, "Link copiado"));
+  $("tz-copy").addEventListener("click", () => void copyText($("tz-summary").textContent!, t("tz.copied")));
+  $("tz-link").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  onLocaleChange(() => {
+    renderPlaces();
+    renderGrid();
+    renderSummary();
+  });
   root.addEventListener("tool-activate", (e) => {
     if ((e as CustomEvent).detail?.restore) loadFromUrl();
     else {

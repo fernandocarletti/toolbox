@@ -1,19 +1,24 @@
 // Contrato dos conversores: funções puras, sem DOM, testadas em *.test.ts.
 // O lado A é sempre o "humano" (JSON, texto); o B é o formato convertido.
 
-export interface ConvertError {
-  message: string;
+/** Mensagem como código + parâmetros; a interface traduz (dicionário "conv.err.<code>"). */
+export interface Msg {
+  code: string;
+  params?: Record<string, string | number>;
+}
+
+export interface ConvertError extends Msg {
   /** 1-based, quando dá para apontar o lugar do erro. */
   line?: number;
   column?: number;
 }
 
-export type Result = { ok: true; value: string; warnings: string[] } | { ok: false; error: ConvertError };
+export type Result = { ok: true; value: string; warnings: Msg[] } | { ok: false; error: ConvertError };
 
-export const ok = (value: string, warnings: string[] = []): Result => ({ ok: true, value, warnings });
-export const fail = (message: string, at?: { line: number; column: number }): Result => ({
+export const ok = (value: string, warnings: Msg[] = []): Result => ({ ok: true, value, warnings });
+export const fail = (code: string, params?: Msg["params"], at?: { line: number; column: number }): Result => ({
   ok: false,
-  error: { message, ...at },
+  error: { code, ...(params ? { params } : {}), ...at },
 });
 
 export type OptionValues = Record<string, string>;

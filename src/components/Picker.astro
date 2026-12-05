@@ -8,8 +8,12 @@
 export interface PickerOption {
   value: string;
   name: string;
+  /** Texto em inglês (build) e, opcionalmente, a chave para o navegador traduzir. */
   description: string;
+  descriptionKey?: string;
   group: string;
+  groupKey?: string;
+  groupParams?: Record<string, string>;
 }
 
 interface Props {
@@ -19,7 +23,7 @@ interface Props {
   value: string;
 }
 const { id, labelId, options, value } = Astro.props;
-const groups = [...new Set(options.map((o) => o.group))];
+const groups = [...new Map(options.map((o) => [o.group, o])).values()];
 const initial = options.find((o) => o.value === value) ?? options[0];
 ---
 
@@ -36,17 +40,19 @@ const initial = options.find((o) => o.value === value) ?? options[0];
   >
     <span class="current">
       <span id={`${id}-current-name`} class="name">{initial.name}</span>
-      <span id={`${id}-current-desc`} class="desc">{initial.description}</span>
+      <span id={`${id}-current-desc`} class="desc" data-t={initial.descriptionKey}>{initial.description}</span>
     </span>
     <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
   </button>
   <div id={`${id}-list`} class="list" role="listbox" aria-labelledby={labelId} tabindex="-1" hidden>
     {
-      groups.map((g) => (
-        <div role="group" aria-label={g}>
-          <div class="group" aria-hidden="true">{g}</div>
+      groups.map((g, gi) => (
+        <div role="group" aria-labelledby={`${id}-g${gi}`}>
+          <div class="group" id={`${id}-g${gi}`} role="presentation" data-t={g.groupKey} data-t-params={g.groupParams ? JSON.stringify(g.groupParams) : undefined}>
+            {g.group}
+          </div>
           {options
-            .filter((o) => o.group === g)
+            .filter((o) => o.group === g.group)
             .map((o) => (
               <div
                 role="option"
@@ -57,7 +63,7 @@ const initial = options.find((o) => o.value === value) ?? options[0];
                 aria-selected={o.value === initial.value ? "true" : "false"}
               >
                 <span class="name">{o.name}</span>
-                <span class="desc">{o.description}</span>
+                <span class="desc" data-t={o.descriptionKey}>{o.description}</span>
               </div>
             ))}
         </div>
@@ -111,7 +117,10 @@ const initial = options.find((o) => o.value === value) ?? options[0];
       for (const o of this.options) o.setAttribute("aria-selected", String(o === this.options[i]));
       const o = this.options[i];
       this.querySelector(".current .name")!.textContent = o.dataset.name!;
-      this.querySelector(".current .desc")!.textContent = o.dataset.desc!;
+      // a descrição já foi traduzida no próprio item da lista (data-t)
+      const desc = this.querySelector<HTMLElement>(".current .desc")!;
+      desc.textContent = o.querySelector(".desc")!.textContent;
+      if (o.querySelector<HTMLElement>(".desc")!.dataset.t) desc.dataset.t = o.querySelector<HTMLElement>(".desc")!.dataset.t;
     }
 
     private get isOpen() {

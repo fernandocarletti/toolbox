@@ -3,10 +3,41 @@
 import { addDays, type YMD } from "./calendar";
 import { formatOffset, isValidTimeZone, offsetMinutes, pad2, wallAt, wallToEpoch } from "./tz";
 
+type Lang = "en" | "pt" | "es";
+
+/** Cidade da lista (data/cities.json): nome igual nos três idiomas ou um por idioma; cc = país ISO. */
 export interface City {
-  name: string;
-  country: string;
+  name: string | Partial<Record<Lang, string>>;
+  cc: string | null;
   tz: string;
+}
+
+/** Nome da cidade no idioma (cai no inglês). */
+export function cityName(c: City, l: Lang = "en"): string {
+  return typeof c.name === "string" ? c.name : (c.name[l] ?? c.name.en ?? Object.values(c.name)[0]!);
+}
+
+const allNames = (c: City) => (typeof c.name === "string" ? [c.name] : Object.values(c.name));
+
+const regionNames = new Map<string, Intl.DisplayNames>();
+/** Nome do país no idioma, pelo código ISO (Intl.DisplayNames). */
+export function countryName(cc: string | null, l: Lang = "en"): string {
+  if (!cc) return "";
+  let d = regionNames.get(l);
+  if (!d) {
+    d = new Intl.DisplayNames([{ en: "en-US", pt: "pt-BR", es: "es-MX" }[l]], { type: "region" });
+    regionNames.set(l, d);
+  }
+  return d.of(cc) ?? cc;
+}
+
+/**
+ * Nome de um lugar no idioma atual: se o nome guardado (vindo da URL ou de outro idioma)
+ * for o de uma cidade da lista com o mesmo fuso, devolve o nome dessa cidade no idioma.
+ */
+export function localizePlaceName(name: string, tz: string, cities: City[], l: Lang): string {
+  const c = cities.find((x) => x.tz === tz && allNames(x).includes(name));
+  return c ? cityName(c, l) : name;
 }
 
 export interface Place {
@@ -88,7 +119,7 @@ export function dayGrid(date: YMD, places: Place[]): Slot[] {
   return slots;
 }
 
-const dayFmt = (tz: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, weekday: "short", day: "numeric", month: "short" });
+const dayFmt = (tz: string, locale: string) => new Intl.DateTimeFormat(locale, { timeZone: tz, weekday: "short", day: "numeric", month: "short" });
 const clean = (s: string) => s.replace(/\./g, "");
 
 /**
@@ -97,12 +128,12 @@ const clean = (s: string) => s.replace(/\./g, "");
  *   11:00 São Paulo
  *   23:00 Tóquio (qui, 10 de dez)
  */
-export function summary(epochMs: number, places: Place[]): string {
+export function summary(epochMs: number, places: Place[], locale = "en-US"): string {
   if (!places.length) return "";
-  const baseDay = clean(dayFmt(places[0].tz).format(epochMs));
+  const baseDay = clean(dayFmt(places[0].tz, locale).format(epochMs));
   const parts = places.map((p) => {
     const w = wallAt(epochMs, p.tz);
-    const day = clean(dayFmt(p.tz).format(epochMs));
+    const day = clean(dayFmt(p.tz, locale).format(epochMs));
     return `${pad2(w.hour)}:${pad2(w.minute)} ${p.name}${day !== baseDay ? ` (${day})` : ""}`;
   });
   return [baseDay, ...parts].join("\n");
@@ -143,22 +174,33 @@ const norm = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-/** Cidades da lista e, depois, fusos IANA que casam com a busca. */
-export function searchPlaces(query: string, cities: City[], zones: string[], limit = 8): City[] {
+/**
+ * Cidades da lista (casando o nome em qualquer idioma, o país no idioma `l` ou o fuso) e,
+ * depois, fusos IANA que casam com a busca.
+ */
+export function searchPlaces(query: string, cities: City[], zones: string[], limit = 8, l: Lang = "en"): City[] {
   const q = norm(query.trim());
   if (!q) return [];
   const scored: [number, City][] = [];
   for (const c of cities) {
-    const n = norm(c.name);
-    const score = n.startsWith(q) ? 0 : n.includes(q) ? 1 : norm(c.country).startsWith(q) ? 2 : norm(c.tz).includes(q) ? 3 : -1;
+    const names = allNames(c).map(norm);
+    const score = names.some((n) => n.startsWith(q))
+      ? 0
+      : names.some((n) => n.includes(q))
+        ? 1
+        : norm(countryName(c.cc, l)).startsWith(q)
+          ? 2
+          : norm(c.tz).includes(q)
+            ? 3
+            : -1;
     if (score >= 0) scored.push([score, c]);
   }
-  scored.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name));
+  scored.sort((a, b) => a[0] - b[0] || cityName(a[1], l).localeCompare(cityName(b[1], l)));
   const out = scored.map((x) => x[1]);
   const known = new Set(cities.map((c) => c.tz));
   for (const z of zones) {
     if (out.length >= limit * 2) break;
-    if (!known.has(z) && norm(z).includes(q.replace(/ /g, "_"))) out.push({ name: nameFromZone(z), country: z, tz: z });
+    if (!known.has(z) && norm(z).includes(q.replace(/ /g, "_"))) out.push({ name: nameFromZone(z), cc: null, tz: z });
   }
   return out.slice(0, limit);
 }

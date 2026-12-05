@@ -1,92 +1,121 @@
-// Catálogo de ferramentas: alimenta a página inicial (cartões e busca) e o cabeçalho
-// de cada ferramenta. Uma entrada por página/grupo em src/pages/.
-
+// Catálogo de ferramentas: alimenta a página inicial (cartões e busca) e o cabeçalho de
+// cada ferramenta. Textos são chaves de dicionário (o HTML sai em inglês e o navegador
+// traduz); as palavras-chave da busca juntam os três idiomas, para achar "fuso", "huso"
+// ou "time zone" em qualquer um.
+import { LOCALES, t, tList } from "./i18n";
+import "./i18n/common";
+import "./i18n/converters";
+import "./i18n/datetime";
+import "./i18n/indices";
+import "./i18n/inflation";
+import { converters } from "./lib/converters/registry";
+import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
 
 export type Category = "fin" | "dev" | "date";
 
-export const categories: Record<Category, { name: string }> = {
-  fin: { name: "Finanças" },
-  dev: { name: "Dev e texto" },
-  date: { name: "Datas" },
-};
+export const categoryKeys: Record<Category, string> = { fin: "cat.fin", dev: "cat.dev", date: "cat.date" };
 
 /** Atalho que a busca da página inicial encontra (sub-ferramenta, índice etc.). */
 export interface Shortcut {
-  label: string;
-  href: string;
-  keywords?: string;
+  labelKey: string;
+  labelParams?: Record<string, string>;
   /** Linha de baixo no resultado da busca; sem ela, o nome da ferramenta. */
-  hint?: string;
+  hintKey?: string;
+  /** Parâmetros da dica; valores que são chaves de dicionário são traduzidos pelo cliente. */
+  hintParams?: Record<string, string>;
+  /** Para o cartão da página inicial, que mostra o nome curto. */
+  shortLabel?: string;
+  href: string;
+  /** Palavras para a busca, já nos três idiomas. */
+  keywords: string;
   /** Aparece como link no cartão da página inicial. */
   featured?: boolean;
 }
 
-// Um atalho por índice, gerado do catálogo: todo índice novo já entra na busca, com o país.
-const extraKeywords: Record<string, string> = {
-  "igp-m": "aluguel igpm",
-  inpc: "salário inss",
-  "incc-di": "imóvel construção",
-  "incc-m": "imóvel planta construção",
-  "ipca-e": "precatório judicial",
-  "cpi-u": "dólar usd eua",
-  "hicp-ea": "euro eur europa",
-  "inpc-mx": "mexico peso mxn",
-};
-const featuredIndices = ["ipca", "igp-m", "cpi-u"];
-const inflationShortcuts: Shortcut[] = indices.map((i) => {
-  const c = currencyInfo[i.currency];
-  return {
-    label: `Correção pelo ${i.pickerName ?? i.name}`,
-    href: `/inflacao/?i=${i.slug}`,
-    hint: `Inflação · ${c.country}`,
-    keywords: [i.name, i.fullName, i.description, i.uses.join(" "), c.country, c.name, c.code, extraKeywords[i.slug] ?? ""].join(" "),
-    featured: featuredIndices.includes(i.slug),
-  };
-});
-
 export interface Tool {
   slug: string; // /<slug>/
-  name: string;
-  description: string;
   category: Category;
   icon: string; // nome do ícone Tabler
   shortcuts: Shortcut[];
 }
 
+/** Texto de uma chave nos três idiomas, para a busca. */
+const allLangs = (key: string, params?: Record<string, string>) => LOCALES.map((l) => t(key, params, l)).join(" ");
+
+// Um atalho por índice, gerado do catálogo: todo índice novo já entra na busca, com o país.
+const extraKeywords: Record<string, string> = {
+  "igp-m": "aluguel igpm rent renta",
+  inpc: "salário inss wage salario",
+  "incc-di": "imóvel construção construction",
+  "incc-m": "imóvel planta construção off-plan preventa",
+  "ipca-e": "precatório judicial court",
+  "cpi-u": "dólar dollar usd eua usa us",
+  "hicp-ea": "euro eur europa europe",
+  "inpc-mx": "mexico méxico peso mxn inegi",
+};
+const featuredIndices = ["ipca", "igp-m", "cpi-u"];
+const inflationShortcuts: Shortcut[] = indices.map((i) => {
+  const c = currencyInfo[i.currency];
+  const index = i.pickerName ?? i.name;
+  return {
+    labelKey: "shortcut.inflation",
+    labelParams: { index },
+    hintKey: "shortcut.inflation.hint",
+    hintParams: { country: c.countryKey },
+    shortLabel: i.name,
+    href: `/inflation/?i=${i.slug}`,
+    keywords: [
+      i.name,
+      i.fullName,
+      allLangs("shortcut.inflation", { index }),
+      allLangs(`idx.${i.slug}.description`),
+      LOCALES.map((l) => tList(`idx.${i.slug}.uses`, l).join(" ")).join(" "),
+      allLangs(c.countryKey),
+      allLangs(c.nameKey),
+      c.code,
+      extraKeywords[i.slug] ?? "",
+    ].join(" "),
+    featured: featuredIndices.includes(i.slug),
+  };
+});
+
+const converterKeywords: Record<string, string> = {
+  "json-yaml": "json yaml yml converter convert formatar format",
+  base64: "base64 codificar decodificar encode decode",
+  url: "url encode decode percent querystring",
+};
+const dateKeywords: Record<string, string> = {
+  timestamp: "timestamp unix epoch iso data date fecha",
+  difference:
+    "diferença diferencia difference datas dates fechas dias úteis business days días hábiles prazo deadline plazo feriados holidays festivos",
+  "time-zones": "fuso huso time zone timezone reunião meeting reunión cidades cities ciudades",
+};
+
 export const tools: Tool[] = [
+  { slug: "inflation", category: "fin", icon: "trending-up", shortcuts: inflationShortcuts },
   {
-    slug: "inflacao",
-    name: "Inflação",
-    description: "Corrija valores pela inflação: IPCA, IGP-M, INCC e outros índices do Brasil, CPI dos EUA, HICP do euro e INPC do México.",
-    category: "fin",
-    icon: "trending-up",
-    shortcuts: inflationShortcuts,
-  },
-  {
-    slug: "conversores",
-    name: "Conversores",
-    description: "JSON ↔ YAML, Base64 e URL encode, nos dois sentidos, enquanto você digita.",
+    slug: "converters",
     category: "dev",
     icon: "arrows-exchange",
-    shortcuts: [
-      { label: "JSON ↔ YAML", href: "/conversores/json-yaml/", keywords: "json yaml yml converter formatar" },
-      { label: "Base64", href: "/conversores/base64/", keywords: "base64 codificar decodificar encode decode" },
-      { label: "URL encode", href: "/conversores/url/", keywords: "url encode decode percent querystring" },
-    ],
+    shortcuts: converters.map((c) => ({
+      labelKey: `conv.${c.slug}.name`,
+      href: `/converters/${c.slug}/`,
+      keywords: `${allLangs(`conv.${c.slug}.name`)} ${allLangs(`conv.${c.slug}.description`)} ${converterKeywords[c.slug] ?? ""}`,
+      featured: true,
+    })),
   },
   {
-    slug: "data-hora",
-    name: "Data e hora",
-    description: "Timestamp Unix e ISO, diferença entre datas com dias úteis e fusos horários para marcar reunião.",
+    slug: "date-time",
     category: "date",
     icon: "calendar-time",
-    shortcuts: [
-      { label: "Conversor de timestamp", href: "/data-hora/timestamp/", keywords: "timestamp unix epoch iso data" },
-      { label: "Diferença entre datas", href: "/data-hora/diferenca/", keywords: "diferença datas dias úteis prazo feriados somar horas" },
-      { label: "Fusos horários", href: "/data-hora/fusos/", keywords: "fuso horário reunião timezone cidades" },
-    ],
+    shortcuts: dateTools.map((d) => ({
+      labelKey: `dt.${d.slug}.name`,
+      href: `/date-time/${d.slug}/`,
+      keywords: `${allLangs(`dt.${d.slug}.name`)} ${allLangs(`dt.${d.slug}.description`)} ${dateKeywords[d.slug] ?? ""}`,
+      featured: true,
+    })),
   },
 ];
 
-export const toolBySlug = (slug: string) => tools.find((t) => t.slug === slug)!;
+export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;

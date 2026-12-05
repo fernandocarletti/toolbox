@@ -12,11 +12,11 @@ const formEncode = (s: string) =>
     .replace(/%20/g, "+");
 
 /** Primeira sequência % malformada ou que não forma UTF-8 válido. */
-function badEscape(s: string): { offset: number; message: string } | null {
+function badEscape(s: string): { offset: number; code: string; seq: string } | null {
   for (let i = 0; i < s.length; i++) {
     if (s[i] !== "%") continue;
     if (!/^[0-9a-fA-F]{2}$/.test(s.slice(i + 1, i + 3))) {
-      return { offset: i, message: `'%' precisa de 2 dígitos hexadecimais depois (veio '${s.slice(i, i + 3)}'). Para um % literal, use %25.` };
+      return { offset: i, code: "urlBadPercent", seq: s.slice(i, i + 3) };
     }
     // junta a sequência de bytes %XX%XX… e testa se é UTF-8
     let j = i;
@@ -28,7 +28,7 @@ function badEscape(s: string): { offset: number; message: string } | null {
     try {
       new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
     } catch {
-      return { offset: i, message: `'${s.slice(i, j)}' não forma um caractere UTF-8 válido.` };
+      return { offset: i, code: "urlBadUtf8", seq: s.slice(i, j) };
     }
     i = j - 1;
   }
@@ -43,18 +43,18 @@ export const url: Converter = {
       return ok(encodeURIComponent(a));
     } catch {
       // só acontece com surrogate solto (ex.: meio emoji colado)
-      return fail("O texto tem um caractere Unicode incompleto e não dá para codificar.");
+      return fail("urlLoneSurrogate");
     }
   },
 
   toA(b: string, opts: OptionValues): Result {
     const s = opts.mode === "form" ? b.replace(/\+/g, " ") : b;
     const bad = badEscape(s);
-    if (bad) return fail(bad.message, lineCol(b, bad.offset));
+    if (bad) return fail(bad.code, { seq: bad.seq }, lineCol(b, bad.offset));
     try {
       return ok(opts.mode === "uri" ? decodeURI(s) : decodeURIComponent(s));
     } catch {
-      return fail("Texto codificado inválido.");
+      return fail("urlInvalid");
     }
   },
 };

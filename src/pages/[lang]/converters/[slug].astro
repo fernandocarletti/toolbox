@@ -1,0 +1,13 @@
+---
+import Converter from "../../../views/Converter.astro";
+import { converters, type ConverterInfo } from "../../../lib/converters/registry";
+import { SEO_LOCALES } from "../../../lib/seo";
+
+export function getStaticPaths() {
+  return SEO_LOCALES.flatMap((lang) => converters.map((c) => ({ params: { lang, slug: c.slug }, props: { info: c } })));
+}
+const { info } = Astro.props as { info: ConverterInfo };
+const { lang } = Astro.params as { lang: "pt" | "es" };
+---
+
+<Converter info={info} lang={lang} />

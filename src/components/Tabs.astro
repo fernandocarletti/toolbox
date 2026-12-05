@@ -1,23 +1,25 @@
 ---
 // Abas de sub-ferramenta como links (funcionam sem JS); a página pode interceptar o
 // clique para trocar sem recarregar (history.pushState) e atualizar aria-current.
+// Rótulos por chave de dicionário: o HTML sai em inglês e o navegador traduz.
 import Icon from "./Icon.astro";
+import { t } from "../i18n";
 
 interface Props {
   id: string;
-  label: string;
+  labelKey: string;
   current: string;
-  items: { value: string; label: string; href: string; icon: string }[];
+  items: { value: string; labelKey: string; href: string; icon: string }[];
 }
-const { id, label, current, items } = Astro.props;
+const { id, labelKey, current, items } = Astro.props;
 ---
 
-<nav class="tabs" id={id} aria-label={label}>
+<nav class="tabs" id={id} aria-label={t(labelKey)} data-t-attr={`aria-label:${labelKey}`}>
   {
     items.map((it) => (
       <a href={it.href} data-value={it.value} aria-current={it.value === current ? "page" : undefined}>
         <Icon name={it.icon} />
-        {it.label}
+        <span data-t={it.labelKey}>{t(it.labelKey)}</span>
       </a>
     ))
   }

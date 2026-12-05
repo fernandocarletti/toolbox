@@ -1,0 +1,13 @@
+---
+// Uma URL por conversor (/converters/json-yaml/, /converters/base64/…), todas com a mesma
+// página (src/views/Converter.astro).
+import Converter from "../../views/Converter.astro";
+import { converters, type ConverterInfo } from "../../lib/converters/registry";
+
+export function getStaticPaths() {
+  return converters.map((c) => ({ params: { slug: c.slug }, props: { info: c } }));
+}
+const { info } = Astro.props as { info: ConverterInfo };
+---
+
+<Converter info={info} lang="en" />

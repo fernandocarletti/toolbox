@@ -1,4 +1,6 @@
 ---
+import { t } from "../../i18n";
+import "../../i18n/datetime";
 // Conversor de timestamp. Estado na URL: ?t=<entrada>&tz=<fuso IANA> (datas não são
 // sensíveis como o texto dos conversores, e o link serve para mostrar um instante).
 ---
@@ -6,24 +8,30 @@
 <div class="ts">
   <div class="ts-col ts-left">
   <div class="card now">
-    <span class="muted">Agora</span>
+    <span class="muted" data-t="ts.now">{t("ts.now")}</span>
     <code id="ts-now" class="num">—</code>
-    <button type="button" id="ts-now-copy">Copiar</button>
-    <button type="button" id="ts-now-use">Usar</button>
+    <button type="button" id="ts-now-copy" data-t="btn.copy">{t("btn.copy")}</button>
+    <button type="button" id="ts-now-use" data-t="btn.use">{t("btn.use")}</button>
   </div>
 
   <div class="card form">
-    <div class="tabs tabs-line" role="tablist" aria-label="Modo">
-      <button type="button" role="tab" id="ts-tab-one" aria-selected="true">Um valor</button>
-      <button type="button" role="tab" id="ts-tab-list" aria-selected="false">Lista (um por linha)</button>
+    <div class="tabs tabs-line" role="tablist" aria-label={t("ts.mode")} data-t-attr="aria-label:ts.mode">
+      <button type="button" role="tab" id="ts-tab-one" aria-selected="true" data-t="ts.mode.one">{t("ts.mode.one")}</button>
+      <button type="button" role="tab" id="ts-tab-list" aria-selected="false" data-t="ts.mode.list">{t("ts.mode.list")}</button>
     </div>
     <div class="row">
       <div class="field grow" id="ts-one-field">
-        <label for="ts-input">Timestamp ou data</label>
-        <input id="ts-input" autocomplete="off" spellcheck="false" placeholder="1733340600, 2026-12-04T19:30, 04/12/2026 19:30, agora" />
+        <label for="ts-input" data-t="ts.input">{t("ts.input")}</label>
+        <input
+          id="ts-input"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={t("ts.input.placeholder")}
+          data-t-attr="placeholder:ts.input.placeholder"
+        />
       </div>
       <div class="field zone">
-        <label for="ts-zone">Fuso</label>
+        <label for="ts-zone" data-t="ts.zone">{t("ts.zone")}</label>
         <input id="ts-zone" autocomplete="off" spellcheck="false" />
       </div>
     </div>
@@ -32,16 +40,15 @@
 
     <div id="ts-list" class="list" hidden>
       <div>
-        <label for="ts-list-in">Entrada</label>
+        <label for="ts-list-in" data-t="ts.list.in">{t("ts.list.in")}</label>
         <textarea id="ts-list-in" spellcheck="false" placeholder="1733340600&#10;1733344200000&#10;2026-12-04T19:30:00Z"></textarea>
       </div>
       <div>
-        <label for="ts-list-out">Data no fuso (ISO 8601)</label>
+        <label for="ts-list-out" data-t="ts.list.out">{t("ts.list.out")}</label>
         <textarea id="ts-list-out" readonly></textarea>
       </div>
     </div>
   </div>
-
   </div>
   <div class="ts-col ts-right">
   <div class="hero" id="ts-hero" hidden>
@@ -56,11 +63,13 @@
 </div>
 
 <script>
-  import { convertLine, formatsFor, kindLabel, parseInstant } from "../../lib/datetime/timestamp";
+  import { convertLine, formatsFor, parseInstant } from "../../lib/datetime/timestamp";
   import { formatOffset, offsetMinutes } from "../../lib/datetime/tz";
-  import { localCity, resolveZone, zoneDatalistId, zoneLabel } from "../../scripts/zone-input";
+  import { localCity, nameOf, resolveZone, zoneDatalistId, zoneLabel } from "../../scripts/zone-input";
   import type { City } from "../../lib/datetime/meeting";
   import { copyText } from "../../scripts/ui";
+  import { getLocale, onLocaleChange, t, tag } from "../../i18n";
+  import "../../i18n/datetime";
 
   const root = document.querySelector<HTMLElement>('[data-tool="timestamp"]')!;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -73,7 +82,9 @@
   let zone: City = localCity();
   let mode: "one" | "list" = "one";
 
-  const copy = (text: string, _btn?: HTMLButtonElement) => void copyText(text);
+  const copy = (text: string) => void copyText(text);
+  /** "04/12/2026" é dia/mês em português e espanhol (México), mês/dia em inglês (EUA). */
+  const dayFirst = () => getLocale() !== "en";
 
   function syncUrl() {
     if (root.hidden) return;
@@ -93,20 +104,23 @@
     if (mode === "list") {
       listOut.value = listIn.value
         .split("\n")
-        .map((l) => convertLine(l, zone.tz, now))
+        .map((l) => {
+          const r = convertLine(l, zone.tz, now, dayFirst());
+          return "text" in r ? r.text : `⚠ ${t("ts.err.short")}`;
+        })
         .join("\n");
       table.hidden = true;
       err.hidden = true;
-      read.textContent = `Datas sem fuso no texto são lidas em ${zone.name} (${formatOffset(offsetMinutes(now, zone.tz))}).`;
+      read.textContent = t("ts.listNote", { zone: nameOf(zone), offset: formatOffset(offsetMinutes(now, zone.tz)) });
       syncUrl();
       return;
     }
     // campo vazio: mostra a hora atual (atualiza a cada segundo) em vez de uma área em branco
     const text = input.value.trim();
     const showingNow = !text;
-    const r = parseInstant(text || "agora", zone.tz, now);
+    const r = parseInstant(text || "now", zone.tz, now, dayFirst());
     if (!r.ok) {
-      err.textContent = r.error;
+      err.textContent = t(`ts.err.${r.error}`);
       err.hidden = false;
       table.hidden = true;
       read.textContent = "";
@@ -115,16 +129,18 @@
     }
     err.hidden = true;
     const p = r.value;
+    const kind = t(`ts.kind.${p.kind}`);
     read.textContent = showingNow
-      ? "Mostrando a hora atual. Digite um timestamp ou uma data para converter."
-      : `Lido como ${kindLabel[p.kind]}` +
-        (p.usedZone ? `, no fuso de ${zone.name} (${formatOffset(offsetMinutes(p.epochMs, zone.tz))}), porque o texto não diz o fuso.` : ".");
+      ? t("ts.showingNow")
+      : p.usedZone
+        ? t("ts.readZone", { kind, zone: nameOf(zone), offset: formatOffset(offsetMinutes(p.epochMs, zone.tz)) })
+        : t("ts.read", { kind });
     const body = table.querySelector("tbody")!;
     body.replaceChildren(
-      ...formatsFor(p.epochMs, zone.tz, now).map((row) => {
+      ...formatsFor(p.epochMs, zone.tz, now, tag()).map((row) => {
         const tr = document.createElement("tr");
         const th = document.createElement("th");
-        th.textContent = row.key === "iso-zone" || row.key === "long-zone" ? `${row.label} (${zone.name})` : row.label;
+        th.textContent = t(`ts.fmt.${row.key}`, { zone: nameOf(zone) });
         const td = document.createElement("td");
         const code = document.createElement("code");
         code.textContent = row.value;
@@ -132,18 +148,18 @@
         const tdBtn = document.createElement("td");
         const b = document.createElement("button");
         b.type = "button";
-        b.textContent = "Copiar";
-        b.addEventListener("click", () => copy(row.value, b));
+        b.textContent = t("btn.copy");
+        b.addEventListener("click", () => copy(row.value));
         tdBtn.append(b);
         tr.append(th, td, tdBtn);
         return tr;
       }),
     );
     table.hidden = false;
-    const w = new Intl.DateTimeFormat("pt-BR", { timeZone: zone.tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const t = new Intl.DateTimeFormat("pt-BR", { timeZone: zone.tz, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    $("ts-hero-date").textContent = `${w.format(p.epochMs)} · ${zone.name}`;
-    $("ts-hero-time").textContent = t.format(p.epochMs);
+    const w = new Intl.DateTimeFormat(tag(), { timeZone: zone.tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const tm = new Intl.DateTimeFormat(tag(), { timeZone: zone.tz, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("ts-hero-date").textContent = `${w.format(p.epochMs)} · ${nameOf(zone)}`;
+    $("ts-hero-time").textContent = tm.format(p.epochMs);
     $("ts-hero-off").textContent = formatOffset(offsetMinutes(p.epochMs, zone.tz));
     $("ts-hero").hidden = false;
     syncUrl();
@@ -173,9 +189,9 @@
   tick();
   setInterval(() => {
     tick();
-    if (mode === "one" && /^(agora|now|)$/i.test(input.value.trim())) render();
+    if (mode === "one" && /^(agora|now|ahora|)$/i.test(input.value.trim())) render();
   }, 1000);
-  $("ts-now-copy").addEventListener("click", (e) => copy($("ts-now").textContent!, e.currentTarget as HTMLButtonElement));
+  $("ts-now-copy").addEventListener("click", () => copy($("ts-now").textContent!));
   $("ts-now-use").addEventListener("click", () => {
     setMode("one");
     input.value = $("ts-now").textContent!;
@@ -194,6 +210,10 @@
   $("ts-tab-one").addEventListener("click", () => setMode("one"));
   $("ts-tab-list").addEventListener("click", () => setMode("list"));
   root.addEventListener("tool-activate", (e) => ((e as CustomEvent).detail?.restore ? loadFromUrl() : syncUrl()));
+  onLocaleChange(() => {
+    zoneIn.value = zoneLabel(zone);
+    render();
+  });
 
   loadFromUrl();
 </script>

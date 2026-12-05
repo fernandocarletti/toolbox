@@ -1,7 +1,7 @@
 # toolbox
 
-Small, fast, ad-free tools that run entirely in the browser. Live at
-**toolbox.carletti.dev**.
+Small, fast, ad-free tools that run entirely in the browser, in English,
+Portuguese (BR) and Spanish (MX). Live at **toolbox.carletti.dev**.
 
 There's no server and no runtime API calls. Everything a tool needs, data
 included, lives in this repo and is bundled at build time.
@@ -21,10 +21,11 @@ src/lib/<tool>.ts      pure logic + <tool>.test.ts
 src/pages/<tool>/      the tool's page (UI + small client script)
 src/lib/converters/    converters: registry (metadata), one module per converter, tests
 src/lib/datetime/      time zones (Intl only), calendar + BR holidays, timestamp parsing, meeting grid
-src/components/datetime/  the three date tools (timestamp, diferença, fusos)
+src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes
 src/scripts/ui.ts      copy + toast, theme toggle, recently used tools
+src/i18n/              translations: core + one dictionary per area (en, pt, es)
 src/tools.ts           catalog shown on the home page
 public/_headers        Cloudflare cache headers
 ```

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { indexBySlug, indices } from "./indices";
-import { byYear, correct as correctIn, currencies, currencyAt, formatMonth, parseAmount, type Month, type Series } from "./inflation";
+import { byYear, correct as correctIn, currencies, currencyAt, InflationError, parseAmount, type Month, type Series } from "./inflation";
 import { loadSeries } from "./series";
 
 const all: Record<string, Series> = {};
@@ -130,7 +130,7 @@ describe("México (INPC, convenção do INEGI: índice de B ÷ índice de A)", (
     const long = correctBy("inpc-mx", 1, "1980-01", "2026-01");
     expect(long.reforms.map((r) => r.code)).toEqual(["N$", "MX$"]);
     expect(long.divisor).toBe(1000);
-    expect(long.toCurrency.name).toBe("peso mexicano");
+    expect(long.toCurrency.name).toBe("curname.peso-mx");
     expect(correctBy("inpc-mx", 1, "2000-01", "2026-01").reforms).toEqual([]);
   });
 });
@@ -171,7 +171,7 @@ describe("moedas", () => {
     expect(currencyAt("1986-03").code).toBe("Cz$");
     expect(currencyAt("1989-01").code).toBe("Cz$"); // cruzado novo só em 16/01
     expect(currencyAt("1989-02").code).toBe("NCz$");
-    expect(currencyAt("1990-04").name).toBe("cruzeiro");
+    expect(currencyAt("1990-04").name).toBe("curname.cruzeiro");
     expect(currencyAt("1993-08").code).toBe("CR$");
     expect(currencyAt("1994-06").code).toBe("CR$");
     expect(currencyAt("1994-07").code).toBe("R$");
@@ -222,19 +222,34 @@ describe("byYear", () => {
 
 describe("parseAmount", () => {
   it.each([
-    ["1.234,56", 1234.56],
-    ["R$ 1.234,56", 1234.56],
-    ["1234,5", 1234.5],
-    ["1234.56", 1234.56],
-    ["1.000", 1000],
-    ["100", 100],
-    ["", NaN],
-    ["abc", NaN],
-  ])("%s → %s", (s, n) => {
-    expect(parseAmount(s)).toEqual(n);
+    ["1.234,56", ",", 1234.56],
+    ["R$ 1.234,56", ",", 1234.56],
+    ["1234,5", ",", 1234.5],
+    ["1234.56", ",", 1234.56],
+    ["1.000", ",", 1000],
+    ["100", ",", 100],
+    ["1,234.56", ".", 1234.56],
+    ["US$ 1,234", ".", 1234],
+    ["1,000", ".", 1000],
+    ["1.000", ".", 1],
+    ["1,5", ".", 1.5],
+    ["1,234,567.8", ".", 1234567.8],
+    ["1.234.567", ",", 1234567],
+    ["", ",", NaN],
+    ["abc", ".", NaN],
+    ["1.2.3", ",", NaN],
+  ] as const)("%s (decimal '%s') → %s", (s, dec, n) => {
+    expect(parseAmount(s, dec)).toEqual(n);
   });
 });
 
-it("formatMonth", () => {
-  expect(formatMonth("2024-03")).toBe("mar/2024");
+it("erros têm código e parâmetros", () => {
+  try {
+    correct(1, "1979-12", "1980-05");
+    throw new Error("devia falhar");
+  } catch (e) {
+    expect(e).toBeInstanceOf(InflationError);
+    expect((e as InflationError).code).toBe("seriesStarts");
+    expect((e as InflationError).params).toEqual({ month: "1980-01" });
+  }
 });

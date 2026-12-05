@@ -1,0 +1,301 @@
+---
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import { categoryKeys, tools } from "../tools";
+import { setBuildLocale, t, type Locale } from "../i18n";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+
+// índice de busca: ferramentas + atalhos (sub-ferramentas, índices). Rótulos são chaves;
+// o navegador traduz no idioma atual. As palavras-chave já juntam os três idiomas.
+const searchIndex = tools.flatMap((x) => [
+  {
+    labelKey: `tool.${x.slug}.name`,
+    hintKey: `tool.${x.slug}.description`,
+    href: `/${x.slug}/`,
+    keywords: (["en", "pt", "es"] as const).map((l) => `${t(`tool.${x.slug}.name`, undefined, l)} ${t(`tool.${x.slug}.description`, undefined, l)}`).join(" "),
+    cat: x.category,
+  },
+  ...x.shortcuts.map((s) => ({
+    labelKey: s.labelKey,
+    labelParams: s.labelParams,
+    hintKey: s.hintKey ?? `tool.${x.slug}.name`,
+    hintParams: s.hintParams,
+    href: s.href,
+    keywords: s.keywords,
+    cat: x.category,
+  })),
+]);
+const T = (key: string) => ({ "data-t": key });
+---
+
+<Base titleKey="home.title" descriptionKey="home.description" suffix={false}>
+  <section class="intro">
+    <h1 {...T("home.h1")}>{t("home.h1")}</h1>
+    <p class="lede" {...T("home.lede")}>{t("home.lede")}</p>
+
+    <div class="search" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-owns="search-results">
+      <Icon name="search" size={20} class="search-icon" />
+      <input
+        id="search"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder={t("home.search")}
+        aria-label={t("home.search.label")}
+        data-t-attr="placeholder:home.search;aria-label:home.search.label"
+        aria-controls="search-results"
+        aria-autocomplete="list"
+      />
+      <kbd class="kbd" aria-hidden="true">/</kbd>
+      <ul id="search-results" class="results" role="listbox" hidden></ul>
+    </div>
+
+    <div id="recent" class="recent" hidden>
+      <span class="tiny muted" {...T("home.recent")}>{t("home.recent")}</span>
+      <div class="chips"></div>
+    </div>
+  </section>
+
+  <ul class="grid">
+    {
+      tools.map((x) => (
+        <li class={`tool cat-${x.category}`}>
+          <a class="tool-main" href={`/${x.slug}/`}>
+            <span class="tool-icon">
+              <Icon name={x.icon} size={24} />
+            </span>
+            <span class="tool-name" {...T(`tool.${x.slug}.name`)}>{t(`tool.${x.slug}.name`)}</span>
+            <span class="tool-desc" {...T(`tool.${x.slug}.description`)}>{t(`tool.${x.slug}.description`)}</span>
+          </a>
+          <div class="tool-foot">
+            <span class="badge" {...T(categoryKeys[x.category])}>{t(categoryKeys[x.category])}</span>
+            <span class="links">
+              {(x.shortcuts.some((s) => s.featured) ? x.shortcuts.filter((s) => s.featured) : x.shortcuts.slice(0, 3)).map((s) =>
+                s.shortLabel ? (
+                  <a href={s.href}>{s.shortLabel}</a>
+                ) : (
+                  <a href={s.href} {...T(s.labelKey)}>
+                    {t(s.labelKey, s.labelParams)}
+                  </a>
+                ),
+              )}
+            </span>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+
+  <script is:inline type="application/json" id="search-data" set:html={JSON.stringify({ items: searchIndex })} />
+</Base>
+
+<script>
+  import { onLocaleChange, t } from "../i18n";
+  import "../i18n/common";
+  import "../i18n/converters";
+  import "../i18n/datetime";
+  import "../i18n/indices";
+  import "../i18n/inflation";
+
+  type Item = {
+    labelKey: string;
+    labelParams?: Record<string, string>;
+    hintKey: string;
+    hintParams?: Record<string, string>;
+    href: string;
+    keywords: string;
+    cat: string;
+  };
+  const data = JSON.parse(document.getElementById("search-data")!.textContent!) as { items: Item[] };
+  const input = document.getElementById("search") as HTMLInputElement;
+  const list = document.getElementById("search-results")!;
+  const box = input.closest(".search")!;
+  let active = -1;
+  let shown: Item[] = [];
+
+  const norm = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  // parâmetros que são chaves (ex.: país) são traduzidos também
+  const params = (p?: Record<string, string>) => (p ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, t(v)])) : undefined);
+  const label = (it: Item) => t(it.labelKey, it.labelParams);
+  const hint = (it: Item) => t(it.hintKey, params(it.hintParams));
+
+  function search(q: string): Item[] {
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    return data.items
+      .map((it) => {
+        const l = norm(label(it));
+        const hay = norm(`${label(it)} ${hint(it)} ${it.keywords}`);
+        if (!words.every((w) => hay.includes(w))) return null;
+        const score = l.startsWith(words[0]) ? 0 : l.includes(words[0]) ? 1 : 2;
+        return { it, score };
+      })
+      .filter((x): x is { it: Item; score: number } => x !== null)
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 8)
+      .map((x) => x.it);
+  }
+
+  function render() {
+    shown = search(input.value);
+    if (active >= shown.length) active = shown.length - 1;
+    list.replaceChildren(
+      ...shown.map((it, i) => {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.id = `res-${i}`;
+        li.className = `cat-${it.cat}`;
+        li.setAttribute("aria-selected", String(i === active));
+        const a = document.createElement("a");
+        a.href = it.href;
+        a.tabIndex = -1;
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        const tl = document.createElement("span");
+        tl.className = "res-label";
+        tl.textContent = label(it);
+        const h = document.createElement("span");
+        h.className = "res-hint";
+        h.textContent = hint(it);
+        a.append(dot, tl, h);
+        li.append(a);
+        return li;
+      }),
+    );
+    if (input.value.trim() && !shown.length) {
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = t("home.search.empty");
+      list.append(li);
+    }
+    const open = input.value.trim() !== "";
+    list.hidden = !open;
+    box.setAttribute("aria-expanded", String(open));
+    if (active >= 0 && shown[active]) input.setAttribute("aria-activedescendant", `res-${active}`);
+    else input.removeAttribute("aria-activedescendant");
+  }
+
+  input.addEventListener("input", () => {
+    active = 0; // a primeira sugestão já fica marcada: Enter abre
+    render();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!shown.length) return;
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length;
+      render();
+    } else if (e.key === "Enter" && shown[active]) {
+      e.preventDefault();
+      location.href = shown[active].href;
+    } else if (e.key === "Escape") {
+      input.value = "";
+      render();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== input && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      e.preventDefault();
+      input.focus();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!box.contains(e.target as Node)) list.hidden = true;
+  });
+  input.addEventListener("focus", () => {
+    if (input.value.trim()) list.hidden = false;
+  });
+
+  // usadas recentemente (gravadas pelas páginas das ferramentas, só neste navegador)
+  function renderRecent() {
+    try {
+      const recent = (JSON.parse(localStorage.getItem("toolbox.recent") ?? "[]") as { key?: string; href: string; cat: string }[]).filter((r) => r.key);
+      if (!recent.length) return;
+      const wrap = document.getElementById("recent")!;
+      wrap.querySelector(".chips")!.replaceChildren(
+        ...recent.slice(0, 5).map((r) => {
+          const a = document.createElement("a");
+          a.href = r.href;
+          a.className = `chip cat-${r.cat}`;
+          a.textContent = t(r.key!);
+          return a;
+        }),
+      );
+      wrap.hidden = false;
+    } catch {
+      /* sem armazenamento: não mostra */
+    }
+  }
+  renderRecent();
+  onLocaleChange(() => {
+    renderRecent();
+    render();
+  });
+</script>
+
+<style>
+  .intro { padding: 28px 0 32px; display: grid; gap: 4px; }
+  .intro h1 { max-width: 20ch; font-size: clamp(1.9rem, 1.3rem + 2.6vw, 2.75rem); letter-spacing: -0.03em; line-height: 1.08; }
+  .intro .lede { margin-bottom: 22px; }
+
+  .search { position: relative; max-width: 560px; }
+  .search :global(.search-icon) { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+  .search input {
+    min-height: 54px; padding-left: 44px; padding-right: 44px; font-size: 1.0625rem;
+    border-radius: 14px; background: var(--surface); box-shadow: var(--shadow);
+  }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .kbd {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    font: 500 0.8125rem var(--mono); color: var(--faint); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 1px 7px; pointer-events: none;
+  }
+  .search input:focus ~ .kbd { display: none; }
+  .results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 10; list-style: none; margin: 0;
+    padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-pop);
+  }
+  .results :global(li a) {
+    display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center;
+    padding: 9px 10px; border-radius: 9px; color: var(--text); text-decoration: none;
+  }
+  .results :global(li[aria-selected="true"] a), .results :global(li a:hover) { background: var(--hover); }
+  .results :global(.dot) { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); grid-row: span 2; }
+  .results :global(.res-label) { font-weight: 500; }
+  .results :global(.res-hint) { font-size: 0.8125rem; color: var(--muted); grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .results :global(.empty) { padding: 10px; color: var(--muted); font-size: 0.9375rem; }
+
+  .recent { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .recent :global(.chip) {
+    font-size: 0.875rem; font-weight: 500; padding: 4px 11px; border-radius: 999px; text-decoration: none;
+    background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line);
+  }
+  .recent :global(.chip:hover) { text-decoration: none; filter: brightness(0.97); }
+
+  .grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .tool {
+    display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
+  }
+  .tool:hover { border-color: var(--accent-line); box-shadow: var(--shadow); transform: translateY(-2px); }
+  .tool-main { display: grid; align-content: start; gap: 4px; padding: 20px 20px 14px; color: inherit; text-decoration: none; flex: 1; }
+  .tool-main:hover { text-decoration: none; }
+  .tool-icon {
+    width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; margin-bottom: 10px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line);
+  }
+  .tool-name { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
+  .tool-desc { color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
+  .tool-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+  .badge { font-size: 0.75rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+  .links { display: flex; gap: 4px 10px; flex-wrap: wrap; font-size: 0.875rem; }
+  .links a { color: var(--muted); text-decoration: none; }
+  .links a:hover { color: var(--accent); text-decoration: underline; }
+</style>

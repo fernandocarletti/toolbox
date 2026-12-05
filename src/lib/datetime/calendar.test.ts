@@ -69,7 +69,7 @@ describe("feriados", () => {
   });
 
   it("Consciência Negra só a partir de 2024", () => {
-    expect(holidaysOf(2023, "national").some((h) => h.name.includes("Consciência"))).toBe(false);
+    expect(holidaysOf(2023, "national").some((h) => h.id === "br.blackConsciousness")).toBe(false);
   });
 
   it("dias úteis: não conta o dia inicial, pula fim de semana e feriado", () => {
@@ -92,10 +92,67 @@ describe("feriados", () => {
   });
 
   it("lista feriados no intervalo", () => {
-    expect(holidaysBetween(d("2026-12-01"), d("2027-01-05"), "national").map((h) => h.name)).toEqual([
-      "Natal",
-      "Confraternização Universal",
+    expect(holidaysBetween(d("2026-12-01"), d("2027-01-05"), "national").map((h) => h.id)).toEqual(["christmas", "br.newYear"]);
+  });
+});
+
+describe("México e EUA", () => {
+  const ids = (y: number, cal: Parameters<typeof holidaysOf>[1]) => holidaysOf(y, cal).map((h) => `${f(h.date)} ${h.id}${h.observed ? "*" : ""}`);
+
+  it("México 2026 (LFT art. 74): segundas móveis", () => {
+    expect(ids(2026, "mx")).toEqual([
+      "2026-01-01 newYear",
+      "2026-02-02 mx.constitution",
+      "2026-03-16 mx.juarez",
+      "2026-05-01 labour",
+      "2026-09-16 mx.independence",
+      "2026-11-16 mx.revolution",
+      "2026-12-25 christmas",
     ]);
+  });
+
+  it("México: posse presidencial a cada 6 anos (1/out desde 2024, 1/dez antes)", () => {
+    expect(ids(2024, "mx")).toContain("2024-10-01 mx.inauguration");
+    expect(ids(2030, "mx")).toContain("2030-10-01 mx.inauguration");
+    expect(ids(2018, "mx")).toContain("2018-12-01 mx.inauguration");
+    expect(ids(2026, "mx").some((x) => x.includes("inauguration"))).toBe(false);
+  });
+
+  it("México: datas fixas antes de 2006", () => {
+    expect(ids(2005, "mx")).toEqual(expect.arrayContaining(["2005-02-05 mx.constitution", "2005-03-21 mx.juarez", "2005-11-20 mx.revolution"]));
+  });
+
+  it("México bancário (CNBV) 2026: Semana Santa, Finados e Guadalupe", () => {
+    expect(ids(2026, "mx-bank")).toEqual(
+      expect.arrayContaining(["2026-04-02 holyThursday", "2026-04-03 goodFriday", "2026-11-02 mx.dayOfTheDead", "2026-12-12 mx.guadalupe"]),
+    );
+    expect(ids(2026, "mx-bank")).toHaveLength(11);
+  });
+
+  it("EUA 2026 (OPM), com 4 de julho observado na sexta 3", () => {
+    expect(ids(2026, "us")).toEqual([
+      "2026-01-01 newYear",
+      "2026-01-19 us.mlk",
+      "2026-02-16 us.washington",
+      "2026-05-25 us.memorial",
+      "2026-06-19 us.juneteenth",
+      "2026-07-03 us.independence*",
+      "2026-09-07 us.labor",
+      "2026-10-12 us.columbus",
+      "2026-11-11 us.veterans",
+      "2026-11-26 us.thanksgiving",
+      "2026-12-25 christmas",
+    ]);
+  });
+
+  it("EUA: 1/jan num sábado é observado em 31/dez do ano anterior", () => {
+    // 1/jan/2022 caiu num sábado
+    expect(ids(2021, "us")).toContain("2021-12-31 newYear*");
+    expect(ids(2022, "us").some((x) => x.startsWith("2022-01-01"))).toBe(false);
+  });
+
+  it("dias úteis nos EUA pulam o feriado observado", () => {
+    expect(f(addBusinessDays(d("2026-07-02"), 1, "us"))).toBe("2026-07-06");
   });
 });
 

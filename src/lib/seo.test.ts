@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { alternates, localizedPath, neutralPath, pagePaths, sitemap } from "./seo";
+
+const SITE = "https://toolbox.carletti.dev";
+
+describe("seo", () => {
+  it("caminhos neutros e traduzidos", () => {
+    expect(neutralPath("/pt/inflation/")).toBe("/inflation/");
+    expect(neutralPath("/es/")).toBe("/");
+    expect(neutralPath("/es")).toBe("/");
+    expect(neutralPath("/inflation/")).toBe("/inflation/");
+    expect(neutralPath("/espanol/")).toBe("/espanol/"); // só o prefixo exato
+    expect(localizedPath("/converters/base64/", "es")).toBe("/es/converters/base64/");
+    expect(localizedPath("/", "en")).toBe("/");
+  });
+
+  it("alternates iguais a partir de qualquer versão", () => {
+    const a = alternates("/pt/date-time/difference/", SITE);
+    expect(a).toEqual(alternates("/date-time/difference/", SITE));
+    expect(a.map((x) => `${x.hreflang} ${x.href}`)).toEqual([
+      "en-US https://toolbox.carletti.dev/date-time/difference/",
+      "pt-BR https://toolbox.carletti.dev/pt/date-time/difference/",
+      "es-MX https://toolbox.carletti.dev/es/date-time/difference/",
+      "x-default https://toolbox.carletti.dev/date-time/difference/",
+    ]);
+  });
+
+  it("sitemap tem as três versões de cada página", () => {
+    const xml = sitemap(SITE);
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toHaveLength(pagePaths().length * 3);
+    expect(locs).toContain("https://toolbox.carletti.dev/es/inflation/");
+    expect(xml.match(/hreflang="x-default"/g)).toHaveLength(locs.length);
+  });
+});

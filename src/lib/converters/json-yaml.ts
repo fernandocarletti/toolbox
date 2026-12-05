@@ -1,6 +1,6 @@
 import { parseAllDocuments, stringify, visit, type Document } from "yaml";
 import { locateJsonError } from "./json-error";
-import { fail, lineCol, ok, type Converter, type OptionValues, type Result } from "./types";
+import { fail, lineCol, ok, type Converter, type Msg, type OptionValues, type Result } from "./types";
 
 // Ordena as chaves de objetos em qualquer profundidade (listas mantêm a ordem).
 function sortKeys(v: unknown): unknown {
@@ -20,8 +20,8 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false; re
     return { ok: true, value: JSON.parse(text) };
   } catch (e) {
     const at = locateJsonError(text);
-    if (at) return { ok: false, result: fail(at.message, lineCol(text, at.offset)) };
-    return { ok: false, result: fail(`JSON inválido: ${(e as Error).message}`) };
+    if (at) return { ok: false, result: fail(`json.${at.code}`, at.params, lineCol(text, at.offset)) };
+    return { ok: false, result: fail("jsonInvalid", { detail: (e as Error).message }) };
   }
 }
 
@@ -60,25 +60,25 @@ export const jsonYaml: Converter = {
         const [line, column] = err.linePos?.[0] ? [err.linePos[0].line, err.linePos[0].col] : [undefined, undefined];
         // a 1ª linha da mensagem termina em " at line N, column M:"; a posição vai à parte
         const msg = err.message.split("\n")[0].replace(/ at line \d+, column \d+:?$/, "");
-        return fail(`YAML inválido: ${msg}`, line ? { line, column: column! } : undefined);
+        return fail("yamlInvalid", { detail: msg }, line ? { line, column: column! } : undefined);
       }
     }
-    const warnings: string[] = [];
+    const warnings: Msg[] = [];
     let values: unknown[];
     try {
       values = docs.map((d) => d.toJS({ maxAliasCount: 1000 }));
     } catch (e) {
-      return fail(`YAML inválido: ${(e as Error).message}`);
+      return fail("yamlInvalid", { detail: (e as Error).message });
     }
-    if (docs.some(hasComments)) warnings.push("JSON não tem comentários: os comentários do YAML ficaram de fora.");
+    if (docs.some(hasComments)) warnings.push({ code: "yamlComments" });
     let value: unknown = values[0];
     if (docs.length > 1) {
-      warnings.push(`O YAML tem ${docs.length} documentos (separados por ---): viraram uma lista em JSON.`);
+      warnings.push({ code: "yamlDocs", params: { n: docs.length } });
       value = values;
     }
     if (opts.sort === "sort") value = sortKeys(value);
     const json = JSON.stringify(value, (_, v) => (typeof v === "bigint" ? Number(v) : v), Number(opts.indent) || 2);
-    if (json === undefined) return fail("Esse YAML não tem equivalente em JSON.");
+    if (json === undefined) return fail("yamlNoJson");
     return ok(json, warnings);
   },
 };

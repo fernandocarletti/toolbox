@@ -1,0 +1,13 @@
+---
+import DateTime from "../../../views/DateTime.astro";
+import { dateTools, type DateToolInfo } from "../../../lib/datetime/tools";
+import { SEO_LOCALES } from "../../../lib/seo";
+
+export function getStaticPaths() {
+  return SEO_LOCALES.flatMap((lang) => dateTools.map((t) => ({ params: { lang, slug: t.slug }, props: { info: t } })));
+}
+const { info } = Astro.props as { info: DateToolInfo };
+const { lang } = Astro.params as { lang: "pt" | "es" };
+---
+
+<DateTime info={info} lang={lang} />

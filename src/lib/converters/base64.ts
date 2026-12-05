@@ -19,24 +19,24 @@ export const base64: Converter = {
   toA(b: string): Result {
     // aceita as duas variantes, com ou sem padding, com espaços e quebras de linha (MIME)
     const bad = /[^A-Za-z0-9+/\-_=\s]/.exec(b);
-    if (bad) return fail(`Caractere que não existe em Base64: '${bad[0]}'.`, lineCol(b, bad.index));
+    if (bad) return fail("b64BadChar", { ch: bad[0] }, lineCol(b, bad.index));
     let s = b.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
     const pad = s.indexOf("=");
-    if (pad >= 0 && !/^=+$/.test(s.slice(pad))) return fail("'=' só pode aparecer no fim (é o preenchimento).");
+    if (pad >= 0 && !/^=+$/.test(s.slice(pad))) return fail("b64PadMiddle");
     s = s.replace(/=+$/, "");
-    if (s.length % 4 === 1) return fail("Tamanho inválido: sobrou 1 caractere no fim. Está faltando ou sobrando algo?");
+    if (s.length % 4 === 1) return fail("b64Length");
     s += "=".repeat((4 - (s.length % 4)) % 4);
     let bin: string;
     try {
       bin = atob(s);
     } catch {
-      return fail("Base64 inválido.");
+      return fail("b64Invalid");
     }
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     try {
       return ok(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch {
-      return fail(`Decodificou ${bytes.length} bytes, mas eles não são texto UTF-8 (parece um arquivo binário).`);
+      return fail("b64NotText", { bytes: bytes.length });
     }
   },
 };

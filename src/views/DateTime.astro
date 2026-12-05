@@ -1,0 +1,88 @@
+---
+// Data e hora: timestamp, diferença entre datas e fusos. Uma URL por ferramenta, mesma
+// página; o seletor troca sem recarregar. Cada ferramenta cuida dos próprios parâmetros
+// na URL e escuta "tool-activate" para sincronizar (ou restaurar, no voltar/avançar).
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Tabs from "../components/Tabs.astro";
+import TimestampTool from "../components/datetime/TimestampTool.astro";
+import DiffTool from "../components/datetime/DiffTool.astro";
+import ZonesTool from "../components/datetime/ZonesTool.astro";
+import { dateTools, type DateToolInfo } from "../lib/datetime/tools";
+import "../i18n/datetime";
+import { setBuildLocale, type Locale } from "../i18n";
+
+const { info, lang = "en" } = Astro.props as { info: DateToolInfo; lang?: Locale };
+setBuildLocale(lang);
+---
+
+<Base titleKey={`dt.${info.slug}.title`} descriptionKey={`dt.${info.slug}.summary`} category="date" wide>
+  <ToolHeader icon="calendar-time" titleKey={`dt.${info.slug}.title`} summaryKey={`dt.${info.slug}.summary`} titleId="dt-title" summaryId="dt-summary">
+    <Tabs
+      id="dt-tool"
+      labelKey="dt.tabs"
+      current={info.slug}
+      items={dateTools.map((d) => ({ value: d.slug, labelKey: `dt.${d.slug}.name`, href: `/date-time/${d.slug}/`, icon: d.icon }))}
+    />
+  </ToolHeader>
+
+  <div class="dt">
+    <section data-tool="timestamp" hidden={info.slug !== "timestamp"}><TimestampTool /></section>
+    <section data-tool="difference" hidden={info.slug !== "difference"}><DiffTool /></section>
+    <section data-tool="time-zones" hidden={info.slug !== "time-zones"}><ZonesTool /></section>
+  </div>
+</Base>
+
+<script>
+  import { dateToolBySlug } from "../lib/datetime/tools";
+  import { revealActiveTab } from "../scripts/ui";
+  import { t } from "../i18n";
+  import "../i18n/datetime";
+
+  const tabs = document.getElementById("dt-tool")!;
+  const slugFromPath = () => location.pathname.split("/").filter(Boolean)[1] ?? "";
+
+  function show(slug: string, restore: boolean) {
+    const d = dateToolBySlug(slug);
+    if (!d) return;
+    for (const a of tabs.querySelectorAll("a")) {
+      if (a.dataset.value === d.slug) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    revealActiveTab(tabs);
+    const key = (f: string) => `dt.${d.slug}.${f}`;
+    document.documentElement.dataset.titleKey = key("title"); // ui.ts usa ao trocar de idioma
+    document.title = `${t(key("title"))} · toolbox`;
+    for (const [id, f] of [["dt-title", "title"], ["dt-summary", "summary"]] as const) {
+      const el = document.getElementById(id)!;
+      el.dataset.t = key(f);
+      el.textContent = t(key(f));
+    }
+    for (const s of document.querySelectorAll<HTMLElement>("section[data-tool]")) s.hidden = s.dataset.tool !== d.slug;
+    document.querySelector(`section[data-tool="${d.slug}"]`)!.dispatchEvent(new CustomEvent("tool-activate", { detail: { restore } }));
+  }
+
+  tabs.addEventListener("click", (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-value]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    history.pushState(null, "", `/date-time/${a.dataset.value}/`);
+    show(a.dataset.value!, false);
+  });
+  window.addEventListener("popstate", () => show(slugFromPath(), true));
+</script>
+
+<style>
+  /* peças comuns às três ferramentas (os botões criados por script não têm classe) */
+  .dt :global(.field) { display: grid; min-width: 0; }
+  .dt :global(button:not(.btn):not([role="tab"]):not(.hour)) {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: inherit; font-size: 0.875rem; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap;
+    min-height: 34px; padding: 0 11px; border-radius: 8px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .dt :global(button:not(.btn):not([role="tab"]):not(.hour):hover:not(:disabled)) { background: var(--hover); border-color: var(--faint); }
+  .dt :global(button:disabled) { opacity: 0.5; cursor: default; }
+  .dt :global(input[type="date"]), .dt :global(input[type="time"]) { width: auto; }
+</style>

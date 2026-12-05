@@ -1,0 +1,12 @@
+---
+// Data e hora: timestamp, diferença entre datas e fusos (src/views/DateTime.astro).
+import DateTime from "../../views/DateTime.astro";
+import { dateTools, type DateToolInfo } from "../../lib/datetime/tools";
+
+export function getStaticPaths() {
+  return dateTools.map((t) => ({ params: { slug: t.slug }, props: { info: t } }));
+}
+const { info } = Astro.props as { info: DateToolInfo };
+---
+
+<DateTime info={info} lang="en" />

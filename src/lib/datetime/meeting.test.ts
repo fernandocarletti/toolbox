@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cities from "../../../data/cities.json";
-import { classify, dayGrid, decodePlace, encodePlace, searchPlaces, summary, type Place } from "./meeting";
+import { cityName, classify, countryName, dayGrid, decodePlace, encodePlace, localizePlaceName, searchPlaces, summary, type City, type Place } from "./meeting";
 import { isValidTimeZone } from "./tz";
 
 const P = (name: string, tz: string, start = 9, end = 18): Place => ({ name, tz, start, end });
@@ -11,7 +11,7 @@ const TOK = P("Tóquio", "Asia/Tokyo");
 
 describe("cidades", () => {
   it("todos os fusos da lista existem", () => {
-    for (const c of cities) expect(isValidTimeZone(c.tz), c.name).toBe(true);
+    for (const c of cities as City[]) expect(isValidTimeZone(c.tz), cityName(c)).toBe(true);
   });
 });
 
@@ -62,8 +62,8 @@ describe("dayGrid", () => {
 describe("summary e URL", () => {
   it("resumo para colar no convite", () => {
     const t = Date.parse("2026-12-09T14:00:00Z");
-    expect(summary(t, [SP, NY, LIS])).toBe("qua, 9 de dez\n11:00 São Paulo\n09:00 Nova York\n14:00 Lisboa");
-    expect(summary(Date.parse("2026-12-10T01:00:00Z"), [SP, TOK])).toBe("qua, 9 de dez\n22:00 São Paulo\n10:00 Tóquio (qui, 10 de dez)");
+    expect(summary(t, [SP, NY, LIS], "pt-BR")).toBe("qua, 9 de dez\n11:00 São Paulo\n09:00 Nova York\n14:00 Lisboa");
+    expect(summary(Date.parse("2026-12-10T01:00:00Z"), [SP, TOK], "pt-BR")).toBe("qua, 9 de dez\n22:00 São Paulo\n10:00 Tóquio (qui, 10 de dez)");
   });
 
   it("ida e volta pela URL, rejeitando lixo", () => {
@@ -77,10 +77,21 @@ describe("summary e URL", () => {
 describe("busca", () => {
   const zones = ["America/Sao_Paulo", "Asia/Kolkata", "America/Argentina/Cordoba", "Pacific/Chatham"];
   it("acha por nome sem acento, país e fuso IANA", () => {
-    expect(searchPlaces("sao p", cities, zones)[0].name).toBe("São Paulo");
-    expect(searchPlaces("toquio", cities, zones)[0].name).toBe("Tóquio");
-    expect(searchPlaces("portugal", cities, zones).map((c) => c.name)).toContain("Lisboa");
-    expect(searchPlaces("chatham", cities, zones)[0]).toMatchObject({ tz: "Pacific/Chatham", name: "Chatham" });
-    expect(searchPlaces("cordoba", cities, zones)[0].tz).toBe("America/Argentina/Cordoba");
+    const list = cities as City[];
+    expect(cityName(searchPlaces("sao p", list, zones)[0])).toBe("São Paulo");
+    // nome em qualquer idioma, resultado no idioma pedido
+    expect(cityName(searchPlaces("toquio", list, zones)[0], "en")).toBe("Tokyo");
+    expect(cityName(searchPlaces("tokio", list, zones)[0], "pt")).toBe("Tóquio");
+    expect(searchPlaces("portugal", list, zones, 8, "pt").map((c) => cityName(c, "pt"))).toContain("Lisboa");
+    expect(searchPlaces("mexico", list, zones, 8, "es").map((c) => cityName(c, "es"))).toContain("Ciudad de México");
+    expect(searchPlaces("chatham", list, zones)[0]).toMatchObject({ tz: "Pacific/Chatham", name: "Chatham" });
+    expect(searchPlaces("cordoba", list, zones)[0].tz).toBe("America/Argentina/Cordoba");
+  });
+
+  it("país pelo código ISO e nome salvo traduzido", () => {
+    expect(countryName("BR", "en")).toBe("Brazil");
+    expect(countryName("US", "pt")).toBe("Estados Unidos");
+    expect(localizePlaceName("Nova York", "America/New_York", cities as City[], "en")).toBe("New York");
+    expect(localizePlaceName("Minha casa", "America/New_York", cities as City[], "en")).toBe("Minha casa");
   });
 });

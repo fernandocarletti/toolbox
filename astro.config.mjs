@@ -5,7 +5,11 @@ export default defineConfig({
   output: "static",
   trailingSlash: "ignore",
   redirects: {
-    "/conversores": "/conversores/json-yaml/",
-    "/data-hora": "/data-hora/timestamp/",
+    "/converters": "/converters/json-yaml/",
+    "/date-time": "/date-time/timestamp/",
+    "/pt/converters": "/pt/converters/json-yaml/",
+    "/es/converters": "/es/converters/json-yaml/",
+    "/pt/date-time": "/pt/date-time/timestamp/",
+    "/es/date-time": "/es/date-time/timestamp/",
   },
 });

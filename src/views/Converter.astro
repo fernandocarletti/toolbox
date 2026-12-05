@@ -1,27 +1,27 @@
 ---
-// Uma URL por conversor (/conversores/json-yaml/, /conversores/base64/…), todas com a
+// Uma URL por conversor (/converters/json-yaml/, /converters/base64/…), todas com a
 // mesma página: o seletor troca de conversor sem recarregar e mantém o texto.
 // O conteúdo digitado nunca vai para a URL nem é salvo; só o conversor e as opções.
-import Base from "../../layouts/Base.astro";
-import ToolHeader from "../../components/ToolHeader.astro";
-import Tabs from "../../components/Tabs.astro";
-import Icon from "../../components/Icon.astro";
-import { converters, type ConverterInfo } from "../../lib/converters/registry";
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Tabs from "../components/Tabs.astro";
+import Icon from "../components/Icon.astro";
+import { converters, type ConverterInfo } from "../lib/converters/registry";
+import { setBuildLocale, t, type Locale } from "../i18n";
+import "../i18n/converters";
 
-export function getStaticPaths() {
-  return converters.map((c) => ({ params: { slug: c.slug }, props: { info: c } }));
-}
-
-const { info } = Astro.props as { info: ConverterInfo };
+const { info, lang = "en" } = Astro.props as { info: ConverterInfo; lang?: Locale };
+setBuildLocale(lang);
+const k = (f: string) => `conv.${info.slug}.${f}`;
 ---
 
-<Base title={info.title} category="dev" description={info.summary} wide>
-  <ToolHeader icon="arrows-exchange" title={info.title} summary={info.summary} titleId="title" summaryId="summary">
+<Base titleKey={k("title")} descriptionKey={k("summary")} category="dev" wide>
+  <ToolHeader icon="arrows-exchange" titleKey={k("title")} summaryKey={k("summary")} titleId="title" summaryId="summary">
     <Tabs
       id="conv"
-      label="Conversor"
+      labelKey="conv.tabs"
       current={info.slug}
-      items={converters.map((c) => ({ value: c.slug, label: c.name, href: `/conversores/${c.slug}/`, icon: c.icon }))}
+      items={converters.map((c) => ({ value: c.slug, labelKey: `conv.${c.slug}.name`, href: `/converters/${c.slug}/`, icon: c.icon }))}
     />
   </ToolHeader>
 
@@ -36,21 +36,28 @@ const { info } = Astro.props as { info: ConverterInfo };
         <section class="pane" data-side={side}>
           <div class="pane-head">
             <label for={`ta-${side}`} class="pane-label" id={`label-${side}`}>
-              {info[side].label}
+              {t(k(side))}
             </label>
             <div class="actions">
-              <button type="button" class="btn btn-ghost btn-sm" data-act="copy"><Icon name="copy" /> Copiar</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-act="paste" hidden><Icon name="clipboard" /> Colar</button>
-              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-act="clear" aria-label="Limpar" title="Limpar"><Icon name="eraser" /></button>
+              <button type="button" class="btn btn-ghost btn-sm" data-act="copy">
+                <Icon name="copy" /> <span data-t="btn.copy">{t("btn.copy")}</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" data-act="paste" hidden>
+                <Icon name="clipboard" /> <span data-t="btn.paste">{t("btn.paste")}</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm btn-icon"
+                data-act="clear"
+                aria-label={t("btn.clear")}
+                title={t("btn.clear")}
+                data-t-attr="aria-label:btn.clear;title:btn.clear"
+              >
+                <Icon name="eraser" />
+              </button>
             </div>
           </div>
-          <textarea
-            id={`ta-${side}`}
-            spellcheck="false"
-            autocomplete="off"
-            autocapitalize="off"
-            placeholder={info[side].placeholder}
-          />
+          <textarea id={`ta-${side}`} spellcheck="false" autocomplete="off" autocapitalize="off" placeholder={t(k(`${side}.placeholder`))} />
           <div class="pane-foot">
             <div class="status" id={`status-${side}`} aria-live="polite" />
             <span class="count num" id={`count-${side}`} />
@@ -58,19 +65,31 @@ const { info } = Astro.props as { info: ConverterInfo };
         </section>
       ))
     }
-    <button type="button" id="swap" class="btn btn-icon swap" title="Trocar os lados de posição" aria-label="Trocar os lados de posição"><Icon name="arrows-left-right" /></button>
+    <button
+      type="button"
+      id="swap"
+      class="btn btn-icon swap"
+      title={t("conv.swap")}
+      aria-label={t("conv.swap")}
+      data-t-attr="aria-label:conv.swap;title:conv.swap"
+    >
+      <Icon name="arrows-left-right" />
+    </button>
   </div>
 
   <Fragment slot="footer">
-    <p>O texto dos conversores não é salvo nem vai para o link: o link guarda só o conversor e as opções.</p>
+    <p data-t="conv.privacy">{t("conv.privacy")}</p>
   </Fragment>
 </Base>
 
 <script>
-  import { converterBySlug, resolveOptions, type ConverterInfo } from "../../lib/converters/registry";
-  import { loadConverter } from "../../lib/converters/load";
-  import type { Converter, OptionValues, Result } from "../../lib/converters/types";
-  import { copyText, revealActiveTab } from "../../scripts/ui";
+  import { converterBySlug, resolveOptions, type ConverterInfo } from "../lib/converters/registry";
+  import { loadConverter } from "../lib/converters/load";
+  import type { Converter, Msg, OptionValues, Result } from "../lib/converters/types";
+  import { copyText, revealActiveTab } from "../scripts/ui";
+  import { onLocaleChange, t, tList } from "../i18n";
+  import { nf } from "../i18n/format";
+  import "../i18n/converters";
 
   type Side = "a" | "b";
   const other = (s: Side): Side => (s === "a" ? "b" : "a");
@@ -84,15 +103,27 @@ const { info } = Astro.props as { info: ConverterInfo };
   let impl: Converter | null = null;
   let source: Side = "a"; // lado que o usuário editou por último
   let loading = 0;
+  /** Último resultado por lado, para retraduzir as mensagens quando o idioma muda. */
+  const lastStatus: Record<Side, Result | null> = { a: null, b: null };
+  const k = (f: string) => `conv.${info.slug}.${f}`;
+
+  /** Mensagem de erro/aviso no idioma atual. */
+  function message(m: Msg): string {
+    const p: Record<string, string | number> = { ...m.params };
+    if (typeof p.ch === "string") p.ch = p.ch === "\n" ? t("conv.ch.newline") : `'${p.ch}'`;
+    if (m.code === "json.end" && typeof p.what === "string") p.what = t(`conv.err.json.end.${p.what}`);
+    return t(`conv.err.${m.code}`, p);
+  }
 
   const bytes = new TextEncoder();
-  const fmt = new Intl.NumberFormat("pt-BR");
   function count(s: Side) {
     const v = ta[s].value;
-    $(`count-${s}`).textContent = v ? `${fmt.format([...v].length)} caract. · ${fmt.format(bytes.encode(v).length)} bytes` : "";
+    const fmt = nf();
+    $(`count-${s}`).textContent = v ? t("conv.count", { chars: fmt.format([...v].length), bytes: fmt.format(bytes.encode(v).length) }) : "";
   }
 
   function setStatus(s: Side, r: Result | null) {
+    lastStatus[s] = r;
     const el = $(`status-${s}`);
     el.replaceChildren();
     el.className = "status";
@@ -100,13 +131,13 @@ const { info } = Astro.props as { info: ConverterInfo };
     if (!r.ok) {
       el.classList.add("error");
       const msg = document.createElement("span");
-      msg.textContent = r.error.message;
+      msg.textContent = message(r.error);
       el.append(msg);
       if (r.error.line) {
         const go = document.createElement("button");
         go.type = "button";
         go.className = "goto";
-        go.textContent = `linha ${r.error.line}, coluna ${r.error.column}`;
+        go.textContent = t("conv.goto", { line: r.error.line, column: r.error.column ?? 1 });
         go.addEventListener("click", () => jumpTo(s, r.error.line!, r.error.column ?? 1));
         el.prepend(go, " ");
       }
@@ -115,7 +146,7 @@ const { info } = Astro.props as { info: ConverterInfo };
     for (const w of r.warnings) {
       const p = document.createElement("span");
       p.className = "warn";
-      p.textContent = w;
+      p.textContent = message(w);
       el.append(p);
     }
   }
@@ -144,7 +175,7 @@ const { info } = Astro.props as { info: ConverterInfo };
       // mantém o último resultado válido, marcado como desatualizado
       pane(to).classList.toggle("stale", ta[to].value !== "");
       setStatus(from, r);
-      setStatus(to, ta[to].value ? ({ ok: true, value: "", warnings: ["Desatualizado: corrija o erro ao lado."] } as Result) : null);
+      setStatus(to, ta[to].value ? ({ ok: true, value: "", warnings: [{ code: "stale" }] } as Result) : null);
     }
     count("a");
     count("b");
@@ -157,10 +188,10 @@ const { info } = Astro.props as { info: ConverterInfo };
         const wrap = document.createElement("label");
         wrap.className = "opt";
         const span = document.createElement("span");
-        span.textContent = o.label;
+        span.textContent = t(`conv.opt.${o.key}`);
         const sel = document.createElement("select");
         sel.dataset.key = o.key;
-        for (const c of o.choices) sel.add(new Option(c.label, c.value, false, c.value === opts[o.key]));
+        for (const c of o.choices) sel.add(new Option(t(`conv.opt.${o.key}.${c}`), c, false, c === opts[o.key]));
         sel.addEventListener("change", () => {
           opts = { ...opts, [o.key]: sel.value };
           syncUrl("replace");
@@ -173,7 +204,7 @@ const { info } = Astro.props as { info: ConverterInfo };
     box.hidden = info.options.length === 0;
     const notes = $("notes");
     notes.replaceChildren(
-      ...info.notes.map((n) => {
+      ...tList(k("notes")).map((n) => {
         const li = document.createElement("li");
         li.textContent = n;
         return li;
@@ -184,7 +215,7 @@ const { info } = Astro.props as { info: ConverterInfo };
   function syncUrl(mode: "push" | "replace") {
     const q = new URLSearchParams();
     for (const o of info.options) if (opts[o.key] !== o.default) q.set(o.key, opts[o.key]);
-    const url = `/conversores/${info.slug}/${q.size ? `?${q}` : ""}`;
+    const url = `/converters/${info.slug}/${q.size ? `?${q}` : ""}`;
     if (url === location.pathname + location.search) return;
     history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
   }
@@ -204,14 +235,7 @@ const { info } = Astro.props as { info: ConverterInfo };
       else a.removeAttribute("aria-current");
     }
     revealActiveTab(tabs);
-    document.title = `${info.title} · toolbox`;
-    $("title").textContent = info.title;
-    $("summary").textContent = info.summary;
-    document.querySelector('meta[name="description"]')?.setAttribute("content", info.summary);
-    for (const s of ["a", "b"] as const) {
-      $(`label-${s}`).textContent = info[s].label;
-      ta[s].placeholder = info[s].placeholder;
-    }
+    localize();
     $("panes").classList.toggle("wrap-lines", info.wrap); // não "wrap": é a classe global de largura da página
     renderOptions();
     if (how !== "none") syncUrl(how);
@@ -262,6 +286,29 @@ const { info } = Astro.props as { info: ConverterInfo };
     if (!next) return;
     opts = resolveOptions(next, Object.fromEntries(new URLSearchParams(location.search)));
     void select(next.slug, "none"); // "none": mantém as opções vindas da URL
+  });
+
+  /** Textos que dependem do conversor escolhido (o resto o applyDom traduz). */
+  function localize() {
+    document.documentElement.dataset.titleKey = k("title"); // ui.ts usa ao trocar de idioma
+    document.title = `${t(k("title"))} · toolbox`;
+    for (const [id, f] of [["title", "title"], ["summary", "summary"]] as const) {
+      $(id).dataset.t = k(f);
+      $(id).textContent = t(k(f));
+    }
+    for (const s of ["a", "b"] as const) {
+      $(`label-${s}`).textContent = t(k(s));
+      ta[s].placeholder = t(k(`${s}.placeholder`));
+    }
+  }
+
+  onLocaleChange(() => {
+    localize();
+    renderOptions();
+    for (const s of ["a", "b"] as const) {
+      setStatus(s, lastStatus[s]);
+      count(s);
+    }
   });
 
   void select(info.slug, "replace");

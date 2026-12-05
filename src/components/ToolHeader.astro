@@ -2,24 +2,26 @@
 // Cabeçalho comum das ferramentas: voltar, ícone na cor da categoria, título e resumo.
 // titleId/summaryId permitem que a página troque os textos ao mudar de sub-ferramenta.
 import Icon from "./Icon.astro";
+import { t } from "../i18n";
 
 interface Props {
   icon: string;
-  title: string;
-  summary: string;
+  /** Chaves do dicionário: o HTML sai em inglês e o navegador traduz. */
+  titleKey: string;
+  summaryKey: string;
   titleId?: string;
   summaryId?: string;
 }
-const { icon, title, summary, titleId, summaryId } = Astro.props;
+const { icon, titleKey, summaryKey, titleId, summaryId } = Astro.props;
 ---
 
 <div class="tool-header">
-  <a class="back" href="/"><Icon name="arrow-left" size={16} /> Todas as ferramentas</a>
+  <a class="back" href="/"><Icon name="arrow-left" size={16} /> <span data-t="site.back">{t("site.back")}</span></a>
   <div class="row">
     <span class="tool-icon"><Icon name={icon} size={26} /></span>
     <div class="text">
-      <h1 id={titleId}>{title}</h1>
-      <p class="lede" id={summaryId}>{summary}</p>
+      <h1 id={titleId} data-t={titleKey}>{t(titleKey)}</h1>
+      <p class="lede" id={summaryId} data-t={summaryKey}>{t(summaryKey)}</p>
     </div>
   </div>
   <slot />

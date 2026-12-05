@@ -15,6 +15,7 @@ export type Series = readonly (readonly [Month, number])[];
 
 export interface Currency {
   code: string;
+  /** Chave do nome no dicionário ("curname.real", "currency.USD"…). */
   name: string;
   /** Data oficial da troca (pode cair no meio do mês). */
   since: string; // "AAAA-MM-DD"
@@ -28,22 +29,22 @@ export interface Currency {
 // Assim fev/1986 (cruzado a partir de 28/02) conta como Cr$ e jan/1989 (cruzado novo
 // a partir de 16/01) como Cz$.
 export const currencies: readonly Currency[] = [
-  { code: "Cr$", name: "cruzeiro", since: "1942-11-01", month: "1942-11", divisor: 1000 }, // réis → Cr$
-  { code: "NCr$", name: "cruzeiro novo", since: "1967-02-13", month: "1967-03", divisor: 1000 },
-  { code: "Cr$", name: "cruzeiro", since: "1970-05-15", month: "1970-06", divisor: 1 },
-  { code: "Cz$", name: "cruzado", since: "1986-02-28", month: "1986-03", divisor: 1000 },
-  { code: "NCz$", name: "cruzado novo", since: "1989-01-16", month: "1989-02", divisor: 1000 },
-  { code: "Cr$", name: "cruzeiro", since: "1990-03-16", month: "1990-04", divisor: 1 },
-  { code: "CR$", name: "cruzeiro real", since: "1993-08-01", month: "1993-08", divisor: 1000 },
-  { code: "R$", name: "real", since: "1994-07-01", month: "1994-07", divisor: 2750 },
+  { code: "Cr$", name: "curname.cruzeiro", since: "1942-11-01", month: "1942-11", divisor: 1000 }, // réis → Cr$
+  { code: "NCr$", name: "curname.cruzeiro-novo", since: "1967-02-13", month: "1967-03", divisor: 1000 },
+  { code: "Cr$", name: "curname.cruzeiro", since: "1970-05-15", month: "1970-06", divisor: 1 },
+  { code: "Cz$", name: "curname.cruzado", since: "1986-02-28", month: "1986-03", divisor: 1000 },
+  { code: "NCz$", name: "curname.cruzado-novo", since: "1989-01-16", month: "1989-02", divisor: 1000 },
+  { code: "Cr$", name: "curname.cruzeiro", since: "1990-03-16", month: "1990-04", divisor: 1 },
+  { code: "CR$", name: "curname.cruzeiro-real", since: "1993-08-01", month: "1993-08", divisor: 1000 },
+  { code: "R$", name: "curname.real", since: "1994-07-01", month: "1994-07", divisor: 2750 },
 ];
 
 // Peso mexicano: o "nuevo peso" (N$) cortou três zeros em 1/1/1993; em 1/1/1996 voltou a
 // se chamar só "peso" (1:1). Os nomes antigos ganham "(antigo)" para não confundir.
 export const mxnCurrencies: readonly Currency[] = [
-  { code: "$", name: "peso antigo", since: "1905-01-01", month: "1905-01", divisor: 1 },
-  { code: "N$", name: "nuevo peso", since: "1993-01-01", month: "1993-01", divisor: 1000 },
-  { code: "MX$", name: "peso mexicano", since: "1996-01-01", month: "1996-01", divisor: 1 },
+  { code: "$", name: "curname.peso-old", since: "1905-01-01", month: "1905-01", divisor: 1 },
+  { code: "N$", name: "curname.nuevo-peso", since: "1993-01-01", month: "1993-01", divisor: 1000 },
+  { code: "MX$", name: "curname.peso-mx", since: "1996-01-01", month: "1996-01", divisor: 1 },
 ];
 
 /** Moedas com trocas de padrão monetário no período das séries; as outras são fixas. */
@@ -68,7 +69,7 @@ export function reformsBetween(from: Month, to: Month, code: CurrencyCode = "BRL
 /** Moeda fixa (US$, €): sem trocas de padrão monetário no período coberto. */
 function fixedCurrency(code: CurrencyCode): Currency {
   const c = currencyInfo[code];
-  return { code: c.code, name: c.name, since: "", month: "", divisor: 1 };
+  return { code: c.code, name: c.nameKey, since: "", month: "", divisor: 1 };
 }
 
 export function prevMonth(m: Month): Month {
@@ -113,22 +114,30 @@ export function isMonth(s: string): s is Month {
   return MONTH_RE.test(s);
 }
 
-export class InflationError extends Error {}
+/** Erro com código (a interface traduz): invalidValue, invalidMonth, fromAfterTo, seriesStarts, lastPublished. */
+export class InflationError extends Error {
+  constructor(
+    public code: "invalidValue" | "invalidMonth" | "fromAfterTo" | "seriesStarts" | "lastPublished",
+    public params: Record<string, string> = {},
+  ) {
+    super(code);
+  }
+}
 
 export function correct(value: number, from: Month, to: Month, s: Series, opts: Options = {}): Correction {
   const level = opts.convention === "level";
   const code = opts.currency ?? "BRL";
   const hasHistory = code in currencyHistory;
-  if (!Number.isFinite(value)) throw new InflationError("Valor inválido.");
-  if (!isMonth(from) || !isMonth(to)) throw new InflationError("Mês inválido.");
-  if (from > to) throw new InflationError("O mês inicial deve ser anterior ou igual ao final.");
+  if (!Number.isFinite(value)) throw new InflationError("invalidValue");
+  if (!isMonth(from) || !isMonth(to)) throw new InflationError("invalidMonth");
+  if (from > to) throw new InflationError("fromAfterTo");
 
   // Na convenção "level" o mês A é só a base: o primeiro mês aceito é o anterior ao
   // primeiro da série de variações (é o primeiro número-índice publicado).
   const first = level ? prevMonth(s[0][0]) : s[0][0];
   const last = s[s.length - 1][0];
-  if (from < first) throw new InflationError(`A série começa em ${formatMonth(first)}.`);
-  if (to > last) throw new InflationError(`Último mês divulgado: ${formatMonth(last)}.`);
+  if (from < first) throw new InflationError("seriesStarts", { month: first });
+  if (to > last) throw new InflationError("lastPublished", { month: last });
 
   // "level": os meses depois de A; "inclusive": a partir de A. Com A = B em "level", nenhum.
   const start = s.findIndex(([m]) => (level ? m > from : m === from));
@@ -162,20 +171,32 @@ export function correct(value: number, from: Month, to: Month, s: Series, opts: 
   };
 }
 
-/** Aceita "1.234,56", "1234,56", "1234.56", "R$ 1.234", "US$ 10", "€ 5,50". */
-export function parseAmount(input: string): number {
-  let s = input.replace(/[^\d.,-]/g, "");
-  if (!s) return NaN;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
-  return /^-?\d*\.?\d+$/.test(s) ? Number(s) : NaN;
-}
-
-const MONTHS_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-
-export function formatMonth(m: Month): string {
-  const [y, mm] = m.split("-");
-  return `${MONTHS_PT[Number(mm) - 1]}/${y}`;
+/**
+ * Lê um valor digitado em qualquer formato comum: "1.234,56", "1,234.56", "1234,5",
+ * "R$ 1.234", "US$ 10", "€ 5,50". Com os dois separadores, o último é o decimal. Com um
+ * só, ele é milhar se agrupar de 3 em 3 e não for o separador decimal do idioma
+ * (`decimal`: "," em português, "." em inglês e espanhol).
+ */
+export function parseAmount(input: string, decimal: "," | "." = ","): number {
+  const s = input.replace(/[^\d.,-]/g, "");
+  if (!s || !/\d/.test(s)) return NaN;
+  const lastDot = s.lastIndexOf(".");
+  const lastComma = s.lastIndexOf(",");
+  let dec: string | null = null;
+  if (lastDot >= 0 && lastComma >= 0) dec = lastDot > lastComma ? "." : ",";
+  else {
+    const sep = lastDot >= 0 ? "." : lastComma >= 0 ? "," : null;
+    if (sep) {
+      const grouped = new RegExp(`^-?\\d{1,3}(\\${sep}\\d{3})+$`).test(s);
+      const once = s.split(sep).length === 2;
+      if (grouped && sep !== decimal) dec = null; // separador de milhar
+      else if (once) dec = sep;
+      else if (!grouped) return NaN; // ex.: "1.2.3"
+    }
+  }
+  const thousands = dec === "." ? "," : dec === "," ? "." : /[.,]/g;
+  const normalized = s.replace(typeof thousands === "string" ? new RegExp(`\\${thousands}`, "g") : thousands, "").replace(dec ?? "", dec ? "." : "");
+  return /^-?\d*\.?\d+$/.test(normalized) ? Number(normalized) : NaN;
 }
 
 /** Totais por ano dentro de uma correção (para a tabela agrupada). */

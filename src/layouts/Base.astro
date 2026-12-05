@@ -3,24 +3,43 @@ import "@fontsource-variable/inter/wght.css";
 import "../styles/global.css";
 import Icon from "../components/Icon.astro";
 import type { Category } from "../tools";
+import { getLocale, locales, LOCALES, t, tag } from "../i18n";
+import { alternates } from "../lib/seo";
+import "../i18n/common";
 
 interface Props {
-  title: string;
-  description: string;
-  /** Nome curto que aparece no título da aba depois do da página. Sem ele, o título é usado como está. */
+  /** Chave do título (dicionário); o HTML sai em inglês e o navegador traduz. */
+  titleKey: string;
+  descriptionKey: string;
+  /** Acrescenta " · toolbox" ao título da aba. */
   suffix?: boolean;
   category?: Category;
   /** Página larga (até ~1320 px) para ferramentas que aproveitam espaço lateral. */
   wide?: boolean;
 }
 
-const { title, description, suffix = true, category, wide = false } = Astro.props;
+const { titleKey, descriptionKey, suffix = true, category, wide = false } = Astro.props;
 const htmlClass = [category && `cat-${category}`, wide && "wide"].filter(Boolean).join(" ") || undefined;
+const title = t(titleKey);
 const fullTitle = suffix ? `${title} · toolbox` : title;
+const description = t(descriptionKey);
+// Idioma em que esta página foi gerada (a view chamou setBuildLocale). Fora do inglês, é
+// uma versão /pt/ ou /es/ para buscadores: o idioma fica fixo nesta visita.
+const lang = getLocale();
+const fixed = lang !== "en";
+const alts = alternates(Astro.url.pathname, String(Astro.site));
 ---
 
 <!doctype html>
-<html lang="pt-BR" class={htmlClass}>
+<html
+  lang={tag(lang)}
+  data-lang={lang}
+  data-built={lang}
+  data-fixed-lang={fixed ? lang : undefined}
+  class={htmlClass}
+  data-title-key={titleKey}
+  data-title-suffix={suffix ? "1" : undefined}
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31,17 +50,53 @@ const fullTitle = suffix ? `${title} · toolbox` : title;
     <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#151513" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    {alts.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline>
-      // aplica o tema escolhido antes de pintar (sem piscar)
-      try {
-        var t = localStorage.getItem("toolbox.theme");
-        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-      } catch (e) {}
+      // Antes de pintar: tema e idioma.
+      // - Página /pt/ ou /es/ (data-fixed-lang): usa esse idioma nesta visita (sessionStorage)
+      //   e troca a barra de endereço pela URL neutra, para quem copiar o link compartilhar a
+      //   neutra. Os scripts de página já leem o caminho neutro.
+      // - Senão: ?lang= (só nesta página) > idioma da visita > escolha salva > navegador > inglês.
+      // Se o idioma escolhido não é o do HTML gerado, a página fica invisível até os textos
+      // serem trocados (ui.ts tira a classe; o setTimeout é a rede de segurança).
+      (function () {
+        var d = document.documentElement;
+        try {
+          var th = localStorage.getItem("toolbox.theme");
+          if (th === "light" || th === "dark") d.dataset.theme = th;
+        } catch (e) {}
+        var ok = { en: "en-US", pt: "pt-BR", es: "es-MX" };
+        var l = d.dataset.fixedLang;
+        if (ok[l]) {
+          try { sessionStorage.setItem("toolbox.lang.session", l); } catch (e) {}
+          var p = location.pathname.replace(/^\/(pt|es)(?=\/|$)/, "") || "/";
+          try { history.replaceState(history.state, "", p + location.search + location.hash); } catch (e) {}
+        } else {
+          l = new URLSearchParams(location.search).get("lang");
+          if (!ok[l]) { try { l = sessionStorage.getItem("toolbox.lang.session"); } catch (e) { l = null; } }
+          if (!ok[l]) { try { l = localStorage.getItem("toolbox.lang"); } catch (e) { l = null; } }
+          if (!ok[l]) {
+            l = "en";
+            var ls = navigator.languages || [navigator.language || ""];
+            for (var i = 0; i < ls.length; i++) {
+              var x = String(ls[i]).slice(0, 2).toLowerCase();
+              if (ok[x]) { l = x; break; }
+            }
+          }
+        }
+        d.dataset.lang = l;
+        d.lang = ok[l];
+        if (l !== d.dataset.built) {
+          d.classList.add("i18n-pending");
+          setTimeout(function () { d.classList.remove("i18n-pending"); }, 2500);
+        }
+      })();
     </script>
+    <style is:inline>.i18n-pending body { visibility: hidden; }</style>
   </head>
   <body>
-    <a class="sr-only" href="#conteudo">Pular para o conteúdo</a>
+    <a class="sr-only" href="#conteudo" data-t="site.skip">{t("site.skip")}</a>
     <header class="site">
       <div class="wrap">
         <a class="brand" href="/">
@@ -49,7 +104,14 @@ const fullTitle = suffix ? `${title} · toolbox` : title;
           toolbox
         </a>
         <span class="spacer"></span>
-        <button type="button" id="theme-toggle" class="btn btn-ghost btn-icon theme-toggle" aria-pressed="false" aria-label="Trocar tema">
+        <label class="lang">
+          <Icon name="language" size={18} />
+          <span class="sr-only" data-t="site.lang">{t("site.lang")}</span>
+          <select id="lang-select">
+            {LOCALES.map((l) => <option value={l}>{locales[l].label}</option>)}
+          </select>
+        </label>
+        <button type="button" id="theme-toggle" class="btn btn-ghost btn-icon theme-toggle" aria-pressed="false" aria-label={t("site.theme.dark")}>
           <Icon name="moon" class="i-moon" />
           <Icon name="sun" class="i-sun" />
         </button>
@@ -61,7 +123,7 @@ const fullTitle = suffix ? `${title} · toolbox` : title;
     <footer class="site">
       <div class="wrap">
         <slot name="footer" />
-        <p>Tudo roda no seu navegador: nada do que você digita sai daqui. Sem anúncios, sem cadastro.</p>
+        <p data-t="site.footer">{t("site.footer")}</p>
       </div>
     </footer>
     <script>
@@ -78,5 +140,18 @@ const fullTitle = suffix ? `${title} · toolbox` : title;
   .sr-only:focus {
     position: fixed; top: 8px; left: 8px; width: auto; height: auto; clip: auto; z-index: 50;
     background: var(--surface); padding: 8px 12px; border-radius: 8px; box-shadow: var(--shadow-pop);
+  }
+  .lang {
+    position: relative; display: inline-flex; align-items: center; gap: 0; margin: 0;
+    color: var(--muted); border-radius: var(--radius);
+  }
+  .lang :global(svg) { position: absolute; left: 10px; pointer-events: none; }
+  .lang select {
+    width: auto; min-height: 38px; padding: 6px 30px 6px 34px; font-size: 0.9375rem; font-weight: 500;
+    background-color: transparent; border-color: transparent; color: var(--muted); background-position: right 8px center;
+  }
+  .lang select:hover { background-color: var(--hover); color: var(--text); border-color: transparent; }
+  @media (max-width: 480px) {
+    .lang select { padding-left: 30px; padding-right: 24px; font-size: 0.875rem; }
   }
 </style>

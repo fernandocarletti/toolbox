@@ -1,10 +1,11 @@
-// Campo de fuso/cidade com sugestões (datalist): cidades da lista em português e
-// todos os fusos IANA do navegador. Código de DOM compartilhado pelas ferramentas de data.
+// Campo de fuso/cidade com sugestões (datalist): cidades da lista no idioma atual e todos
+// os fusos IANA do navegador. Código de DOM compartilhado pelas ferramentas de data.
 import cities from "../../data/cities.json";
-import { nameFromZone, type City } from "../lib/datetime/meeting";
+import { cityName, countryName, localizePlaceName, nameFromZone, type City } from "../lib/datetime/meeting";
 import { isValidTimeZone, localTimeZone } from "../lib/datetime/tz";
+import { getLocale, onLocaleChange, LOCALES } from "../i18n";
 
-export const cityList: City[] = cities;
+export const cityList: City[] = cities as City[];
 
 const zones: string[] = (() => {
   try {
@@ -14,41 +15,54 @@ const zones: string[] = (() => {
   }
 })();
 
-const label = (c: City) => `${c.name} — ${c.country}`;
-const byLabel = new Map<string, City>(cityList.map((c) => [label(c), c]));
+/** Rótulo da sugestão: "Tokyo — Japan" (no idioma atual); fuso cru para quem não é cidade. */
+export const zoneLabel = (c: City, l = getLocale()) => (c.cc ? `${cityName(c, l)} — ${countryName(c.cc, l)}` : cityName(c, l));
 
 let datalist: HTMLDataListElement | null = null;
-/** Um único <datalist> para a página toda. */
+function fillDatalist() {
+  if (!datalist) return;
+  const known = new Set(cityList.map((c) => c.tz));
+  datalist.replaceChildren(
+    ...cityList.map((c) => new Option(zoneLabel(c))),
+    ...zones.filter((z) => !known.has(z)).map((z) => new Option(z)),
+  );
+}
+
+/** Um único <datalist> para a página toda, refeito quando o idioma muda. */
 export function zoneDatalistId(): string {
   if (!datalist) {
     datalist = document.createElement("datalist");
     datalist.id = "zone-options";
-    const known = new Set(cityList.map((c) => c.tz));
-    for (const c of cityList) datalist.append(new Option(label(c)));
-    for (const z of zones) if (!known.has(z)) datalist.append(new Option(z));
     document.body.append(datalist);
+    fillDatalist();
+    onLocaleChange(fillDatalist);
   }
   return datalist.id;
 }
 
-/** Texto digitado/escolhido → cidade (ou fuso IANA cru). */
+/** Texto digitado/escolhido → cidade (ou fuso IANA cru). Aceita rótulos e nomes de qualquer idioma. */
 export function resolveZone(text: string): City | null {
   const t = text.trim();
   if (!t) return null;
-  const hit = byLabel.get(t);
-  if (hit) return hit;
   const lower = t.toLowerCase();
-  const byName = cityList.find((c) => c.name.toLowerCase() === lower);
-  if (byName) return byName;
+  for (const l of LOCALES) {
+    const hit = cityList.find((c) => zoneLabel(c, l) === t || cityName(c, l).toLowerCase() === lower);
+    if (hit) return hit;
+  }
   const zone = zones.find((z) => z.toLowerCase() === lower) ?? (isValidTimeZone(t) ? t : null);
-  if (zone) return cityList.find((c) => c.tz === zone && c.name === nameFromZone(zone)) ?? { name: nameFromZone(zone), country: zone, tz: zone };
+  // fuso IANA: se alguma cidade da lista usa esse fuso, devolve ela (nome e país traduzidos)
+  if (zone) return cityList.find((c) => c.tz === zone) ?? { name: nameFromZone(zone), cc: null, tz: zone };
   return null;
 }
 
 /** Cidade do fuso do navegador (a primeira da lista com esse fuso, ou o nome do fuso). */
 export function localCity(): City {
   const tz = localTimeZone();
-  return cityList.find((c) => c.tz === tz) ?? { name: nameFromZone(tz), country: tz, tz };
+  return cityList.find((c) => c.tz === tz) ?? { name: nameFromZone(tz), cc: null, tz };
 }
 
-export const zoneLabel = (c: City) => (c.country === c.tz ? c.tz : label(c));
+/** Nome de um lugar salvo (URL, outro idioma) no idioma atual. */
+export const placeName = (name: string, tz: string) => localizePlaceName(name, tz, cityList, getLocale());
+
+/** Nome curto de uma cidade no idioma atual. */
+export const nameOf = (c: City) => cityName(c, getLocale());

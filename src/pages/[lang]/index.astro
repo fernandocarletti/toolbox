@@ -1,0 +1,13 @@
+---
+// Versões traduzidas no build, para buscadores (hreflang). Quem chega aqui vê o idioma da
+// URL e a barra de endereço volta para a URL neutra (ver Base.astro).
+import Home from "../../views/Home.astro";
+import { SEO_LOCALES } from "../../lib/seo";
+
+export function getStaticPaths() {
+  return SEO_LOCALES.map((lang) => ({ params: { lang } }));
+}
+const { lang } = Astro.params as { lang: "pt" | "es" };
+---
+
+<Home lang={lang} />

@@ -1,14 +1,16 @@
 ---
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
+import { setBuildLocale, t } from "../i18n";
+setBuildLocale("en"); // não herda o idioma da página gerada antes
 ---
 
-<Base title="Página não encontrada" description="Página não encontrada.">
+<Base titleKey="nf.title" descriptionKey="nf.title">
   <section class="nf">
     <span class="nf-icon"><Icon name="map-question" size={30} /></span>
-    <h1>Essa página não existe</h1>
-    <p class="lede">Talvez a ferramenta tenha mudado de endereço, ou ainda nem exista.</p>
-    <a class="btn btn-primary" href="/"><Icon name="arrow-left" /> Ver todas as ferramentas</a>
+    <h1 data-t="nf.h1">{t("nf.h1")}</h1>
+    <p class="lede" data-t="nf.lede">{t("nf.lede")}</p>
+    <a class="btn btn-primary" href="/"><Icon name="arrow-left" /> <span data-t="nf.cta">{t("nf.cta")}</span></a>
   </section>
 </Base>
 

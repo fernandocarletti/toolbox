@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES, t } from "../../i18n";
+import "../../i18n/converters";
 import { base64 } from "./base64";
 import { locateJsonError } from "./json-error";
 import { jsonYaml } from "./json-yaml";
@@ -7,7 +9,7 @@ import { lineCol, type Result } from "./types";
 import { url } from "./url";
 
 const value = (r: Result) => {
-  if (!r.ok) throw new Error(`esperava sucesso: ${r.error.message}`);
+  if (!r.ok) throw new Error(`esperava sucesso: ${r.error.code}`);
   return r.value;
 };
 const error = (r: Result) => {
@@ -16,12 +18,34 @@ const error = (r: Result) => {
 };
 
 describe("registry", () => {
-  it("slugs únicos, descrição curta e padrões válidos", () => {
+  it("slugs únicos, padrões válidos e textos nos três idiomas", () => {
     expect(new Set(converters.map((c) => c.slug)).size).toBe(converters.length);
     for (const c of converters) {
-      expect(c.description.length).toBeLessThanOrEqual(45);
-      for (const o of c.options) expect(o.choices.map((x) => x.value)).toContain(o.default);
+      for (const o of c.options) {
+        expect(o.choices).toContain(o.default);
+        for (const l of LOCALES) {
+          expect(t(`conv.opt.${o.key}`, undefined, l)).not.toBe(`conv.opt.${o.key}`);
+          for (const ch of o.choices) expect(t(`conv.opt.${o.key}.${ch}`, undefined, l)).not.toBe(`conv.opt.${o.key}.${ch}`);
+        }
+      }
+      for (const l of LOCALES) {
+        for (const f of ["name", "description", "title", "summary", "a", "b", "a.placeholder", "b.placeholder"]) {
+          expect(t(`conv.${c.slug}.${f}`, undefined, l), `${l} ${c.slug}.${f}`).not.toBe(`conv.${c.slug}.${f}`);
+        }
+        expect(t(`conv.${c.slug}.description`, undefined, l).length).toBeLessThanOrEqual(48);
+      }
     }
+  });
+
+  it("toda mensagem de erro/aviso tem tradução", () => {
+    const codes = [
+      ...["end", "singleQuotes", "valueThenClose", "expectedValue", "trailingComma", "expectedKey", "expectedColon", "expectedComma",
+        "unclosedString", "newlineInString", "controlChar", "badUnicodeEscape", "badEscape", "badNumber", "leadingZero", "extraText"].map((c) => `json.${c}`),
+      "jsonInvalid", "yamlInvalid", "yamlNoJson", "yamlComments", "yamlDocs",
+      "b64BadChar", "b64PadMiddle", "b64Length", "b64Invalid", "b64NotText",
+      "urlBadPercent", "urlBadUtf8", "urlLoneSurrogate", "urlInvalid", "stale",
+    ];
+    for (const l of LOCALES) for (const c of codes) expect(t(`conv.err.${c}`, undefined, l), `${l} ${c}`).not.toBe(`conv.err.${c}`);
   });
 
   it("resolveOptions ignora valores desconhecidos", () => {
@@ -66,22 +90,21 @@ describe("JSON ↔ YAML", () => {
 
   it("aponta linha e coluna de erro no JSON", () => {
     const e = error(jsonYaml.toB('{\n  "a": 1,\n  "b": 2,\n}', opts));
-    expect(e).toMatchObject({ line: 4, column: 1 });
-    expect(e.message).toMatch(/vírgula sobrando/i);
+    expect(e).toMatchObject({ line: 4, column: 1, code: "json.trailingComma", params: { ch: "}" } });
   });
 
   it("aponta erro no YAML", () => {
     const e = error(jsonYaml.toA("a: [1, 2\nb: 3", opts));
-    expect(e.message).toMatch(/^YAML inválido/);
+    expect(e.code).toBe("yamlInvalid");
     expect(e.line).toBeGreaterThanOrEqual(1);
   });
 
   it("avisa sobre comentários e vários documentos", () => {
     const one = jsonYaml.toA("a: 1 # comentário", opts);
-    expect(one.ok && one.warnings[0]).toMatch(/comentários/);
+    expect(one.ok && one.warnings[0]).toEqual({ code: "yamlComments" });
     const many = jsonYaml.toA("a: 1\n---\nb: 2", opts);
     expect(JSON.parse(value(many))).toEqual([{ a: 1 }, { b: 2 }]);
-    expect(many.ok && many.warnings.join()).toMatch(/2 documentos/);
+    expect(many.ok && many.warnings[0]).toEqual({ code: "yamlDocs", params: { n: 2 } });
   });
 
   it("resolve âncoras e aliases", () => {
@@ -91,20 +114,20 @@ describe("JSON ↔ YAML", () => {
 
 describe("locateJsonError", () => {
   it.each([
-    ['{"a": 1,}', 8, /vírgula sobrando/i],
-    ["[1, 2,]", 6, /vírgula sobrando/i],
-    ['{"a" 1}', 5, /':'/],
-    ['{"a": 1 "b": 2}', 8, /faltou uma vírgula/i],
-    ["{'a': 1}", 1, /aspas duplas/],
-    ['{"a": "x', 6, /nunca fechadas/],
-    ['{"a": 01}', 6, /começar com 0/],
-    ['{"a": 1} x', 9, /sobrou texto/i],
-    ['{"a": ', 6, /terminou antes/],
-    ["{a: 1}", 1, /aspas duplas/],
-  ])("%s → posição %s", (text, offset, msg) => {
+    ['{"a": 1,}', 8, "trailingComma"],
+    ["[1, 2,]", 6, "trailingComma"],
+    ['{"a" 1}', 5, "expectedColon"],
+    ['{"a": 1 "b": 2}', 8, "expectedComma"],
+    ["{'a': 1}", 1, "singleQuotes"],
+    ['{"a": "x', 6, "unclosedString"],
+    ['{"a": 01}', 6, "leadingZero"],
+    ['{"a": 1} x', 9, "extraText"],
+    ['{"a": ', 6, "end"],
+    ["{a: 1}", 1, "expectedKey"],
+  ])("%s → posição %s", (text, offset, code) => {
     const e = locateJsonError(text)!;
     expect(e.offset).toBe(offset);
-    expect(e.message).toMatch(msg);
+    expect(e.code).toBe(code);
   });
 
   it("JSON válido não tem erro", () => {
@@ -136,10 +159,10 @@ describe("Base64", () => {
   });
 
   it("erros claros", () => {
-    expect(error(base64.toA("abc$", {}))).toMatchObject({ line: 1, column: 4 });
-    expect(error(base64.toA("YQ==YQ", {})).message).toMatch(/fim/);
-    expect(error(base64.toA("YWJjZ", {})).message).toMatch(/Tamanho/);
-    expect(error(base64.toA("/w==", {})).message).toMatch(/UTF-8/);
+    expect(error(base64.toA("abc$", {}))).toMatchObject({ line: 1, column: 4, code: "b64BadChar", params: { ch: "$" } });
+    expect(error(base64.toA("YQ==YQ", {})).code).toBe("b64PadMiddle");
+    expect(error(base64.toA("YWJjZ", {})).code).toBe("b64Length");
+    expect(error(base64.toA("/w==", {}))).toMatchObject({ code: "b64NotText", params: { bytes: 1 } });
   });
 
   it("textos grandes não estouram a pilha", () => {
@@ -164,12 +187,12 @@ describe("URL", () => {
   });
 
   it("aponta % malformado e UTF-8 inválido", () => {
-    expect(error(url.toA("abc%2", { mode: "component" }))).toMatchObject({ line: 1, column: 4 });
+    expect(error(url.toA("abc%2", { mode: "component" }))).toMatchObject({ line: 1, column: 4, code: "urlBadPercent", params: { seq: "%2" } });
     expect(error(url.toA("ok\n100%", { mode: "component" }))).toMatchObject({ line: 2, column: 4 });
-    expect(error(url.toA("x%C3", { mode: "component" })).message).toMatch(/UTF-8/);
+    expect(error(url.toA("x%C3", { mode: "component" }))).toMatchObject({ code: "urlBadUtf8", params: { seq: "%C3" } });
   });
 
   it("surrogate solto vira erro, não exceção", () => {
-    expect(error(url.toB("\ud83d", { mode: "component" })).message).toMatch(/incompleto/);
+    expect(error(url.toB("\ud83d", { mode: "component" })).code).toBe("urlLoneSurrogate");
   });
 });

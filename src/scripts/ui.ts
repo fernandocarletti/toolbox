@@ -1,4 +1,7 @@
-// Comportamentos comuns a todas as páginas: copiar com aviso (toast) e tema claro/escuro.
+// Comportamentos comuns a todas as páginas: idioma, copiar com aviso (toast), tema claro/escuro,
+// "usadas recentemente" e abas. Importado pelo Base.astro.
+import { applyDom, getLocale, onLocaleChange, setLocale, t, type Locale } from "../i18n";
+import "../i18n/common";
 import { icons } from "./icons";
 
 let host: HTMLElement | null = null;
@@ -24,13 +27,13 @@ export function toast(message: string, icon: keyof typeof icons = "check") {
   }, 1600);
 }
 
-/** Copia texto e avisa. */
-export async function copyText(text: string, message = "Copiado") {
+/** Copia texto e avisa. `message` é o texto já traduzido (padrão: "Copiado"). */
+export async function copyText(text: string, message?: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(message);
+    toast(message ?? t("toast.copied"));
   } catch {
-    toast("Não deu para copiar", "alert");
+    toast(t("toast.copyFailed"), "alert");
   }
 }
 
@@ -42,23 +45,24 @@ document.addEventListener("click", (e) => {
   else {
     const src = document.getElementById(b.dataset.copyFrom!);
     const text = src instanceof HTMLInputElement || src instanceof HTMLTextAreaElement ? src.value : (src?.textContent ?? "");
-    void copyText(text.trim(), b.dataset.copyMessage);
+    void copyText(text.trim(), b.dataset.copyMessage ? t(b.dataset.copyMessage) : undefined);
   }
 });
 
-// Tema: o script inline do <head> já aplicou a escolha salva antes de pintar.
+// ------------------------------------------------------------------ tema
+// O script inline do <head> já aplicou a escolha salva antes de pintar.
 const THEME_KEY = "toolbox.theme";
 function effectiveDark(): boolean {
-  const t = document.documentElement.dataset.theme;
-  return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const th = document.documentElement.dataset.theme;
+  return th ? th === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 }
 function syncThemeButton() {
   const b = document.getElementById("theme-toggle");
   if (!b) return;
   const dark = effectiveDark();
   b.setAttribute("aria-pressed", String(dark));
-  b.setAttribute("aria-label", dark ? "Usar tema claro" : "Usar tema escuro");
-  b.title = dark ? "Tema claro" : "Tema escuro";
+  b.setAttribute("aria-label", t(dark ? "site.theme.light" : "site.theme.dark"));
+  b.title = b.getAttribute("aria-label")!;
 }
 document.getElementById("theme-toggle")?.addEventListener("click", () => {
   const next = effectiveDark() ? "light" : "dark";
@@ -71,19 +75,36 @@ document.getElementById("theme-toggle")?.addEventListener("click", () => {
   syncThemeButton();
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeButton);
-syncThemeButton();
 
-// "Usadas recentemente" da página inicial: as páginas de ferramenta (com cor de
-// categoria) se registram aqui. Fica só neste navegador.
-const cat = [...document.documentElement.classList].find((c) => c.startsWith("cat-"))?.slice(4);
-const h1 = document.querySelector("h1")?.textContent?.trim();
-if (cat && h1 && location.pathname !== "/") {
+// ----------------------------------------------------------------- idioma
+function syncTitle() {
+  const d = document.documentElement;
+  if (!d.dataset.titleKey) return;
+  const title = t(d.dataset.titleKey);
+  document.title = d.dataset.titleSuffix ? `${title} · toolbox` : title;
+}
+const langSelect = document.getElementById("lang-select") as HTMLSelectElement | null;
+if (langSelect) {
+  langSelect.value = getLocale();
+  langSelect.addEventListener("change", () => setLocale(langSelect.value as Locale));
+}
+onLocaleChange(() => {
+  syncTitle();
+  syncThemeButton();
+  if (langSelect) langSelect.value = getLocale();
+});
+
+// "Usadas recentemente" da página inicial: as páginas de ferramenta (com cor de categoria)
+// se registram aqui, pela chave do título (a página inicial traduz). Só neste navegador.
+const d = document.documentElement;
+const cat = [...d.classList].find((c) => c.startsWith("cat-"))?.slice(4);
+if (cat && d.dataset.titleKey && location.pathname !== "/") {
   try {
     const key = "toolbox.recent";
-    const list = (JSON.parse(localStorage.getItem(key) ?? "[]") as { label: string; href: string; cat: string }[]).filter(
-      (r) => r.href !== location.pathname,
+    const list = (JSON.parse(localStorage.getItem(key) ?? "[]") as { key?: string; href: string; cat: string }[]).filter(
+      (r) => r.href !== location.pathname && r.key,
     );
-    list.unshift({ label: h1, href: location.pathname, cat });
+    list.unshift({ key: d.dataset.titleKey, href: location.pathname, cat });
     localStorage.setItem(key, JSON.stringify(list.slice(0, 8)));
   } catch {
     /* sem armazenamento */
@@ -96,4 +117,27 @@ export function revealActiveTab(nav: Element | null) {
   const a = nav.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"]');
   if (a) nav.scrollLeft = a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2;
 }
-for (const nav of document.querySelectorAll("nav.tabs")) revealActiveTab(nav);
+
+// Traduz o HTML do build e mostra a página. Os scripts de página (módulos) registram os
+// próprios dicionários e podem rodar depois deste; por isso traduz de novo no
+// DOMContentLoaded, que só dispara depois de todos os módulos, e só então mostra a página.
+applyDom();
+syncTitle();
+syncThemeButton();
+function ready() {
+  applyDom();
+  syncTitle();
+  for (const nav of document.querySelectorAll("nav.tabs")) revealActiveTab(nav);
+  d.classList.remove("i18n-pending");
+}
+// Módulos rodam com o documento já "interactive", antes do DOMContentLoaded: não dá para
+// usar readyState como sinal. Espera o evento (ou o load, se ele já tiver passado).
+let shown = false;
+const once = () => {
+  if (shown) return;
+  shown = true;
+  ready();
+};
+document.addEventListener("DOMContentLoaded", once, { once: true });
+window.addEventListener("load", once, { once: true });
+if (document.readyState === "complete") once();
