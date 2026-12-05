@@ -44,6 +44,7 @@ export function pagePaths(): string[] {
     "/hash/",
     "/uuid/",
     "/cpf-cnpj/",
+    "/subnets/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

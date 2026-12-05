@@ -16,6 +16,7 @@ import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
 import "./i18n/br-docs";
+import "./i18n/subnets";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -219,6 +220,19 @@ export const tools: Tool[] = [
       labelKey: `doc.shortcut.${s.key}`,
       href: s.href,
       keywords: `${allLangs("tool.cpf-cnpj.name")} ${allLangs(`doc.shortcut.${s.key}`)} cpf cnpj validar validador gerar gerador alfanumérico dígito verificador receita federal`,
+      featured: true,
+    })),
+  },
+  {
+    slug: "subnets",
+    category: "dev",
+    icon: "network",
+    shortcuts: [
+      { key: "plan", href: "/subnets/" },
+    ].map((s) => ({
+      labelKey: `net.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.subnets.name")} ${allLangs(`net.shortcut.${s.key}`)} subnet subnets sub-rede sub-redes subred subredes vpc vnet cidr ipv4 ip rede network red calculadora calculator aws azure gcp availability zone zona disponibilidade public private pública privada`,
       featured: true,
     })),
   },

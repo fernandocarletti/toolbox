@@ -1,0 +1,871 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/subnets";
+import { PROVIDERS } from "../lib/net/plan";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="net.title" descriptionKey="net.description" category="dev" wide>
+  <ToolHeader icon="network" titleKey="net.title" summaryKey="net.summary" />
+
+  <div class="layout" id="layout">
+    <form id="form" class="card form" novalidate>
+      <div class="note note-info edited" id="edited" hidden>
+        <span {...T("net.edited")}>{t("net.edited")}</span>
+        <button type="button" class="btn btn-sm btn-ghost" data-reset><span {...T("net.split.reset")}>{t("net.split.reset")}</span></button>
+      </div>
+      <div class="form-cols">
+      <div class="form-main">
+      <div class="field">
+        <label for="vpc" {...T("net.vpc")}>{t("net.vpc")}</label>
+        <input id="vpc" class="num big" autocomplete="off" spellcheck="false" inputmode="decimal" value="10.0.0.0/16" />
+        <span class="hint" {...T("net.vpc.hint")}>{t("net.vpc.hint")}</span>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="prov" {...T("net.provider")}>{t("net.provider")}</label>
+          <select id="prov">
+            {PROVIDERS.map((p) => <option value={p} {...T(`net.provider.${p}`)}>{t(`net.provider.${p}`)}</option>)}
+          </select>
+        </div>
+        <div class="field azs">
+          <label for="azs" {...T("net.azs")}>{t("net.azs")}</label>
+          <input id="azs" class="num" inputmode="numeric" autocomplete="off" value="3" />
+        </div>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="growth" checked /> <span {...T("net.growth")}>{t("net.growth")}</span></label>
+        <span class="hint" id="growth-hint"></span>
+      </div>
+      </div>
+
+      <fieldset class="tiers-box">
+        <legend {...T("net.tiers")}>{t("net.tiers")}</legend>
+        <div class="presets">
+          <span class="tiny muted" {...T("net.presets")}>{t("net.presets")}</span>
+          <button type="button" class="btn btn-sm" data-preset="two" {...T("net.preset.two")}>{t("net.preset.two")}</button>
+          <button type="button" class="btn btn-sm" data-preset="three" {...T("net.preset.three")}>{t("net.preset.three")}</button>
+          <button type="button" class="btn btn-sm" data-preset="mon" {...T("net.preset.mon")}>{t("net.preset.mon")}</button>
+        </div>
+        <div class="tier-head" aria-hidden="true">
+          <span {...T("net.tier.name")}>{t("net.tier.name")}</span>
+          <span {...T("net.tier.size")}>{t("net.tier.size")}</span>
+        </div>
+        <ol id="tiers" class="tiers"></ol>
+        <span class="hint" {...T("net.tier.size.hint")}>{t("net.tier.size.hint")}</span>
+        <button type="button" id="add" class="btn btn-sm add"><Icon name="plus" /> <span {...T("net.tier.add")}>{t("net.tier.add")}</span></button>
+      </fieldset>
+      </div>
+    </form>
+
+    <p id="error" class="note note-error" role="alert" hidden></p>
+    <section class="result">
+      <div class="card summary" id="hero">
+        <div class="sum-top">
+          <p class="vpc-title num" id="vpc-title">—</p>
+          <div class="head-actions">
+            <button id="to-table" type="button" class="btn btn-sm btn-ghost"><Icon name="arrow-down" /> <span {...T("net.toTable")}>{t("net.toTable")}</span></button>
+            <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("net.share")}>{t("net.share")}</span></button>
+          </div>
+        </div>
+        <div class="bar" id="bar" role="img"></div>
+        <ul class="legend" id="legend"></ul>
+        <dl class="stats" id="stats" aria-live="polite"></dl>
+        <div id="notes" class="notes"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="card table-card" id="table-card">
+    <div class="table-head">
+      <h2 {...T("net.subnets")}>{t("net.subnets")}</h2>
+      <div class="head-actions">
+        <button type="button" class="btn btn-sm btn-ghost" data-reset id="reset" hidden><span {...T("net.split.reset")}>{t("net.split.reset")}</span></button>
+        <div class="split" id="copy-split">
+          <button type="button" id="copy-table" class="btn btn-sm main"><Icon name="copy" /> <span {...T("net.copy")}>{t("net.copy")}</span></button>
+          <button
+            type="button"
+            id="copy-more"
+            class="btn btn-sm more"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="copy-menu"
+            aria-label={t("net.copy.more")}
+            data-t-attr="aria-label:net.copy.more"
+          ><Icon name="chevron-down" /></button>
+          <div id="copy-menu" class="menu" role="menu" aria-labelledby="copy-more" hidden>
+            {["tsv", "fixed", "csv", "markdown"].map((f) => (
+              <button type="button" role="menuitem" tabindex="-1" data-format={f}>
+                <span {...T(`net.fmt.${f}`)}>{t(`net.fmt.${f}`)}</span>
+                <span class="tiny muted" {...T(`net.fmt.${f}.hint`)}>{t(`net.fmt.${f}.hint`)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="muted small lede-split lede-wide" {...T("net.split.lede")}>{t("net.split.lede")}</p>
+    <p class="muted small lede-split lede-phone" {...T("net.split.lede.phone")}>{t("net.split.lede.phone")}</p>
+    <div class="scroll"><table id="table" class="split-table"></table></div>
+    <p class="muted small" id="split-foot"></p>
+  </div>
+  <ResultBar goKey="net.mbar.go" />
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("net.about.title")}>{t("net.about.title")}</span></summary>
+    <ul data-list="net.about.items">
+      {tList("net.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+</Base>
+
+<script>
+  import { azLabel, formatCidr, formatIp, parseSize, plan, PROVIDER_RULES, PROVIDERS, type Plan, type PlanError, type Provider, type TierInput } from "../lib/net/plan";
+  import { applyNames, decode, depth, divide, encode, fromPlan, join, joinCells, leaves, MAX_LEAVES, nameGroup, names, newTree, rename, tiersFromTree, type SplitNode } from "../lib/net/tree";
+  import { blockSize, parseCidr, type Cidr } from "../lib/net/ipv4";
+  import { formatTable, type TableFormat, type TextTable } from "../lib/table-format";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { onLocaleChange, t } from "../i18n";
+  import { nf } from "../i18n/format";
+  import "../i18n/subnets";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+  // nomes das camadas: identificadores (vão para tags e nomes de recurso), por isso em inglês em qualquer idioma
+  const PRESETS: Record<string, TierInput[]> = {
+    two: [
+      { name: "public", size: "/24" },
+      { name: "private", size: "/20" },
+    ],
+    three: [
+      { name: "public", size: "/24" },
+      { name: "private", size: "/20" },
+      { name: "database", size: "/24" },
+    ],
+    mon: [
+      { name: "public", size: "/24" },
+      { name: "private", size: "/20" },
+      { name: "database", size: "/24" },
+      { name: "monitoring", size: "/26" },
+    ],
+  };
+  const DEF = { cidr: "10.0.0.0/16", azs: 3, provider: "aws" as Provider, growth: true, tiers: PRESETS.three };
+  // uma cor por camada (tokens do tema; funcionam no claro e no escuro)
+  const COLORS = ["var(--dev)", "var(--fin)", "var(--date)", "var(--focus)", "var(--warn)", "var(--danger)"];
+  const color = (i: number) => COLORS[i % COLORS.length];
+
+  let tiers: TierInput[] = DEF.tiers.map((x) => ({ ...x }));
+  // a árvore é o plano; null = ainda não gerada pelo formulário. autoTree = o último plano automático.
+  let root: SplitNode | null = null;
+  let autoTree: SplitNode | null = null;
+  const sig = (n: SplitNode) => `${encode(n)}|${names(n).join(",")}`;
+  // editado à mão = a árvore difere do plano automático (uma árvore vinda do link conta até o 1º cálculo)
+  const isEdited = () => !!root && (!autoTree || sig(root) !== sig(autoTree));
+  let table: { display: TextTable; raw: TextTable } | null = null;
+  // a última mudança veio da tabela (ou do link com edições): um plano automático que não cabe não apaga a tabela
+  let tableLed = false;
+  // o que a tabela diz de cada camada (tamanhos misturados, quantos blocos), para as dicas
+  let tierInfo: { mixed: boolean; count: number }[] = [];
+  let fmt = nf();
+
+  // ---------------------------------------------------------------- linhas das camadas
+  function renderTiers() {
+    $("tiers").innerHTML = tiers
+      .map(
+        (x, i) => `<li data-i="${i}">
+        <span class="sw" style="background:${color(i)}" aria-hidden="true"></span>
+        <input class="t-name" value="${esc(x.name)}" autocomplete="off" spellcheck="false" aria-label="${esc(t("net.tier.name"))} ${i + 1}" />
+        <input class="t-size num" value="${esc(x.size)}" autocomplete="off" spellcheck="false" aria-label="${esc(t("net.tier.size"))} ${i + 1}" />
+        <button type="button" class="btn btn-sm btn-ghost btn-icon up" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="${esc(t("net.tier.moveUp", { name: x.name || String(i + 1) }))}">${icons.arrowUp}</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-icon" data-act="rm" ${tiers.length === 1 ? "disabled" : ""} aria-label="${esc(t("net.tier.remove", { name: x.name || String(i + 1) }))}">${icons.x}</button>
+        <span class="t-hint" id="t-hint-${i}"></span>
+      </li>`,
+      )
+      .join("");
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function input() {
+    return {
+      cidr: inp("vpc").value,
+      azs: Number(inp("azs").value),
+      provider: $<HTMLSelectElement>("prov").value as Provider,
+      growth: inp("growth").checked,
+      tiers,
+    };
+  }
+
+  function errorText(e: PlanError, names: string[]): string {
+    const name = (i: number) => names[i] || String(i + 1);
+    switch (e.code) {
+      case "cidr":
+        return t(`net.err.cidr.${e.reason}`);
+      case "azs":
+        return t("net.err.azs");
+      case "noTiers":
+        return t("net.err.noTiers");
+      case "size":
+        return t("net.err.size", { name: name(e.tier) });
+      case "tooSmall":
+        return t("net.err.tooSmall", { name: name(e.tier), smallest: String(e.smallest) });
+      case "tooLarge":
+        return t("net.err.tooLarge", { name: name(e.tier), largest: String(e.largest) });
+      case "noFit":
+        return t("net.err.noFit", { name: name(e.tier), needs: fmt.format(e.needs - e.free), free: fmt.format(e.free) });
+    }
+  }
+
+  /**
+   * `from = "table"`: a mudança veio da tabela. Aí as camadas do formulário são relidas da árvore
+   * (nomes e tamanhos) e a árvore não é refeita; se o plano automático dessas camadas não couber,
+   * a tabela continua valendo e o erro vira um aviso.
+   */
+  function render(from: "form" | "table" | "keep" = "form") {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    if (from === "table") tableLed = true;
+    else if (from === "form") tableLed = false;
+    const c0 = parseCidr(inp("vpc").value);
+    tierInfo = [];
+    if ((from === "table" || (from === "keep" && tableLed)) && root && c0.ok) {
+      const found = tiersFromTree(root, { base: c0.base, prefix: c0.prefix }, tiers, $<HTMLSelectElement>("prov").value as Provider);
+      tierInfo = found.map(({ mixed, count }) => ({ mixed, count }));
+      const next = found.map(({ name, size }) => ({ name, size }));
+      if (JSON.stringify(next) !== JSON.stringify(tiers)) {
+        tiers = next;
+        renderTiers();
+      }
+    }
+    const inpt = input();
+    const slots = 2 ** Math.ceil(Math.log2(Math.max(1, inpt.azs || 1)));
+    // dica por linha: hosts → prefixo; e, quando a tabela foi editada, o que ela tem de diferente
+    tiers.forEach((x, i) => {
+      const h = $(`t-hint-${i}`);
+      if (!h) return;
+      const s = parseSize(x.size, inpt.provider);
+      const info = tierInfo[i];
+      const parts = [s?.hosts ? t("net.hosts", { hosts: fmt.format(s.hosts), prefix: String(s.prefix) }) : ""];
+      if (info?.mixed) parts.push(t("net.tier.mixed"));
+      if (info && (info.count < inpt.azs || info.count > (inpt.growth ? slots : inpt.azs))) parts.push(t("net.tier.count", { n: fmt.format(info.count) }));
+      h.textContent = parts.filter(Boolean).join(" · ");
+    });
+    $("growth-hint").textContent = inpt.growth ? t("net.growth.hint", { slots: String(slots) }) : t("net.growth.hint.off");
+
+    const p = plan(inpt);
+    if (!p.ok) {
+      // tabela editada à mão e rede válida: a tabela continua mostrada; o erro é só do plano automático
+      if (tableLed && root && c0.ok && p.error.code !== "cidr") {
+        $("error").hidden = true;
+        for (const id of ["hero", "table-card"]) $(id).classList.remove("stale");
+        $("edited").hidden = false;
+        $("reset").hidden = false;
+        syncUrl();
+        renderNotes(null, inpt, `${errorText(p.error, tiers.map((x) => x.name.trim()))} ${t("net.note.tableKept")}`);
+        renderPlan(null, { base: c0.base, prefix: c0.prefix }, inpt.provider, true);
+        return;
+      }
+      syncUrl();
+      $("mbar-value").textContent = "—";
+      $("mbar-extra").textContent = "";
+      $("error").textContent = errorText(p.error, tiers.map((x) => x.name.trim()));
+      $("error").hidden = false;
+      for (const id of ["hero", "table-card"]) $(id).classList.add("stale");
+      if (p.error.code === "cidr") inp("vpc").classList.add("invalid");
+      if (p.error.code === "azs") inp("azs").classList.add("invalid");
+      if ("tier" in p.error) {
+        const field = p.error.code === "noFit" ? null : document.querySelector<HTMLElement>(`#tiers li[data-i="${p.error.tier}"] .t-size`);
+        field?.classList.add("invalid");
+      }
+      return;
+    }
+    $("error").hidden = true;
+    for (const id of ["hero", "table-card"]) $(id).classList.remove("stale");
+
+    // uma árvore só: o formulário gera o plano; a tabela o edita. Se o formulário mudar os blocos do
+    // plano, a árvore é refeita e as edições à mão se perdem (o aviso no formulário diz isso).
+    // Mudanças vindas da tabela nunca refazem a árvore: só atualizam o plano automático de referência.
+    const auto = fromPlan(p, (az) => azLabel(az, inpt.provider));
+    if (!root) root = structuredClone(auto);
+    else if (from === "form" && autoTree && sig(auto) !== sig(autoTree)) {
+      if (isEdited() && encode(auto) === encode(autoTree)) {
+        // mesmos blocos, só os nomes mudaram (outra camada, outro provedor): as edições ficam,
+        // e os blocos que ainda tinham o nome automático antigo ganham o novo
+        const before = new Map(leaves(autoTree, p.vpc).map((l) => [l.path, l.name]));
+        const after = new Map(leaves(auto, p.vpc).map((l) => [l.path, l.name]));
+        for (const l of leaves(root, p.vpc)) if (before.has(l.path) && l.name === before.get(l.path)) rename(root, l.path, after.get(l.path) ?? "");
+      } else root = structuredClone(auto);
+    }
+    autoTree = auto;
+    const edited = isEdited();
+    $("edited").hidden = !edited;
+    $("reset").hidden = !edited;
+    syncUrl();
+    renderNotes(p, inpt);
+    renderPlan(p, p.vpc, inpt.provider, edited);
+  }
+
+  function renderNotes(p: Plan | null, inpt: ReturnType<typeof input>, first?: string) {
+    const notes: string[] = first ? [first] : [];
+    if (p?.normalized) notes.push(t("net.note.normalized", { input: inpt.cidr.trim(), vpc: formatCidr(p.vpc) }));
+    if (p?.reordered) notes.push(t("net.note.reordered"));
+    if (p && inpt.provider === "aws" && (p.vpc.prefix < 16 || p.vpc.prefix > 28)) notes.push(t("net.note.awsVpc"));
+    notes.push(t(`net.note.${inpt.provider}`));
+    // o aviso de "não cabe" (vindo da tabela) se destaca; o resto são observações do provedor
+    $("notes").innerHTML = notes.map((n, i) => `<p class="${first && i === 0 ? "note note-info" : "sum-note"}">${esc(n)}</p>`).join("");
+  }
+
+  // cor por grupo de nome: "public-a" e "public-b" são o grupo "public"
+  const group = nameGroup;
+
+  /** Resumo e tabela, os dois lidos da árvore (com ou sem edições à mão). `p` = plano automático, se couber. */
+  function renderPlan(p: Plan | null, vpc: Cidr, provider: Provider, edited: boolean) {
+    const rules = PROVIDER_RULES[provider];
+    if (vpc.prefix + depth(root!) > 32) root = newTree();
+    const ls = leaves(root!, vpc);
+    const total = blockSize(vpc.prefix);
+    // grupos: as camadas do formulário primeiro (mesma cor da bolinha da camada), depois os nomes novos
+    const groups = tiers.map((x) => x.name.trim());
+    for (const l of ls) if (l.name.trim() && !groups.includes(group(l.name))) groups.push(group(l.name));
+    const gcolor = (n: string) => color(groups.indexOf(group(n)));
+    // vagas de crescimento: o bloco e o nome que o plano deu a elas
+    const spareName = new Map<string, string>();
+    for (const x of p?.tiers ?? []) x.spare.forEach((c, k) => spareName.set(formatCidr(c), `${x.name}-${azLabel(x.subnets.length + k, provider)}`));
+    const isSpare = (l: { cidr: Cidr; name: string }) => !!l.name && spareName.get(formatCidr(l.cidr)) === l.name;
+
+    // resumo
+    $("vpc-title").textContent = `${formatCidr(vpc)} · ${t("net.addresses", { n: fmt.format(total) })}`;
+    const pct = (base: number) => ((base - vpc.base) / total) * 100;
+    $("bar").setAttribute("aria-label", t("net.bar", { vpc: formatCidr(vpc) }));
+    $("bar").innerHTML = ls
+      .filter((l) => l.name.trim())
+      .map((l) => {
+        const title = isSpare(l) ? `${t("net.bar.spare", { name: group(l.name) })} · ${formatCidr(l.cidr)}` : `${l.name} · ${formatCidr(l.cidr)}`;
+        return `<span class="seg${isSpare(l) ? " spare" : ""}" style="left:${pct(l.cidr.base)}%;width:${(blockSize(l.cidr.prefix) / total) * 100}%;--c:${gcolor(l.name)}" title="${esc(title)}"></span>`;
+      })
+      .join("");
+    // legenda: sem edições, cada camada com o bloco dela; com edições, só os nomes
+    const used = new Set(ls.filter((l) => l.name.trim()).map((l) => group(l.name)));
+    $("legend").innerHTML = groups
+      .filter((g) => used.has(g))
+      .map((g) => {
+        const tier = edited ? undefined : p?.tiers.find((x) => x.name.trim() === g);
+        return `<li><span class="sw" style="background:${color(groups.indexOf(g))}"></span>${esc(g)}${tier ? ` <span class="num muted">${formatCidr(tier.block)}</span>` : ""}</li>`;
+      })
+      .concat(ls.some(isSpare) ? [`<li><span class="sw spare"></span>${esc(t("net.spare"))}</li>`] : [])
+      .concat(`<li><span class="sw free"></span>${esc(t("net.bar.free"))}</li>`)
+      .join("");
+    const sum = (f: (l: (typeof ls)[number]) => boolean) => ls.filter(f).reduce((n, l) => n + blockSize(l.cidr.prefix), 0);
+    const inSubnets = sum((l) => !!l.name.trim() && !isSpare(l));
+    const spare = sum(isSpare);
+    const free = total - inSubnets - spare;
+    const largest = ls.filter((l) => !l.name.trim()).reduce((a, l) => (!a || l.cidr.prefix < a.prefix ? l.cidr : a), null as null | Cidr);
+    const stat = (key: string, value: string, sub = "") =>
+      `<div><dt>${esc(t(key))}</dt><dd class="num">${esc(value)}${sub ? `<span class="muted">${esc(sub)}</span>` : ""}</dd></div>`;
+    const share = (n: number) => ` · ${fmt.format(Math.round((n / total) * 1000) / 10)}%`;
+    $("stats").innerHTML = [
+      stat("net.used", fmt.format(inSubnets), share(inSubnets)),
+      spare ? stat("net.spare", fmt.format(spare), share(spare)) : "",
+      stat("net.free", fmt.format(free), share(free)),
+      stat("net.largestFree", largest ? formatCidr(largest) : t("net.none")),
+    ].join("");
+    // barra fixa no celular, enquanto o resumo está abaixo da tela
+    $("mbar-label").textContent = formatCidr(vpc);
+    $("mbar-value").textContent = t("net.mbar.value", { n: fmt.format(inSubnets) });
+    $("mbar-extra").textContent = t("net.mbar.free", { pct: fmt.format(Math.round((free / total) * 1000) / 10) });
+
+    // tabela: um bloco por linha; à direita, a coluna "juntar" (a árvore de cabeça para o lado)
+    const D = depth(root!);
+    const cells = joinCells(root!, vpc.prefix);
+    const full = ls.length >= MAX_LEAVES;
+    const head = [t("net.split.col.cidr"), t("net.split.col.range"), t("net.split.col.usable"), t("net.split.col.hosts"), t("net.split.col.name")];
+    const display: string[][] = [];
+    const raw: string[][] = [];
+    let html = `<thead><tr><th>${esc(head[0])}</th><th>${esc(head[1])}</th><th>${esc(head[2])}</th><th class="r">${esc(head[3])}</th><th>${esc(head[4])}</th><th><span class="sr-only">${esc(t("net.split.divide"))}</span></th><th class="join-h" colspan="${D + 1}">${esc(t("net.split.col.join"))}</th></tr></thead><tbody>`;
+    ls.forEach((l, i) => {
+      const size = blockSize(l.cidr.prefix);
+      const usable = Math.max(0, size - rules.reserved);
+      const cidr = formatCidr(l.cidr);
+      const range = `${formatIp(l.cidr.base)} – ${formatIp(l.cidr.base + size - 1)}`;
+      const urange = usable ? `${formatIp(l.cidr.base + rules.headReserved)} – ${formatIp(l.cidr.base + size - 1 - rules.tailReserved)}` : "—";
+      display.push([cidr, range, urange, fmt.format(usable), l.name]);
+      raw.push([cidr, range, urange, String(usable), l.name]);
+      const canDivide = !full && l.cidr.prefix < rules.smallest;
+      const named = !!l.name.trim();
+      const sw = named ? `<span class="sw${isSpare(l) ? " spare" : ""}" style="--c:${gcolor(l.name)}"></span>` : `<span class="sw free"></span>`;
+      const cls = [named ? "" : "unnamed", isSpare(l) ? "spare" : ""].filter(Boolean).join(" ");
+      // no celular a coluna "juntar" some: cada linha ganha um botão que junta o bloco com o vizinho (o pai)
+      const parent = l.path ? l.path.slice(0, -1) : null;
+      const pc = parent === null ? "" : formatCidr({ base: l.cidr.base - (l.cidr.base - vpc.base) % blockSize(l.cidr.prefix - 1), prefix: l.cidr.prefix - 1 });
+      html += `<tr${cls ? ` class="${cls}"` : ""}>
+        <td class="c-cidr mono">${sw}${cidr}${isSpare(l) ? ` <span class="tag">${esc(t("net.spare.tag"))}</span>` : ""}</td><td class="c-range mono">${range}</td><td class="c-usable mono">${urange}</td><td class="c-hosts r">${fmt.format(usable)}<span class="m-unit"> ${esc(t("net.split.col.hosts").toLowerCase())}</span></td>
+        <td class="c-name"><input class="s-name" data-path="${l.path}" value="${esc(l.name)}" placeholder="${esc(t("net.split.name.placeholder"))}" aria-label="${esc(t("net.split.name.label", { cidr }))}" autocomplete="off" spellcheck="false" /></td>
+        <td class="c-div"><button type="button" class="btn btn-sm btn-ghost div-btn" data-divide="${l.path}" ${canDivide ? "" : "disabled"} aria-label="${esc(t("net.split.divide.label", { cidr }))}">${esc(t("net.split.divide"))}</button></td>
+        <td class="c-mj">${parent === null ? "" : `<button type="button" class="btn btn-sm btn-ghost" data-join="${parent}" aria-label="${esc(t("net.split.join.label", { cidr: pc }))}">${esc(t("net.split.col.join"))} /${l.cidr.prefix - 1}</button>`}</td>
+`;
+      // coluna "juntar": do maior bloco (a rede inteira, à esquerda) ao menor; o próprio bloco fecha a linha
+      for (const a of cells[i].slice().reverse()) {
+        const ac = formatCidr({ base: ls.find((x) => x.path.startsWith(a.path))!.cidr.base, prefix: a.prefix });
+        html += `<td class="jn" rowspan="${a.rows}" style="--lv:${a.depth}"><button type="button" data-join="${a.path}" title="${esc(t("net.split.join.label", { cidr: ac }))}" aria-label="${esc(t("net.split.join.label", { cidr: ac }))}"><span>/${a.prefix}</span></button></td>`;
+      }
+      html += `<td class="jl" colspan="${D - l.path.length + 1}"><span>/${l.cidr.prefix}</span></td></tr>`;
+    });
+    $("table").innerHTML = html + "</tbody>";
+    const align: ("left" | "right")[] = ["left", "left", "left", "right", "left"];
+    table = { display: { head, rows: display, align }, raw: { head, rows: raw, align } };
+    $("split-foot").textContent = `${t("net.split.smallest", { prefix: String(rules.smallest) })} ${t("net.split.limit", { n: fmt.format(MAX_LEAVES) })}`;
+  }
+
+  // ---------------------------------------------------------------- URL
+  // c (CIDR), z (zonas), p (provedor), g=0 (sem crescimento), t=nome:tamanho,… — só o que difere do padrão
+  function syncUrl() {
+    // digitando num campo: o link só muda quando o foco sai dele (uma entrada no histórico por campo)
+    if (pending) return;
+    const q = new URLSearchParams();
+    const v = input();
+    if (v.cidr.trim() !== DEF.cidr) q.set("c", v.cidr.trim());
+    if (String(v.azs) !== String(DEF.azs)) q.set("z", inp("azs").value.trim());
+    if (v.provider !== DEF.provider) q.set("p", v.provider);
+    if (!v.growth) q.set("g", "0");
+    // "," e ":" separam camadas e campos no link: num nome viram "-" (nomes de camada costumam virar identificadores)
+    const name = (n: string) => n.trim().replace(/[,:]/g, "-");
+    const enc = tiers.map((x) => `${name(x.name)}:${x.size.trim()}`).join(",");
+    const def = DEF.tiers.map((x) => `${x.name}:${x.size}`).join(",");
+    if (enc !== def) q.set("t", enc);
+    // só com edições à mão: s = árvore (bits em base64url), n = nomes na ordem dos blocos
+    if (root && isEdited()) {
+      q.set("s", encode(root));
+      const ns = names(root).map(name);
+      while (ns.length && !ns[ns.length - 1]) ns.pop(); // nomes vazios no fim não precisam ir
+      if (ns.length) q.set("n", ns.join(","));
+    }
+    // ":", "/" e "," são válidos numa query: o link fica legível (t=public:/24,private:/20)
+    const s = q.toString().replace(/%3A/gi, ":").replace(/%2F/gi, "/").replace(/%2C/gi, ",");
+    const url = s ? `?${s}` : location.pathname;
+    if (url !== (location.search || location.pathname)) {
+      if (pushNext) history.pushState({ i: (topIdx = ++idx) }, "", url);
+      else history.replaceState({ i: idx }, "", url);
+    }
+    pushNext = false;
+  }
+  function loadUrl() {
+    const q = new URLSearchParams(location.search);
+    if (q.get("c")) inp("vpc").value = q.get("c")!;
+    if (q.get("z")) inp("azs").value = q.get("z")!;
+    const pv = q.get("p") as Provider;
+    $<HTMLSelectElement>("prov").value = (PROVIDERS as string[]).includes(pv) ? pv : DEF.provider;
+    inp("growth").checked = q.get("g") !== "0";
+    const tq = q.get("t");
+    if (tq) {
+      const parsed = tq
+        .split(",")
+        .map((part) => part.split(":"))
+        .filter((a) => a.length === 2)
+        .map(([n, s]) => ({ name: n, size: s }))
+        .slice(0, 12);
+      if (parsed.length) tiers = parsed;
+    }
+    const c = parseCidr(inp("vpc").value);
+    const sq = q.get("s");
+    if (sq && c.ok) {
+      const tree = decode(sq, 32 - c.prefix);
+      if (tree) {
+        root = tree;
+        tableLed = true;
+        if (q.get("n")) applyNames(root, q.get("n")!.split(","));
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- histórico
+  // Cada mudança vira uma entrada no histórico do navegador: Voltar (ou Ctrl/Cmd+Z) desfaz,
+  // Avançar (Ctrl/Cmd+Shift+Z) refaz. Num campo de texto a entrada só é criada quando o foco sai
+  // dele: enquanto se digita, o link fica parado (`pending`).
+  // idx = posição desta página no histórico (no state), topIdx = a última entrada criada aqui, para os
+  // atalhos não saírem da página.
+  let pushNext = false;
+  let pending: string | null = null;
+  let idx = typeof history.state?.i === "number" ? history.state.i : 0;
+  let topIdx = idx;
+  history.replaceState({ ...history.state, i: idx }, "");
+  const action = () => (pushNext = true);
+  /** Campo de texto que adia o histórico; a chave sobrevive à tabela ser redesenhada. */
+  function fieldKey(el: EventTarget | null): string | null {
+    if (!(el instanceof HTMLInputElement) || el.type === "checkbox") return null;
+    if (el.classList.contains("s-name")) return `n:${el.dataset.path}`;
+    const li = el.closest<HTMLElement>("#tiers li");
+    if (li) return `t:${li.dataset.i}:${el.classList.contains("t-size") ? "size" : "name"}`;
+    return el.id ? `f:${el.id}` : null;
+  }
+  function typing(el: EventTarget | null) {
+    const key = fieldKey(el);
+    if (key) pending = key;
+    else action();
+  }
+  document.addEventListener("focusout", (e) => {
+    if (!pending || fieldKey(e.target) !== pending) return;
+    // a tabela redesenhada devolve o foco a um campo novo com a mesma chave: aí ainda se está digitando
+    setTimeout(() => {
+      if (!pending || fieldKey(document.activeElement) === pending) return;
+      pending = null;
+      pushNext = true;
+      syncUrl();
+    }, 0);
+  });
+  window.addEventListener("popstate", (e) => {
+    idx = typeof e.state?.i === "number" ? e.state.i : 0;
+    inp("vpc").value = DEF.cidr;
+    inp("azs").value = String(DEF.azs);
+    tiers = DEF.tiers.map((x) => ({ ...x }));
+    root = null;
+    autoTree = null;
+    tableLed = false;
+    pending = null;
+    pushNext = false;
+    loadUrl();
+    renderTiers();
+    render("keep");
+  });
+  // Ctrl/Cmd+Z desfaz, Ctrl/Cmd+Shift+Z (ou Ctrl+Y) refaz. Dentro de um campo de texto fica o
+  // desfazer do próprio navegador (o do texto).
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const redo = (k === "z" && e.shiftKey) || (k === "y" && e.ctrlKey && !e.shiftKey);
+    const undo = k === "z" && !e.shiftKey;
+    if (!undo && !redo) return;
+    const el = e.target as HTMLElement;
+    if (el.closest("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+    e.preventDefault();
+    if (undo && idx > 0) history.back();
+    if (redo && idx < topIdx) history.forward();
+  });
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement;
+    const li = el.closest<HTMLElement>("#tiers li");
+    if (li) {
+      const i = Number(li.dataset.i);
+      if (el.classList.contains("t-name")) tiers[i].name = el.value;
+      if (el.classList.contains("t-size")) tiers[i].size = el.value;
+    }
+    // campos de texto: uma entrada por campo; caixa de seleção e lista: uma por mudança
+    typing(el);
+    render();
+  });
+  $("form").addEventListener("change", render);
+  $("tiers").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
+    if (!b) return;
+    const i = Number(b.closest<HTMLElement>("li")!.dataset.i);
+    if (b.dataset.act === "rm") tiers.splice(i, 1);
+    if (b.dataset.act === "up" && i > 0) [tiers[i - 1], tiers[i]] = [tiers[i], tiers[i - 1]];
+    action();
+    renderTiers();
+    render();
+    // mantém o foco num lugar útil depois de mexer na lista
+    const target = b.dataset.act === "up" ? Math.max(0, i - 1) : Math.min(i, tiers.length - 1);
+    document.querySelector<HTMLInputElement>(`#tiers li[data-i="${target}"] .t-name`)?.focus();
+  });
+  $("add").addEventListener("click", () => {
+    tiers.push({ name: `tier-${tiers.length + 1}`, size: "/24" });
+    action();
+    renderTiers();
+    render();
+    const last = document.querySelector<HTMLInputElement>(`#tiers li[data-i="${tiers.length - 1}"] .t-name`);
+    last?.focus();
+    last?.select();
+  });
+  document.querySelectorAll<HTMLElement>("[data-preset]").forEach((b) =>
+    b.addEventListener("click", () => {
+      tiers = PRESETS[b.dataset.preset!].map((x) => ({ ...x }));
+      action();
+      renderTiers();
+      render();
+    }),
+  );
+  inp("vpc").addEventListener("blur", () => {
+    // mostra a forma normalizada do bloco (10.0.5.0/16 → 10.0.0.0/16) ao sair do campo
+    const c = parseCidr(inp("vpc").value);
+    if (c.ok) inp("vpc").value = formatCidr(c);
+    render();
+  });
+  $("to-table").addEventListener("click", () =>
+    $("table-card").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }),
+  );
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+
+  // copiar a tabela: botão principal = tabulação; seta = menu (padrão WAI-ARIA menu button)
+  const copyAs = (f: TableFormat) => {
+    if (table) void copyText(formatTable(f === "csv" ? table.raw : table.display, f));
+  };
+  const more = $("copy-more");
+  const menu = $("copy-menu");
+  const items = () => [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
+  function openMenu(focus: "first" | "last" = "first") {
+    menu.hidden = false;
+    more.setAttribute("aria-expanded", "true");
+    const list = items();
+    (focus === "first" ? list[0] : list.at(-1)!).focus();
+  }
+  function closeMenu(refocus = true) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    more.setAttribute("aria-expanded", "false");
+    if (refocus) more.focus();
+  }
+  $("copy-table").addEventListener("click", () => copyAs("tsv"));
+  more.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
+  more.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      openMenu(e.key === "ArrowDown" ? "first" : "last");
+    }
+  });
+  menu.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-format]");
+    if (!b) return;
+    copyAs(b.dataset.format as TableFormat);
+    closeMenu();
+  });
+  menu.addEventListener("keydown", (e) => {
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (k: number) => list[(k + list.length) % list.length].focus();
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(list.length - 1);
+    else if (e.key === "Escape") closeMenu();
+    else if (e.key === "Tab") closeMenu(false);
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener("click", (e) => {
+    if (!$("copy-split").contains(e.target as Node)) closeMenu(false);
+  });
+
+  // tabela: dividir, juntar, nomear (cada mudança vira edição à mão do plano)
+  const rootPrefix = () => {
+    const c = parseCidr(inp("vpc").value);
+    return c.ok ? c.prefix : 32;
+  };
+  $("table").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-divide], [data-join]");
+    if (!b || !root) return;
+    const smallest = PROVIDER_RULES[$<HTMLSelectElement>("prov").value as Provider].smallest;
+    if (b.dataset.divide !== undefined) {
+      const path = b.dataset.divide;
+      if (!divide(root, path, rootPrefix(), smallest)) return;
+      action();
+      render("table");
+      // o foco segue para a metade de baixo (dá para seguir dividindo com Enter)
+      document.querySelector<HTMLElement>(`[data-divide="${path}0"]`)?.focus();
+    } else {
+      const path = b.dataset.join!;
+      if (!join(root, path)) return;
+      action();
+      render("table");
+      document.querySelector<HTMLElement>(`[data-divide="${path}"]`)?.focus();
+    }
+  });
+  $("table").addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList.contains("s-name") || !root) return;
+    rename(root, el.dataset.path!, el.value);
+    typing(el);
+    // a tabela é redesenhada: devolve o foco e o cursor ao campo
+    const pos = el.selectionStart;
+    render("table");
+    const again = document.querySelector<HTMLInputElement>(`.s-name[data-path="${el.dataset.path}"]`);
+    if (again && again !== el) {
+      again.focus();
+      again.setSelectionRange(pos, pos);
+    }
+  });
+  // voltar ao plano automático: descarta as edições à mão
+  document.querySelectorAll<HTMLElement>("[data-reset]").forEach((b) =>
+    b.addEventListener("click", () => {
+      root = null;
+      action();
+      render();
+    }),
+  );
+
+  onLocaleChange(() => {
+    fmt = nf();
+    renderTiers();
+    render("keep");
+  });
+
+  loadUrl();
+  renderTiers();
+  render("keep");
+</script>
+
+<style>
+  /* formulário (rede | camadas), resumo e tabela, um embaixo do outro, todos na largura toda */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .form-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .form-main { display: grid; gap: 16px; align-content: start; }
+  @media (min-width: 1000px) {
+    .form-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; }
+    .form-main { padding-right: 28px; }
+    /* .form-cols na frente: vence a regra base de .tiers-box, que vem depois no arquivo */
+    .form-cols .tiers-box { border-top: 0; border-left: 1px solid var(--border); padding: 0 0 0 28px; }
+  }
+  .form { display: grid; gap: 16px; }
+  .big { font-size: 1.125rem; min-height: 48px; }
+  /* rótulos de alturas diferentes (o das zonas quebra em 2 linhas): campos alinhados por baixo */
+  .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: end; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .tiers-box { border: 0; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--border); display: grid; gap: 10px; min-width: 0; }
+  .tiers-box legend { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-weight: 650; font-size: 1rem; color: var(--text); }
+  .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .presets .tiny { margin-right: 2px; }
+  /* linha da camada: cor | nome | tamanho | subir | remover; dica embaixo */
+  .tier-head, .tiers :global(li) { display: grid; grid-template-columns: 10px minmax(0, 1fr) 96px 34px 34px; gap: 6px 8px; align-items: center; }
+  .tier-head { font-size: 0.8125rem; color: var(--muted); }
+  .tier-head span:first-child { grid-column: 2; }
+  .tiers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .tiers :global(.sw) { width: 10px; height: 10px; border-radius: 3px; }
+  .tiers :global(.t-hint) { grid-column: 2 / -1; font-size: 0.8125rem; color: var(--muted); margin-top: -4px; }
+  .tiers :global(.t-hint:empty) { display: none; }
+  .tiers :global(.t-size) { text-align: right; }
+  .add { justify-self: start; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .stale { opacity: 0.45; transition: opacity 0.2s; }
+  .summary { display: grid; gap: 14px; }
+  .sum-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .vpc-title { margin: 0; font-size: 1.125rem; font-weight: 650; }
+  /* a VPC como uma faixa: sub-redes na cor da camada, vagas de crescimento listradas, livre ao fundo */
+  .bar { position: relative; height: 34px; border-radius: 8px; background: var(--sunken); border: 1px solid var(--border); overflow: hidden; }
+  .bar :global(.seg) { position: absolute; top: 0; bottom: 0; min-width: 3px; background: var(--c); box-shadow: inset -1px 0 0 var(--surface); }
+  .bar :global(.seg.spare) { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 45%, transparent) 0 4px, transparent 4px 8px); }
+  .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.875rem; }
+  .legend :global(li) { display: inline-flex; align-items: center; gap: 6px; }
+  .legend :global(.sw) { width: 10px; height: 10px; border-radius: 3px; }
+  .legend :global(.sw.free) { background: var(--sunken); border: 1px solid var(--border-strong); }
+  .legend :global(.sw.spare) { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 4px); border: 1px solid var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 20px; margin: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--muted); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+  .stats :global(dd .muted) { font-weight: 400; font-size: 0.875rem; }
+  .notes { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .notes :global(.sum-note) { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .notes:empty { display: none; }
+  .note { margin: 0; }
+
+  .table-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .table-head h2 { margin: 0; font-size: 1.0625rem; white-space: nowrap; }
+  /* position: relative prende aqui dentro os elementos absolutos (o rótulo sr-only do cabeçalho),
+     senão eles escapam da rolagem e alargam a página no celular */
+  .scroll { overflow-x: auto; position: relative; }
+  .table-card { margin-top: 16px; }
+  .edited { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0; }
+  .split { position: relative; display: inline-flex; }
+  .split .main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split .more { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 8px; }
+  .split .more[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 250px; padding: 6px;
+    display: grid; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+  .menu[hidden] { display: none; }
+  .menu button {
+    display: grid; gap: 1px; text-align: left; font: inherit; font-size: 0.9375rem; color: var(--text);
+    background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer;
+  }
+  .menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+
+
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .lede-split { margin: 0 0 12px; }
+  .split-table { border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; width: 100%; }
+  .split-table :global(th) { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; white-space: nowrap; }
+  .split-table :global(th.r), .split-table :global(td.r) { text-align: right; }
+  .split-table :global(td) { padding: 4px 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  .split-table :global(.mono) { font-family: var(--mono); font-size: 0.8125rem; }
+  .split-table :global(.sw) { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .split-table :global(.sw) { background: var(--c); }
+  .split-table :global(.sw.free) { background: var(--sunken); border: 1px solid var(--border-strong); }
+  .split-table :global(.sw.spare) { background: repeating-linear-gradient(135deg, var(--c) 0 2px, transparent 2px 4px); border: 1px solid var(--c); }
+  .split-table :global(tr.spare .s-name:not(:focus)) { color: var(--muted); }
+  .split-table :global(.tag) { margin-left: 6px; font-family: var(--font, inherit); font-size: 0.75rem; color: var(--muted); }
+  .split-table :global(.s-name) { min-width: 150px; padding: 5px 8px; font-size: 0.875rem; }
+  .split-table :global(tr.unnamed .s-name:not(:focus)) { background: transparent; }
+  .split-table :global(.join-h) { text-align: center; }
+  /* Dividir: discreto até a linha receber o mouse ou o foco (são dezenas de botões iguais) */
+  .split-table :global(.div-btn) { border-color: transparent; }
+  .split-table :global(tr:hover .div-btn:not(:disabled)), .split-table :global(tr:focus-within .div-btn:not(:disabled)) { border-color: var(--border-strong); color: var(--text); }
+  .split-table :global(td.c-mj), .split-table :global(.m-unit) { display: none; }
+  /* coluna "juntar": do maior (à esquerda, mais escuro) ao menor (mais claro); texto na horizontal.
+     O botão cobre a célula inteira (altura em % não funciona numa célula com rowspan, daí o absolute). */
+  .split-table :global(td.jl), .split-table :global(td.jn) { padding: 0; border: 1px solid var(--border); text-align: center; vertical-align: middle; width: 30px; min-width: 30px; font-size: 0.6875rem; }
+  .split-table :global(td.jl) { color: var(--faint); }
+  .split-table :global(td.jn) {
+    position: relative; height: 36px; border-color: var(--border-strong);
+    background: color-mix(in srgb, var(--border-strong) max(10%, calc(75% - var(--lv, 0) * 9%)), var(--surface));
+  }
+  .split-table :global(td.jn button) {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center; width: 100%; padding: 0; border: 0; background: none;
+    color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .split-table :global(td.jn:hover) { background: var(--accent-soft); }
+  .split-table :global(td.jn:hover button) { color: var(--accent-text); }
+  .split-table :global(td.jn button:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* celular: um bloco por linha, em cartão (CIDR, hosts, Dividir / nome, Juntar); faixas de endereço
+     e a coluna "juntar" saem (a cópia da tabela continua com tudo); alvos de toque de 44 px */
+  .lede-phone { display: none; }
+  @media (max-width: 699px) {
+    .lede-wide { display: none; }
+    .lede-phone { display: block; }
+    .split-table, .split-table :global(tbody) { display: block; width: 100%; }
+    .split-table :global(thead), .split-table :global(td.c-range), .split-table :global(td.c-usable), .split-table :global(td.jn), .split-table :global(td.jl) { display: none; }
+    .split-table :global(tr) {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "cidr hosts div" "name name mj";
+      align-items: center; gap: 6px 8px; padding: 10px 0; border-top: 1px solid var(--border);
+    }
+    .split-table :global(td) { display: block; padding: 0; border: 0; }
+    .split-table :global(td.c-cidr) { grid-area: cidr; }
+    .split-table :global(td.c-hosts) { grid-area: hosts; color: var(--muted); }
+    .split-table :global(.m-unit) { display: inline; }
+    .split-table :global(td.c-div) { grid-area: div; }
+    .split-table :global(td.c-name) { grid-area: name; }
+    .split-table :global(td.c-mj) { display: block; grid-area: mj; }
+    .split-table :global(td.c-mj:empty) { display: none; }
+    .split-table :global(tr:has(td.c-mj:empty)) { grid-template-areas: "cidr hosts div" "name name name"; }
+    .split-table :global(.btn-sm), .split-table :global(.s-name) { min-height: 44px; }
+    .split-table :global(.s-name) { min-width: 0; }
+    .split-table :global(.div-btn:not(:disabled)) { border-color: var(--border-strong); color: var(--text); }
+    .tier-head, .tiers :global(li) { grid-template-columns: 10px minmax(0, 1fr) 80px 44px 44px; }
+    .tiers :global(.btn-icon) { width: 44px; min-height: 44px; }
+  }
+
+  .about { margin-top: 16px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>
