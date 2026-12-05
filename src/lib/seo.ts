@@ -76,6 +76,8 @@ export function pagePaths(): string[] {
     "/loan/",
     ...LABOR_MODES.map((m) => `/labor/${m}/`),
     "/cron/",
+    "/chmod/",
+    "/http-status/",
     "/hash/",
     "/uuid/",
     "/cpf-cnpj/validate/",

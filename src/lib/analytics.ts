@@ -41,6 +41,8 @@ export const TOOLS = [
   "loan",
   "converters",
   "cron",
+  "chmod",
+  "http-status",
   "hash",
   "uuid",
   "cpf-cnpj",

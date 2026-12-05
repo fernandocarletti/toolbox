@@ -36,6 +36,8 @@ const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: s
   { name: "pj-tax-regime", icon: "receipt-tax", color: "fin", title: "Simples ou Presumido?", sub: "Regime tributário para PJ · Fator R · 2026" },
   { name: "loan", icon: "car", color: "fin", title: "Financiamento de veículo", sub: "Empréstimo pessoal · parcela · IOF · CET" },
   { name: "labor", icon: "briefcase", color: "fin", title: "Rescisão, férias e 13º", sub: "CLT · aviso prévio · FGTS · 2026" },
+  { name: "http-status", icon: "world-code", color: "dev", title: "HTTP status codes", sub: "200 · 301 · 404 · 429 · 503 · every code explained" },
+  { name: "chmod", icon: "lock-cog", color: "dev", title: "chmod calculator", sub: "755 · rwxr-xr-x · u+x · setuid · sticky" },
   { name: "cron", icon: "clock-cog", color: "dev", title: "Cron expressions", sub: "crontab · systemd OnCalendar · next runs" },
   { name: "hash", icon: "fingerprint", color: "dev", title: "Hash generator", sub: "MD5 · SHA-256 · SHA-512 · BLAKE3 · HMAC" },
   { name: "uuid", icon: "id", color: "dev", title: "UUID generator", sub: "v4 · v7 · every version · decoder" },

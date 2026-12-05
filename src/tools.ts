@@ -16,6 +16,8 @@ import "./i18n/clt-pj";
 import "./i18n/pj-regime";
 import "./i18n/labor";
 import "./i18n/loan";
+import "./i18n/chmod";
+import "./i18n/http-status";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
@@ -238,6 +240,32 @@ export const tools: Tool[] = [
     })),
   },
   {
+    slug: "http-status",
+    category: "dev",
+    icon: "world-code",
+    shortcuts: [
+      {
+        labelKey: "hs.shortcut",
+        href: "/http-status/",
+        keywords: `${allLangs("tool.http-status.name")} ${allLangs("hs.shortcut")} http status code código de status códigos de estado 200 301 302 304 400 401 403 404 418 429 500 502 503 504 erro error redirect redirecionamento api rest`,
+        featured: true,
+      },
+    ],
+  },
+  {
+    slug: "chmod",
+    category: "dev",
+    icon: "lock-cog",
+    shortcuts: [
+      {
+        labelKey: "chm.shortcut",
+        href: "/chmod/",
+        keywords: `${allLangs("tool.chmod.name")} ${allLangs("chm.shortcut")} chmod permissões permissions permisos unix linux octal 755 644 777 rwx setuid setgid sticky umask arquivo file archivo`,
+        featured: true,
+      },
+    ],
+  },
+  {
     slug: "hash",
     category: "dev",
     icon: "fingerprint",
@@ -319,7 +347,9 @@ export const RELATED: Record<string, string[]> = {
   "clt-vs-pj": ["pj-tax-regime", "salary", "fixed-income"],
   "pj-tax-regime": ["clt-vs-pj", "salary", "fixed-income"],
   converters: ["hash", "uuid", "cron"],
-  cron: ["date-time", "subnets", "converters"],
+  cron: ["date-time", "chmod", "subnets", "converters"],
+  chmod: ["cron", "http-status", "subnets"],
+  "http-status": ["converters", "chmod", "hash"],
   hash: ["uuid", "converters", "cpf-cnpj"],
   uuid: ["hash", "converters", "date-time"],
   "cpf-cnpj": ["uuid", "hash", "salary"],

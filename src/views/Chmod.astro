@@ -1,0 +1,257 @@
+---
+// Calculadora de chmod (/chmod/): octal ↔ simbólico ↔ expressão, com bits especiais.
+// Contas em src/lib/chmod.ts.
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/chmod";
+import { PRESETS, toOctal, WHO } from "../lib/chmod";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="chm.title" descriptionKey="chm.description" category="dev" wide>
+  <ToolHeader icon="lock-cog" titleKey="chm.title" summaryKey="chm.summary" />
+
+  <div class="layout">
+    <section class="card main">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T("chm.hero")}>{t("chm.hero")}</p>
+            <p class="hero-value"><code id="o-octal">644</code><span class="sep" aria-hidden="true">·</span><code id="o-sym">-rw-r--r--</code></p>
+          </div>
+          <div class="copies">
+            <button type="button" class="btn btn-sm" data-copy-from="o-octal"><Icon name="copy" /> <span {...T("chm.copyOctal")}>{t("chm.copyOctal")}</span></button>
+            <button type="button" class="btn btn-sm" data-copy-from="o-sym"><Icon name="copy" /> <span {...T("chm.copySymbolic")}>{t("chm.copySymbolic")}</span></button>
+          </div>
+        </div>
+        <p class="hero-line" id="hero-line"></p>
+      </div>
+
+      <div class="field">
+        <label for="in" {...T("chm.input")}>{t("chm.input")}</label>
+        <input id="in" class="num big" autocomplete="off" spellcheck="false" placeholder={t("chm.input.placeholder")} data-t-attr="placeholder:chm.input.placeholder" aria-describedby="in-hint in-error" />
+        <span class="hint" id="in-hint" {...T("chm.input.hint")}>{t("chm.input.hint")}</span>
+        <p class="note note-error" id="in-error" hidden {...T("chm.input.error")}>{t("chm.input.error")}</p>
+      </div>
+      <label class="check switch"><input type="checkbox" id="dir" /> <span {...T("chm.dir")}>{t("chm.dir")}</span></label>
+
+      <div class="scroll">
+        <table class="grid" id="grid">
+          <thead>
+            <tr>
+              <th></th>
+              {(["r", "w", "x"] as const).map((p) => <th scope="col" {...T(`chm.perm.${p}`)}>{t(`chm.perm.${p}`)}</th>)}
+              <th scope="col" class="digit" {...T("chm.octal")}>{t("chm.octal")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {WHO.map((w) => (
+              <tr>
+                <th scope="row" {...T(`chm.who.${w}`)}>{t(`chm.who.${w}`)}</th>
+                {(["r", "w", "x"] as const).map((p) => (
+                  <td><input type="checkbox" data-who={w} data-perm={p} aria-label={`${t(`chm.who.${w}`)}: ${t(`chm.perm.${p}`)}`} /></td>
+                ))}
+                <td class="digit num" data-digit={w}>0</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <fieldset class="specials">
+        <legend {...T("chm.special")}>{t("chm.special")}</legend>
+        {(["setuid", "setgid", "sticky"] as const).map((s) => (
+          <label class="check"><input type="checkbox" data-special={s} /> <span class="mono" {...T(`chm.special.${s}`)}>{t(`chm.special.${s}`)}</span></label>
+        ))}
+      </fieldset>
+
+      <div class="presets">
+        <p class="presets-label" {...T("chm.presets")}>{t("chm.presets")}</p>
+        <div class="pills">
+          {PRESETS.map((p) => (
+            <button type="button" class="pill" data-mode={toOctal(p.mode)} aria-pressed="false"><code>{toOctal(p.mode)}</code> <span {...T(`chm.preset.${p.key}`)}>{t(`chm.preset.${p.key}`)}</span></button>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="side" aria-live="polite">
+      <div class="card">
+        <h2 {...T("chm.commands")}>{t("chm.commands")}</h2>
+        <ul class="commands">
+          <li><code id="c-octal"></code><button type="button" class="btn btn-sm" data-copy-from="c-octal"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button></li>
+          <li><code id="c-expr"></code><button type="button" class="btn btn-sm" data-copy-from="c-expr"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2 {...T("chm.means")}>{t("chm.means")}</h2>
+        <ul class="means" id="means"></ul>
+        <p class="note" id="warn" hidden></p>
+      </div>
+    </section>
+  </div>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("chm.about.title")}>{t("chm.about.title")}</span></summary>
+    <ul data-list="chm.about.items">
+      {tList("chm.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+</Base>
+
+<script>
+  import { bitsOf, parseAny, parseOctal, SETGID, SETUID, STICKY, toChmodExpr, toOctal, toSymbolic, WHO, type Mode, type Who } from "../lib/chmod";
+  import { onLocaleChange, t } from "../i18n";
+  import "../i18n/chmod";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const boxes = [...document.querySelectorAll<HTMLInputElement>("[data-who]")];
+  const specials = [...document.querySelectorAll<HTMLInputElement>("[data-special]")];
+  const SPECIAL_BIT: Record<string, number> = { setuid: SETUID, setgid: SETGID, sticky: STICKY };
+  const PERM_BIT: Record<string, number> = { r: 4, w: 2, x: 1 };
+  const SHIFT: Record<Who, number> = { u: 6, g: 3, o: 0 };
+  let mode: Mode = 0o644;
+
+  function fromBoxes(): Mode {
+    let m = 0;
+    for (const b of boxes) if (b.checked) m |= PERM_BIT[b.dataset.perm!] << SHIFT[b.dataset.who as Who];
+    for (const s of specials) if (s.checked) m |= SPECIAL_BIT[s.dataset.special!];
+    return m;
+  }
+
+  function show(fromInput = false) {
+    // rótulos das caixas para leitor de tela, no idioma da tela (duas chaves: dono + ler)
+    for (const b of boxes) b.setAttribute("aria-label", `${t(`chm.who.${b.dataset.who}`)}: ${t(`chm.perm.${b.dataset.perm}`)}`);
+    for (const b of boxes) b.checked = !!(mode & (PERM_BIT[b.dataset.perm!] << SHIFT[b.dataset.who as Who]));
+    for (const s of specials) s.checked = !!(mode & SPECIAL_BIT[s.dataset.special!]);
+    for (const w of WHO) document.querySelector(`[data-digit="${w}"]`)!.textContent = String(bitsOf(mode, w));
+    const octal = toOctal(mode);
+    const dir = ($("dir") as HTMLInputElement).checked;
+    if (!fromInput) ($("in") as HTMLInputElement).value = octal;
+    $("o-octal").textContent = octal;
+    $("o-sym").textContent = (dir ? "d" : "-") + toSymbolic(mode);
+    const file = t("chm.file");
+    $("c-octal").textContent = `chmod ${octal} ${file}`;
+    // resumo curto no destaque: o que cada classe pode, em palavras de uma letra só
+    $("hero-line").textContent = WHO.map((w) => {
+      const b = bitsOf(mode, w);
+      const can = (["r", "w", "x"] as const).filter((p) => b & PERM_BIT[p]).map((p) => t(`chm.perm.${p}`).toLowerCase());
+      return `${t(`chm.who.${w}`)}: ${can.length ? can.join(", ") : t("chm.nothing")}`;
+    }).join(" · ");
+    for (const p of document.querySelectorAll<HTMLButtonElement>(".pill")) p.setAttribute("aria-pressed", String(p.dataset.mode === octal));
+    $("c-expr").textContent = `chmod ${toChmodExpr(mode)} ${file}`;
+    // o que cada classe pode fazer (arquivo ou diretório)
+    const lines = WHO.map((w) => {
+      const b = bitsOf(mode, w);
+      const can = (["r", "w", "x"] as const).filter((p) => b & PERM_BIT[p]).map((p) => t(`chm.${dir ? "dir" : "file"}.${p}`));
+      return t("chm.can", { who: t(`chm.who.${w}`), list: can.length ? can.join(", ") : t("chm.nothing") });
+    });
+    if (mode & SETUID) lines.push(t(dir ? "chm.explain.setuidDir" : "chm.explain.setuid"));
+    if (mode & SETGID) lines.push(t("chm.explain.setgid"));
+    if (mode & STICKY) lines.push(t(dir ? "chm.explain.sticky" : "chm.explain.stickyFile"));
+    $("means").innerHTML = lines.map((l) => `<li>${l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</li>`).join("");
+    const warn = mode & 0o002 ? t("chm.warn.worldWritable") : !(mode & 0o400) && mode & 0o077 ? t("chm.warn.noOwner") : "";
+    $("warn").hidden = !warn;
+    $("warn").textContent = warn;
+    const q = new URLSearchParams();
+    if (mode !== 0o644) q.set("m", octal);
+    if (dir) q.set("d", "1");
+    history.replaceState(null, "", q.size ? `?${q}` : location.pathname);
+  }
+
+  // o campo aceita octal, ls -l ou expressão; a expressão se aplica ao modo de antes de começar a digitar
+  let base = mode;
+  $("in").addEventListener("focus", () => (base = mode));
+  $("in").addEventListener("input", () => {
+    const v = ($("in") as HTMLInputElement).value;
+    const r = v.trim() ? parseAny(v, base, ($("dir") as HTMLInputElement).checked) : null;
+    $("in-error").hidden = !v.trim() || !!r;
+    $("in").classList.toggle("invalid", !!v.trim() && !r);
+    if (r) {
+      mode = r.mode;
+      show(true);
+    }
+  });
+  $("in").addEventListener("blur", () => {
+    if (!$("in-error").hidden) return;
+    ($("in") as HTMLInputElement).value = toOctal(mode);
+  });
+  for (const el of [...boxes, ...specials])
+    el.addEventListener("change", () => {
+      mode = fromBoxes();
+      $("in-error").hidden = true;
+      $("in").classList.remove("invalid");
+      show();
+    });
+  $("dir").addEventListener("change", () => show());
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".pill"))
+    b.addEventListener("click", () => {
+      mode = parseOctal(b.dataset.mode!)!;
+      ($("dir") as HTMLInputElement).checked = /^(700|775|1777)$/.test(b.dataset.mode!);
+      show();
+    });
+  onLocaleChange(() => show());
+
+  const q = new URLSearchParams(location.search);
+  const m = parseOctal(q.get("m") ?? "");
+  if (m !== null) mode = m;
+  ($("dir") as HTMLInputElement).checked = q.get("d") === "1";
+  show();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+  .main { display: grid; gap: 14px; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .side .card { display: grid; gap: 10px; }
+  .side h2 { margin: 0; font-size: 1.0625rem; }
+  .hero { display: grid; gap: 8px; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .hero-value code { font-size: inherit; background: none; padding: 0; color: inherit; }
+  .hero-value .sep { opacity: 0.5; }
+  .hero-line { margin: 0; font-size: 0.9375rem; }
+  .copies { display: flex; gap: 6px; flex-wrap: wrap; }
+  .big { font-size: 1.25rem; min-height: 48px; font-family: var(--mono); }
+  .switch { font-weight: 600; }
+  .scroll { position: relative; overflow-x: auto; }
+  .grid { border-collapse: collapse; width: 100%; }
+  .grid th, .grid td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--border); }
+  .grid thead th { font-weight: 500; color: var(--muted); font-size: 0.875rem; }
+  .grid tbody th { text-align: left; font-weight: 600; }
+  .grid input { width: 22px; height: 22px; cursor: pointer; }
+  .grid .digit { font-family: var(--mono); color: var(--accent-text); width: 64px; }
+  .grid td.digit { font-size: 1.125rem; }
+  .specials { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+  .specials legend { width: 100%; padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 0.9375rem; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9375rem; cursor: pointer; min-height: 32px; }
+  .check input { width: 20px; height: 20px; }
+  .mono { font-family: var(--mono); }
+  :global(.invalid) { border-color: var(--danger) !important; }
+  .presets { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .presets-label { margin: 0; font-weight: 600; font-size: 0.9375rem; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 12px; min-height: 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.875rem; cursor: pointer; }
+  .pill:hover { border-color: var(--border-strong); background: var(--hover); }
+  .pill code { font-weight: 650; color: var(--accent-text); background: none; padding: 0; }
+  .pill[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
+  .commands, .means { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .commands li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .commands code { font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .means { padding-left: 18px; list-style: disc; font-size: 0.9375rem; }
+  #warn { margin: 0; }
+  .about { margin-top: 16px; }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+</style>
