@@ -3,6 +3,7 @@
 import { applyDom, getLocale, onLocaleChange, setLocale, t, type Locale } from "../i18n";
 import "../i18n/common";
 import { icons } from "./icons";
+import { track, trackView } from "./track";
 
 let host: HTMLElement | null = null;
 
@@ -32,6 +33,7 @@ export async function copyText(text: string, message?: string) {
   try {
     await navigator.clipboard.writeText(text);
     toast(message ?? t("toast.copied"));
+    track("copy", { what: text === location.href ? "link" : "text" });
   } catch {
     toast(t("toast.copyFailed"), "alert");
   }
@@ -86,7 +88,10 @@ function syncTitle() {
 const langSelect = document.getElementById("lang-select") as HTMLSelectElement | null;
 if (langSelect) {
   langSelect.value = getLocale();
-  langSelect.addEventListener("change", () => setLocale(langSelect.value as Locale));
+  langSelect.addEventListener("change", () => {
+    setLocale(langSelect.value as Locale);
+    track("lang", { to: langSelect.value });
+  });
 }
 onLocaleChange(() => {
   syncTitle();
@@ -141,3 +146,32 @@ const once = () => {
 document.addEventListener("DOMContentLoaded", once, { once: true });
 window.addEventListener("load", once, { once: true });
 if (document.readyState === "complete") once();
+
+// Contagem de uso (src/scripts/track.ts): a página aberta e, nas ferramentas, a primeira
+// interação de verdade dentro do conteúdo (uma vez por vista; track() descarta as repetidas):
+// tecla que escreve num campo, colar, soltar um arquivo, escolher num select/caixa/arquivo/data/
+// número (no celular esses abrem um seletor, sem tecla), clicar num botão. "change" em campo de
+// texto e "input" ficam de fora: o preenchimento automático do navegador dispara os dois sem
+// ninguém mexer (e ele não preenche data, hora nem número).
+trackView();
+if ([...document.documentElement.classList].some((c) => c.startsWith("cat-"))) {
+  const main = document.querySelector("main");
+  const field = "input, textarea, select, [contenteditable]";
+  const used = (e: Event) => {
+    if (!e.isTrusted) return;
+    const el = e.target as HTMLElement;
+    if (e.type === "keydown" || e.type === "paste") {
+      if (!el.closest(field)) return;
+      // atalhos (Ctrl/Cmd+R, +K…), F1–F12 e teclas de navegação (Tab, setas, Page…) não são usar
+      const ke = e as KeyboardEvent;
+      if (e.type === "keydown" && (ke.ctrlKey || ke.metaKey || ke.altKey || /^(F\d+|Tab|Shift|Control|Alt|Meta|Escape|CapsLock|ContextMenu|Arrow\w+|Page\w+|Home|End|Insert)$/.test(ke.key))) return;
+    } else if (e.type === "change") {
+      const i = el as HTMLInputElement;
+      if (!(el instanceof HTMLSelectElement) && !["checkbox", "radio", "file", "date", "time", "datetime-local", "month", "week", "number", "range", "color"].includes(i.type)) return;
+    } else if (e.type === "drop") {
+      if (!(e as DragEvent).dataTransfer?.files.length) return;
+    } else if (e.type === "click" && !el.closest("button")) return;
+    track("use");
+  };
+  for (const type of ["keydown", "paste", "drop", "change", "click"]) main?.addEventListener(type, used, true);
+}

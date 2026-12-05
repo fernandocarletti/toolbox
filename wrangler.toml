@@ -1,12 +1,28 @@
-# Cloudflare Worker (assets-only): serve o dist/ gerado pelo Astro.
+# Cloudflare Worker: serve o dist/ gerado pelo Astro. Arquivos que existem são servidos sem
+# invocar o Worker (não contam no limite diário de requisições). Passam pelo código
+# (src/worker.ts): /e, que grava os eventos de uso no Workers Analytics Engine, e pedidos que não
+# são navegação e não acham arquivo (robôs procurando /wp-login.php…), repassados à página 404.
 # Workers Builds (conectado ao git): build command `pnpm build`,
 # deploy command `npx wrangler deploy` — que lê este arquivo.
 name = "toolbox"
+main = "src/worker.ts"
 compatibility_date = "2026-11-01"
+# só o domínio próprio: o endereço *.workers.dev e as URLs de prévia ficariam fora da regra de
+# limite de taxa do domínio (e qualquer um poderia gastar a cota diária de eventos por ali)
+workers_dev = false
+preview_urls = false
+# o domínio próprio declarado aqui (a configuração é a fonte da verdade, não o painel)
+routes = [{ pattern = "toolbox.carletti.dev", custom_domain = true }]
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
 not_found_handling = "404-page"
+run_worker_first = ["/e"]
+
+[[analytics_engine_datasets]]
+binding = "EVENTS"
+dataset = "toolbox_events"
 
 [observability]
 enabled = false

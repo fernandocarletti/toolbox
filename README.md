@@ -10,7 +10,7 @@ included, lives in this repo and is bundled at build time.
 
 - [Astro](https://astro.build) static output: one page per tool, zero JS unless the tool needs it.
 - TypeScript for tool logic in `src/lib/`, kept pure (no DOM) and unit-tested with Vitest.
-- Cloudflare Worker (assets only) serves `dist/`. Workers Builds runs the build, so `dist/` is not committed.
+- Cloudflare Worker serves `dist/` as static assets. Its code (`src/worker.ts`) handles the `/e` route for anonymous usage counts (Workers Analytics Engine) and passes everything else to the assets. Workers Builds runs the build, so `dist/` is not committed.
 
 ## Layout
 
@@ -37,6 +37,10 @@ src/components/datetime/  the three date tools (timestamp, difference, time zone
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes
 src/scripts/ui.ts      copy + toast, theme toggle, recently used tools
+src/lib/analytics.ts   usage events: schema, closed lists and path/referrer helpers (browser and Worker)
+src/lib/analytics-server.ts strict validation of /e and the stored row (Worker only)
+src/scripts/track.ts   track(): sends a usage event to /e
+src/worker.ts          the Worker: /e → Analytics Engine, everything else → static assets
 src/i18n/              translations: core + one dictionary per area (en, pt, es)
 src/tools.ts           catalog shown on the home page
 public/_headers        Cloudflare cache headers
@@ -51,6 +55,7 @@ pnpm test
 pnpm build          # → dist/
 pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:indices ipca igp-m)
 pnpm update:rates   # refresh data/rates.json (CDI, Selic, TR, IPCA 12 m) for the fixed-income defaults
+pnpm stats [days]   # usage per tool from Analytics Engine (needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STATS_TOKEN in .env)
 ```
 
 ## Adding a tool
@@ -76,3 +81,5 @@ Cloudflare → Workers & Pages → Create → Import a repository → `fernandoc
 - Custom domain: `toolbox.carletti.dev`
 
 Every push to `main` deploys.
+
+Usage counts: `wrangler.toml` binds the Analytics Engine dataset `toolbox_events` (created on the first write). For `pnpm stats`, create an API token with **Account → Account Analytics → Read** and put it in `.env` as `CLOUDFLARE_STATS_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID`. Protect `/e` with a WAF rate-limiting rule (Security → WAF → Rate limiting rules: path equals `/e`, per IP, block).

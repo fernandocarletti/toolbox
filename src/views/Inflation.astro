@@ -232,6 +232,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   import { DEFAULT_INDEX, indexBySlug, type IndexInfo } from "../lib/indices";
   import { loadSeries } from "../lib/series";
   import { copyText } from "../scripts/ui";
+  import { track } from "../scripts/track";
   import { onLocaleChange, t, tList } from "../i18n";
   import { decimalSep, formatMonth, monthsShort, nf } from "../i18n/format";
   import "../i18n/inflation";
@@ -418,11 +419,15 @@ const T = (key: string, params?: Record<string, string>) => ({
   }
 
   $("form").addEventListener("input", render);
-  picker.addEventListener("change", () => void selectIndex(picker.value));
+  picker.addEventListener("change", () => {
+    track("option", { key: "index", value: picker.value });
+    void selectIndex(picker.value);
+  });
   // Links da tabela comparativa: troca o índice sem recarregar e volta ao formulário.
   for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-pick]")) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
+      track("option", { key: "index", value: a.dataset.pick! });
       void selectIndex(a.dataset.pick!);
       $("form").scrollIntoView({ behavior: "smooth", block: "start" });
     });

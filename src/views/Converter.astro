@@ -84,6 +84,7 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
 
 <script>
   import { converterBySlug, resolveOptions, type ConverterInfo } from "../lib/converters/registry";
+  import { trackNav } from "../scripts/track";
   import { loadConverter } from "../lib/converters/load";
   import type { Converter, Msg, OptionValues, Result } from "../lib/converters/types";
   import { copyText, revealActiveTab } from "../scripts/ui";
@@ -239,6 +240,7 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
     $("panes").classList.toggle("wrap-lines", info.wrap); // não "wrap": é a classe global de largura da página
     renderOptions();
     if (how !== "none") syncUrl(how);
+    trackNav();
     // ao trocar de conversor, o lado A (o "humano") é a referência
     if (changed) source = "a";
     run();

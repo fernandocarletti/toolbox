@@ -135,6 +135,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   import { blockSize, parseCidr, type Cidr } from "../lib/net/ipv4";
   import { formatTable, type TableFormat, type TextTable } from "../lib/table-format";
   import { copyText } from "../scripts/ui";
+  import { track } from "../scripts/track";
   import { icons } from "../scripts/icons";
   import { onLocaleChange, t } from "../i18n";
   import { nf } from "../i18n/format";
@@ -566,7 +567,10 @@ const T = (key: string, params?: Record<string, string>) => ({
     typing(el);
     render();
   });
-  $("form").addEventListener("change", render);
+  $("form").addEventListener("change", (e) => {
+    if ((e.target as HTMLElement).id === "prov") track("option", { key: "provider", value: $<HTMLSelectElement>("prov").value });
+    render();
+  });
   $("tiers").addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
     if (!b) return;
@@ -666,6 +670,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   $("table").addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-divide], [data-join]");
     if (!b || !root) return;
+    track("option", { key: "edit", value: b.dataset.divide !== undefined ? "divide" : "join" });
     const smallest = PROVIDER_RULES[$<HTMLSelectElement>("prov").value as Provider].smallest;
     if (b.dataset.divide !== undefined) {
       const path = b.dataset.divide;
@@ -686,6 +691,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     const el = e.target as HTMLInputElement;
     if (!el.classList.contains("s-name") || !root) return;
     rename(root, el.dataset.path!, el.value);
+    track("option", { key: "edit", value: "rename" });
     typing(el);
     // a tabela é redesenhada: devolve o foco e o cursor ao campo
     const pos = el.selectionStart;

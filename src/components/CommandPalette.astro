@@ -36,6 +36,7 @@ import { t } from "../i18n";
 <script>
   import { getLocale, onLocaleChange, t } from "../i18n";
   import { search, type SearchItem } from "../lib/search";
+  import { track } from "../scripts/track";
 
   const dialog = document.getElementById("cmdk") as HTMLDialogElement;
   const input = document.getElementById("cmdk-input") as HTMLInputElement;
@@ -134,8 +135,8 @@ import { t } from "../i18n";
     } else input.removeAttribute("aria-activedescendant");
   }
 
-  function open() {
-    // na página inicial a busca já está na tela: só leva o foco até ela
+  function open(via: "key" | "button" = "key") {
+    // na página inicial a busca já está na tela: só leva o foco até ela (não conta como busca aberta)
     const home = document.querySelector<HTMLInputElement>("[data-cmdk]");
     if (home) {
       home.scrollIntoView({ block: "center" });
@@ -144,6 +145,7 @@ import { t } from "../i18n";
       return;
     }
     if (dialog.open) return;
+    track("palette", { via });
     input.value = "";
     active = 0;
     dialog.showModal();
@@ -158,7 +160,7 @@ import { t } from "../i18n";
       else open();
     }
   });
-  document.getElementById("cmdk-open")?.addEventListener("click", open);
+  document.getElementById("cmdk-open")?.addEventListener("click", () => open("button"));
   document.getElementById("cmdk-open")?.addEventListener("pointerenter", () => void load(), { once: true });
 
   input.addEventListener("input", () => {

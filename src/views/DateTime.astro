@@ -35,6 +35,7 @@ setBuildLocale(lang);
 
 <script>
   import { dateToolBySlug } from "../lib/datetime/tools";
+  import { trackNav } from "../scripts/track";
   import { revealActiveTab } from "../scripts/ui";
   import { t } from "../i18n";
   import "../i18n/datetime";
@@ -45,6 +46,7 @@ setBuildLocale(lang);
   function show(slug: string, restore: boolean) {
     const d = dateToolBySlug(slug);
     if (!d) return;
+    trackNav();
     for (const a of tabs.querySelectorAll("a")) {
       if (a.dataset.value === d.slug) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
