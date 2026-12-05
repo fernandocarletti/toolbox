@@ -9,6 +9,7 @@ import "./i18n/datetime";
 import "./i18n/indices";
 import "./i18n/inflation";
 import "./i18n/mortgage";
+import "./i18n/fixed-income";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -103,6 +104,21 @@ export const tools: Tool[] = [
       labelKey: `mtg.shortcut.${s}`,
       href: s === "sac" ? "/mortgage/" : "/mortgage/?s=price",
       keywords: `${allLangs("tool.mortgage.name")} ${allLangs(`mtg.shortcut.${s}`)} ${allLangs(`mtg.${s}.desc`)} financiamento imobiliário hipoteca mortgage casa própria home loan crédito habitacional amortização tabela price sac caixa banco mip dfi cet tr`,
+      featured: true,
+    })),
+  },
+  {
+    slug: "fixed-income",
+    category: "fin",
+    icon: "pig-money",
+    shortcuts: [
+      { key: "cdbLci", href: "/fixed-income/?i=cdb:100,lci:92", words: "cdb lci lca isenta isento tax-free exento" },
+      { key: "tesouro", href: "/fixed-income/?i=selic:100:0.2,pre:13.5,ipca:7.5", words: "tesouro direto selic prefixado ipca treasury" },
+      { key: "savings", href: "/fixed-income/?i=savings,cdb:100", words: "poupança savings ahorro" },
+    ].map((s) => ({
+      labelKey: `fi.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.fixed-income.name")} ${allLangs(`fi.shortcut.${s.key}`)} renda fixa fixed income renta fija investimento investment inversión cdi rendimento ir imposto ${s.words}`,
       featured: true,
     })),
   },

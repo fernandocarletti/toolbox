@@ -8,6 +8,7 @@
     "preview": "astro preview",
     "test": "vitest run",
     "update:indices": "node --env-file-if-exists=.env scripts/update-indices.ts",
+    "update:rates": "node scripts/update-rates.ts",
     "deploy": "astro build && wrangler deploy"
   },
   "engines": {

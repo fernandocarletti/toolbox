@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
 import { setBuildLocale, t, tList, getLocale, type Locale } from "../i18n";
 import "../i18n/mortgage";
 
@@ -246,15 +247,7 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
     <div id="years" class="card years"></div>
   </section>
 
-  <!-- celular: resultado sempre à vista enquanto o resumo está abaixo da tela -->
-  <a id="mbar" class="mbar" href="#hero" hidden aria-label={t("mtg.bar.go")} data-t-attr="aria-label:mtg.bar.go">
-    <span class="mbar-text">
-      <span class="mbar-label" {...T("mtg.hero.first")}>{t("mtg.hero.first")}</span>
-      <strong id="mbar-first">—</strong>
-      <span id="mbar-extra" class="mbar-extra"></span>
-    </span>
-    <Icon name="arrow-down" size={20} />
-  </a>
+  <ResultBar goKey="mtg.bar.go" labelKey="mtg.hero.first" />
 
   <Fragment slot="footer">
     <p {...T("mtg.footer")}>{t("mtg.footer")}</p>
@@ -592,7 +585,7 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
     if (!r.loan) {
       err.textContent = r.err;
       err.hidden = false;
-      $("mbar-first").textContent = "—";
+      $("mbar-value").textContent = "—";
       $("mbar-extra").textContent = "";
       $("hero").classList.add("stale");
       return;
@@ -668,7 +661,7 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
     }
 
     // barra do celular: 1ª parcela + quitação (se antes do prazo) ou CET
-    $("mbar-first").textContent = brl(first.installment);
+    $("mbar-value").textContent = brl(first.installment);
     $("mbar-extra").textContent =
       s.months < loan.months
         ? `${t("mtg.stat.payoff")} ${formatMonth(lastRow(s).date.slice(0, 7))}`
@@ -812,7 +805,8 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
       p.set("ex", loan.extras.map((e) => `${e.amount}@${e.start}x${e.every}`).join(","));
       put("em", sel("em").value, DEF.em);
     }
-    const qs = p.toString();
+    // vírgulas, dois-pontos e @ são válidos na query: deixa o link legível
+    const qs = p.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":").replace(/%40/g, "@");
     history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
   }
 
@@ -956,23 +950,8 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
     render();
   });
 
-  // Barra do celular: aparece só enquanto o resumo está abaixo da área visível.
-  const mbar = $("mbar");
-  // (scroll em vez de IntersectionObserver: um salto do fim ao topo não cruza o resumo e
-  // o observer não avisaria)
-  const syncBar = () => {
-    mbar.hidden = $("hero").getBoundingClientRect().top < innerHeight;
-  };
-  addEventListener("scroll", syncBar, { passive: true });
-  addEventListener("resize", syncBar);
-  mbar.addEventListener("click", (e) => {
-    e.preventDefault();
-    $("hero").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  });
-
   loadFromUrl();
   render();
-  syncBar();
 </script>
 
 <style>
@@ -1023,21 +1002,6 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
 
   .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   #hero { scroll-margin-top: 12px; }
-  .mbar { display: none; }
-  @media (max-width: 999px) {
-    .mbar:not([hidden]) {
-      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
-      background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line);
-      border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); text-decoration: none;
-      backdrop-filter: blur(8px);
-    }
-    .mbar-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-    .mbar-label { font-size: 0.8125rem; color: var(--accent); width: 100%; }
-    .mbar strong { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-    .mbar-extra { font-size: 0.8125rem; }
-    .mbar :global(svg) { flex: none; color: var(--accent); }
-  }
   .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
   .hero.stale { opacity: 0.45; }
   .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }

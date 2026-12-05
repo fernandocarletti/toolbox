@@ -23,6 +23,7 @@ src/lib/converters/    converters: registry (metadata), one module per converter
 src/lib/datetime/      time zones (Intl only), calendar + BR holidays, timestamp parsing, meeting grid
 src/lib/mortgage/      Brazilian mortgage: SAC/PRICE schedule, MIP/DFI, TR, CET, extra payments and monthly budget (tested against real bank simulations in fixtures/)
 src/lib/table-format.ts copy a table as tabs, fixed width, CSV or Markdown
+src/lib/fixed-income.ts Brazilian fixed income: CDB, LCI/LCA, Tesouro, poupança net of IR/IOF/custody
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes
@@ -40,6 +41,7 @@ pnpm dev            # http://localhost:4321
 pnpm test
 pnpm build          # → dist/
 pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:indices ipca igp-m)
+pnpm update:rates   # refresh data/rates.json (CDI, Selic, TR, IPCA 12 m) for the fixed-income defaults
 ```
 
 ## Adding a tool

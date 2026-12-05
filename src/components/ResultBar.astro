@@ -1,0 +1,59 @@
+---
+// Barra de resultado fixa no rodapé, só no celular (< 1000 px): mostra o número principal
+// enquanto o resumo (#hero) está abaixo da tela; tocar rola até ele. A página preenche
+// #mbar-label (se não vier labelKey), #mbar-value e #mbar-extra.
+import Icon from "./Icon.astro";
+import { t } from "../i18n";
+
+interface Props {
+  /** Chave do aria-label ("ver o resultado"). */
+  goKey: string;
+  /** Rótulo fixo; sem ele, a página escreve em #mbar-label. */
+  labelKey?: string;
+}
+const { goKey, labelKey } = Astro.props;
+---
+
+<a id="mbar" class="mbar" href="#hero" hidden aria-label={t(goKey)} data-t-attr={`aria-label:${goKey}`}>
+  <span class="mbar-text">
+    <span class="mbar-label" id="mbar-label" data-t={labelKey}>{labelKey ? t(labelKey) : ""}</span>
+    <strong id="mbar-value">—</strong>
+    <span id="mbar-extra" class="mbar-extra"></span>
+  </span>
+  <Icon name="arrow-down" size={20} />
+</a>
+
+<script>
+  // Segue a posição de rolagem (não IntersectionObserver: um salto do fim ao topo não cruza
+  // o resumo e o observer não avisaria).
+  const bar = document.getElementById("mbar")!;
+  const hero = document.getElementById("hero")!;
+  const sync = () => {
+    bar.hidden = hero.getBoundingClientRect().top < innerHeight;
+  };
+  addEventListener("scroll", sync, { passive: true });
+  addEventListener("resize", sync);
+  addEventListener("load", sync);
+  sync();
+  bar.addEventListener("click", (e) => {
+    e.preventDefault();
+    hero.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+</script>
+
+<style>
+  .mbar { display: none; }
+  @media (max-width: 999px) {
+    .mbar:not([hidden]) {
+      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
+      background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); text-decoration: none;
+    }
+  }
+  .mbar-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+  .mbar-label { font-size: 0.8125rem; color: var(--accent); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbar strong { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .mbar-extra { font-size: 0.8125rem; }
+  .mbar :global(svg) { flex: none; color: var(--accent); }
+</style>

@@ -1,0 +1,560 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/fixed-income";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const units = ["d", "m", "y"];
+---
+
+<Base titleKey="fi.title" descriptionKey="fi.description" category="fin" wide>
+  <ToolHeader icon="pig-money" titleKey="fi.title" summaryKey="fi.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("fi.sec.money")}>{t("fi.sec.money")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="v" {...T("fi.amount")}>{t("fi.amount")}</label>
+            <input id="v" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="n" {...T("fi.term")}>{t("fi.term")}</label>
+            <div class="combo">
+              <input id="n" inputmode="numeric" autocomplete="off" class="num" />
+              <select id="u" aria-label={t("fi.termUnit")} data-t-attr="aria-label:fi.termUnit">
+                {units.map((u) => <option value={u} {...T(`fi.unit.${u}`)}>{t(`fi.unit.${u}`)}</option>)}
+              </select>
+            </div>
+            <span id="term-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="start" {...T("fi.start")}>{t("fi.start")}</label>
+            <input id="start" type="date" />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("fi.sec.options")}>{t("fi.sec.options")}</legend>
+        <div class="rows-head" aria-hidden="true">
+          <span {...T("fi.col.kind")}>{t("fi.col.kind")}</span>
+          <span {...T("fi.col.rate")}>{t("fi.col.rate")}</span>
+          <span {...T("fi.col.custody")}>{t("fi.col.custody")}</span>
+        </div>
+        <div id="rows" class="rows"></div>
+        <button type="button" id="add" class="btn btn-sm add"><Icon name="plus" /> <span {...T("fi.add")}>{t("fi.add")}</span></button>
+      </fieldset>
+
+      <details class="section" id="sec-scenario">
+        <summary><span class="sec-title" {...T("fi.sec.scenario")}>{t("fi.sec.scenario")}</span><span class="sec-sum" id="scenario-sum"></span></summary>
+        <div class="section-body">
+          <p class="hint top" id="scenario-hint"></p>
+          <div class="grid2">
+            {
+              [
+                ["cdi", "fi.cdi"],
+                ["sel", "fi.selic"],
+                ["selt", "fi.selicTarget"],
+                ["ipca", "fi.ipca"],
+                ["tr", "fi.tr"],
+              ].map(([id, key]) => (
+                <div class="field">
+                  <label for={id} {...T(key)}>{t(key)}</label>
+                  <input id={id} inputmode="decimal" autocomplete="off" class="num pct" />
+                </div>
+              ))
+            }
+          </div>
+          <button type="button" id="reset" class="btn btn-sm btn-ghost add"><Icon name="refresh" /> <span {...T("fi.reset")}>{t("fi.reset")}</span></button>
+        </div>
+      </details>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" id="best-label">—</p>
+            <p id="best" class="hero-value">—</p>
+            <p id="lead" class="lead-line"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+      <p id="iof-note" class="note note-info" hidden></p>
+
+      <div class="card ranking">
+        <h2 {...T("fi.ranking")}>{t("fi.ranking")}</h2>
+        <div class="scroll"><table id="ranking"></table></div>
+        <p class="muted small" {...T("fi.ranking.hint")}>{t("fi.ranking.hint")}</p>
+      </div>
+
+      <div class="card breakeven" id="be-card" hidden>
+        <h2 {...T("fi.be.title")}>{t("fi.be.title")}</h2>
+        <ul id="be-list"></ul>
+        <p class="muted small" {...T("fi.be.hint")}>{t("fi.be.hint")}</p>
+      </div>
+
+      <details class="card about">
+        <summary><Icon name="info-circle" size={18} /> <span {...T("fi.about.title")}>{t("fi.about.title")}</span></summary>
+        <ul data-list="fi.about.items">
+          {tList("fi.about.items", getLocale()).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
+    </section>
+  </div>
+
+  <ResultBar goKey="fi.bar.go" />
+
+  <Fragment slot="footer">
+    <p><span {...T("fi.footer.source")}>{t("fi.footer.source")}</span> <span id="source-date"></span></p>
+    <p {...T("fi.footer")}>{t("fi.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { breakEven, dependsOn, KINDS, period, simulate, TAX_EXEMPT, validate, type BreakEvenVar, type Investment, type Kind, type Scenario } from "../lib/fixed-income";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { onLocaleChange, t, tList } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/fixed-income";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+
+  // Padrões do cenário: últimas taxas do BCB (data/rates.json, atualizado todo dia pelo CI).
+  const trAvg = rates.tr.months.reduce((s, [, v]) => s + Number(v), 0) / rates.tr.months.length;
+  const DEF_SCENARIO = { cdi: rates.cdi.rate, sel: rates.selicOver.rate, selt: rates.selicTarget.rate, ipca: rates.ipcaAvg10.rate, tr: Math.round(trAvg * 10000) / 10000 };
+  // Opções padrão: uma de cada tipo, com taxas típicas (a pessoa troca pelas ofertas reais).
+  type Row = { kind: Kind; rate: number; custody: number };
+  const DEF_ROWS: Row[] = [
+    { kind: "cdb", rate: 100, custody: 0 },
+    { kind: "lci", rate: 92, custody: 0 },
+    { kind: "selic", rate: 100, custody: 0.2 },
+    { kind: "pre", rate: 13.5, custody: 0 },
+    { kind: "ipca", rate: 7.5, custody: 0 },
+    { kind: "savings", rate: 0, custody: 0 },
+  ];
+  const DEF = { v: 10000, n: 2, u: "y" };
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+  let sep = decimalSep();
+  const num = (s: string) => parseAmount(s, sep);
+  // taxas nunca têm milhar: um único separador é o decimal
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : num(x);
+  };
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      pct: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      rate: nf({ minimumFractionDigits: 0, maximumFractionDigits: 4 }),
+      int: nf({ maximumFractionDigits: 0 }),
+    };
+  }
+  const brl = (v: number) => fmt.brl.format(v);
+  const pct = (f: number) => `${fmt.pct.format(f * 100)}%`;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const fmtDate = (iso: string) =>
+    new Intl.DateTimeFormat(document.documentElement.lang, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${iso}T00:00:00Z`));
+
+  // ---------------------------------------------------------------- linhas (aplicações)
+  const hasRate = (k: Kind) => k !== "savings";
+  const hasCustody = (k: Kind) => k === "selic" || k === "pre" || k === "ipca";
+  function rowEl(r: Row) {
+    const div = document.createElement("div");
+    div.className = "row";
+    const id = `r${Math.random().toString(36).slice(2, 8)}`;
+    // rótulos por linha: visíveis só no celular (no desktop o cabeçalho aparece uma vez)
+    div.innerHTML = `<div class="field kind"><label class="lbl tiny" for="${id}-k">${esc(t("fi.col.kind"))}</label><select id="${id}-k" class="r-kind">${KINDS.map(
+      (k) => `<option value="${k}">${esc(t(`fi.kind.${k}`))}</option>`,
+    ).join("")}</select></div>
+      <div class="field rate"><label class="lbl tiny" for="${id}-r"></label><div class="unit-wrap"><input id="${id}-r" class="num r-rate" inputmode="decimal" autocomplete="off"><span class="unit" aria-hidden="true"></span></div></div>
+      <div class="field custody"><label class="lbl tiny" for="${id}-c">${esc(t("fi.col.custody"))}</label><div class="unit-wrap"><input id="${id}-c" class="num r-custody" inputmode="decimal" autocomplete="off"><span class="unit" aria-hidden="true">%</span></div></div>
+      <button type="button" class="btn btn-sm btn-ghost btn-icon remove" aria-label="${esc(t("btn.remove"))}">${icons.x}</button>`;
+    div.querySelector<HTMLSelectElement>(".r-kind")!.value = r.kind;
+    div.querySelector<HTMLInputElement>(".r-rate")!.value = fmt.rate.format(r.rate);
+    div.querySelector<HTMLInputElement>(".r-custody")!.value = fmt.rate.format(r.custody);
+    syncRow(div);
+    $("rows").append(div);
+  }
+  /** Rótulo da taxa e campos visíveis conforme o tipo. */
+  function syncRow(div: HTMLElement) {
+    const k = div.querySelector<HTMLSelectElement>(".r-kind")!.value as Kind;
+    div.querySelector<HTMLElement>(".rate")!.hidden = !hasRate(k);
+    div.querySelector<HTMLElement>(".custody")!.hidden = !hasCustody(k);
+    div.querySelector<HTMLLabelElement>(".rate label")!.textContent = t(`fi.rateOf.${k}`);
+    div.querySelector<HTMLElement>(".rate .unit")!.textContent = t(`fi.suffix.${k}`);
+  }
+  function readRows(): (Row & { el: HTMLElement })[] | { bad: HTMLElement } {
+    const out: (Row & { el: HTMLElement })[] = [];
+    for (const div of $("rows").querySelectorAll<HTMLElement>(".row")) {
+      const kind = div.querySelector<HTMLSelectElement>(".r-kind")!.value as Kind;
+      const rateIn = div.querySelector<HTMLInputElement>(".r-rate")!;
+      const cusIn = div.querySelector<HTMLInputElement>(".r-custody")!;
+      const rate = hasRate(kind) ? pnum(rateIn.value) : 0;
+      const custody = hasCustody(kind) && cusIn.value.trim() ? pnum(cusIn.value) : 0;
+      if (Number.isNaN(rate) || rate < 0) return { bad: rateIn };
+      if (Number.isNaN(custody) || custody < 0) return { bad: cusIn };
+      out.push({ kind, rate, custody, el: div });
+    }
+    return out;
+  }
+  const rowName = (r: Row) => (hasRate(r.kind) ? t(`fi.name.${r.kind}`, { rate: fmt.rate.format(r.rate) }) : t(`fi.kind.${r.kind}`));
+
+  // ---------------------------------------------------------------- estado ⇄ URL
+  const SC_IDS = ["cdi", "sel", "selt", "ipca", "tr"] as const;
+  function setScenario(v: Record<(typeof SC_IDS)[number], number>) {
+    for (const id of SC_IDS) inp(id).value = fmt.rate.format(v[id]);
+  }
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const n = (k: string, d: number) => {
+      const x = Number(q.get(k));
+      return q.has(k) && Number.isFinite(x) ? x : d;
+    };
+    inp("v").value = fmt.money.format(n("v", DEF.v));
+    inp("n").value = String(n("n", DEF.n));
+    sel("u").value = ["d", "m", "y"].includes(q.get("u") ?? "") ? q.get("u")! : DEF.u;
+    const d = q.get("d");
+    inp("start").value = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayIso;
+    setScenario(Object.fromEntries(SC_IDS.map((id) => [id, n(id, DEF_SCENARIO[id])])) as Record<(typeof SC_IDS)[number], number>);
+    // ?i=cdb:110,lci:92,selic:100:0.2,pre:13.5,ipca:7.5,savings
+    const rows: Row[] = [];
+    for (const part of (q.get("i") ?? "").split(",")) {
+      const [k, r, c] = part.split(":");
+      if (KINDS.includes(k as Kind)) rows.push({ kind: k as Kind, rate: Number(r) || 0, custody: Number(c) || 0 });
+    }
+    $("rows").replaceChildren();
+    (rows.length ? rows : DEF_ROWS).forEach(rowEl);
+    ($("sec-scenario") as HTMLDetailsElement).open = SC_IDS.some((k) => q.has(k));
+  }
+
+  function syncUrl(rows: Row[]) {
+    const p = new URLSearchParams();
+    const val = (id: string) => (SC_IDS.includes(id as never) ? pnum : num)(inp(id).value);
+    if (val("v") !== DEF.v) p.set("v", String(val("v")));
+    if (Number(inp("n").value) !== DEF.n) p.set("n", inp("n").value);
+    if (sel("u").value !== DEF.u) p.set("u", sel("u").value);
+    if (inp("start").value !== todayIso) p.set("d", inp("start").value);
+    for (const id of SC_IDS) if (val(id) !== DEF_SCENARIO[id]) p.set(id, String(val(id)));
+    const enc = (r: Row) => (hasRate(r.kind) ? `${r.kind}:${r.rate}${r.custody ? `:${r.custody}` : ""}` : r.kind);
+    const i = rows.map(enc).join(",");
+    if (i !== DEF_ROWS.map(enc).join(",")) p.set("i", i);
+    // vírgulas, dois-pontos e @ são válidos na query: deixa o link legível
+    const qs = p.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":").replace(/%40/g, "@");
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function endDate(): string {
+    const n = Number(inp("n").value);
+    const [y, m, d] = inp("start").value.split("-").map(Number);
+    if (!Number.isInteger(n) || n < 1 || !y) return "";
+    const u = sel("u").value;
+    const base = new Date(Date.UTC(y, m - 1, d));
+    if (u === "d") base.setUTCDate(base.getUTCDate() + n);
+    else {
+      const months = u === "y" ? n * 12 : n;
+      const target = new Date(Date.UTC(y, m - 1 + months, 1));
+      const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+      target.setUTCDate(Math.min(d, last));
+      return target.toISOString().slice(0, 10);
+    }
+    return base.toISOString().slice(0, 10);
+  }
+
+  function fail(msg: string, el?: HTMLElement) {
+    const err = $("error");
+    err.textContent = msg;
+    err.hidden = false;
+    $("hero").classList.add("stale");
+    $("mbar-value").textContent = "—";
+    $("mbar-extra").textContent = "";
+    if (el) {
+      el.classList.add("invalid");
+      const sec = el.closest("details");
+      if (sec) sec.open = true;
+    }
+  }
+
+  function render() {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    const end = endDate();
+    const p = end ? period(inp("start").value, end) : null;
+    $("term-hint").textContent = p
+      ? t("fi.term.hint", { end: fmtDate(end), days: fmt.int.format(p.calendarDays), bdays: fmt.int.format(p.businessDays) })
+      : "";
+    const amount = num(inp("v").value);
+    const sc: Record<string, number> = {};
+    for (const id of SC_IDS) {
+      sc[id] = pnum(inp(id).value);
+      if (Number.isNaN(sc[id])) return fail(t("fi.err.number"), inp(id));
+    }
+    const s: Scenario = {
+      amount,
+      start: inp("start").value,
+      end,
+      cdi: sc.cdi / 100,
+      selic: sc.sel / 100,
+      selicTarget: sc.selt / 100,
+      ipca: sc.ipca / 100,
+      tr: sc.tr / 100,
+    };
+    $("scenario-sum").textContent = t("fi.scenario.sum", { cdi: `${fmt.pct.format(sc.cdi)}%`, ipca: `${fmt.pct.format(sc.ipca)}%` });
+    const code = validate(s);
+    if (code) return fail(t(`fi.err.${code}`), code === "amount" ? inp("v") : code === "dates" ? inp("n") : undefined);
+    const rows = readRows();
+    if ("bad" in rows) return fail(t("fi.err.number"), rows.bad);
+    if (!rows.length) return fail(t("fi.err.empty"));
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+
+    const results = rows.map((r) => ({
+      row: r,
+      res: simulate({ kind: r.kind, rate: r.rate / 100, custody: r.custody / 100 } as Investment, s),
+    }));
+    const ranked = [...results].sort((a, b) => b.res.net - a.res.net);
+    const best = ranked[0];
+    $("best-label").textContent = t("fi.best", { name: rowName(best.row) });
+    $("best").textContent = brl(best.res.net);
+    const second = ranked[1];
+    $("lead").textContent = second ? t("fi.lead", { diff: brl(best.res.net - second.res.net), name: rowName(second.row) }) : "";
+    $("mbar-label").textContent = t("fi.best", { name: rowName(best.row) });
+    $("mbar-value").textContent = brl(best.res.net);
+    $("mbar-extra").textContent = t("fi.bar.annual", { rate: pct(best.res.netAnnual) });
+    const stat = (key: string, value: string) => `<div><dt>${esc(t(key))}</dt><dd class="num">${esc(value)}</dd></div>`;
+    $("stats").innerHTML = [
+      stat("fi.stat.yield", `${brl(best.res.netYield)} (${pct(best.res.netReturn)})`),
+      stat("fi.stat.annual", pct(best.res.netAnnual)),
+      stat("fi.stat.real", pct(best.res.realAnnual)),
+      stat("fi.stat.ir", TAX_EXEMPT[best.row.kind] ? t("fi.exempt") : pct(best.res.irRate)),
+    ].join("");
+
+    const period0 = period(s.start, s.end)!;
+    const iof = $("iof-note");
+    iof.hidden = period0.calendarDays >= 30;
+    iof.textContent = t("fi.iof.note");
+
+    // ranking
+    const max = Math.max(...ranked.map((x) => x.res.netYield), 0.01);
+    const head = ["fi.col.option", "fi.col.net", "fi.col.annual", "fi.col.cdiEq", "fi.col.real", "fi.col.taxes"];
+    $("ranking").innerHTML =
+      `<thead><tr>${head.map((k) => `<th>${esc(t(k))}</th>`).join("")}</tr></thead><tbody>` +
+      ranked
+        .map(({ row, res }, i) => {
+          const taxes = res.ir + res.iof + res.custody;
+          const w = Math.max(0, (res.netYield / max) * 100);
+          return `<tr${i === 0 ? ' class="best"' : ""}><td><span class="opt">${esc(rowName(row))}</span><span class="bar" style="--w:${w.toFixed(1)}%"></span></td>
+            <td>${esc(brl(res.net))}<span class="sub">+${esc(pct(res.netReturn))}</span></td><td>${esc(pct(res.netAnnual))}</td>
+            <td>${esc(fmt.pct.format(res.cdiEquivalent * 100))}%</td><td>${esc(pct(res.realAnnual))}</td>
+            <td>${taxes > 0 ? esc(brl(taxes)) : esc(t("fi.exempt"))}</td></tr>`;
+        })
+        .join("") +
+      "</tbody>";
+    renderBreakEven(rows, s, ranked);
+    syncUrl(rows);
+  }
+
+  // Pontos de equilíbrio: cada IPCA+ contra a melhor opção que não depende do IPCA, e cada
+  // prefixado contra a melhor pós-fixada (CDI/Selic). Sem previsão: mostra a partir de qual
+  // IPCA (ou CDI) médio a escolha muda.
+  type Ranked = { row: Row; res: { net: number } }[];
+  function renderBreakEven(rows: Row[], s: Scenario, ranked: Ranked) {
+    const inv = (r: Row): Investment => ({ kind: r.kind, rate: r.rate / 100, custody: r.custody / 100 });
+    const bestWhere = (f: (k: Kind) => boolean) => ranked.find((x) => f(x.row.kind))?.row;
+    const lines: string[] = [];
+    const add = (a: Row, b: Row | undefined, v: BreakEvenVar) => {
+      if (!b) return;
+      const be = breakEven(inv(a), inv(b), s, v);
+      if (!be) return;
+      // quem ganha acima do ponto vem primeiro: "X rende mais que Y se o IPCA passar de …"
+      const [win, lose] = be.aboveWins === "a" ? [a, b] : [b, a];
+      lines.push(
+        t("fi.be.line", {
+          win: rowName(win),
+          lose: rowName(lose),
+          var: t(`fi.var.${v}`),
+          x: pct(be.value),
+          // só diz "média dos últimos 10 anos" enquanto o IPCA é o padrão (a pessoa pode ter trocado)
+          now:
+            v === "ipca"
+              ? pct(s.ipca) + (pnum(inp("ipca").value) === DEF_SCENARIO.ipca ? t("fi.be.avg10") : "")
+              : pct(s.cdi),
+        }),
+      );
+    };
+    for (const r of rows) {
+      if (r.kind === "ipca") add(r, bestWhere((k) => !dependsOn(k, "ipca")), "ipca");
+      if (r.kind === "pre") add(r, bestWhere((k) => dependsOn(k, "cdi")), "cdi");
+    }
+    $("be-card").hidden = lines.length === 0;
+    $("be-list").innerHTML = lines.map((l) => `<li>${esc(l)}</li>`).join("");
+  }
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", (e) => {
+    const k = (e.target as HTMLElement).closest(".row");
+    if (k && (e.target as HTMLElement).classList.contains("r-kind")) {
+      const kind = (e.target as HTMLSelectElement).value as Kind;
+      const def = DEF_ROWS.find((r) => r.kind === kind)!;
+      k.querySelector<HTMLInputElement>(".r-rate")!.value = fmt.rate.format(def.rate);
+      k.querySelector<HTMLInputElement>(".r-custody")!.value = fmt.rate.format(def.custody);
+      syncRow(k as HTMLElement);
+    }
+    render();
+  });
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("button");
+    if (!b) return;
+    if (b.id === "add") {
+      rowEl({ kind: "cdb", rate: 100, custody: 0 });
+      $("rows").lastElementChild?.querySelector<HTMLInputElement>(".r-rate")?.select();
+    } else if (b.id === "reset") setScenario(DEF_SCENARIO);
+    else if (b.classList.contains("remove")) b.closest(".row")?.remove();
+    else return;
+    render();
+  });
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!(el instanceof HTMLInputElement) || !el.value.trim()) return;
+    const money = el.classList.contains("money");
+    const x = money ? num(el.value) : pnum(el.value);
+    if (!Number.isNaN(x) && el.inputMode === "decimal") el.value = money ? fmt.money.format(x) : fmt.rate.format(x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+
+  function staticTexts() {
+    $("scenario-hint").textContent = t("fi.scenario.hint", {
+      date: fmtDate(rates.cdi.date),
+      from: formatMonth(rates.ipcaAvg10.from),
+      until: formatMonth(rates.ipcaAvg10.until),
+      ipca12: `${fmt.pct.format(rates.ipca12.rate)}%`,
+    });
+    $("source-date").textContent = fmtDate(rates.cdi.date);
+  }
+
+  onLocaleChange(() => {
+    // lê no formato do idioma anterior e reescreve no novo
+    const money = num(inp("v").value);
+    const sc = Object.fromEntries(SC_IDS.map((id) => [id, pnum(inp(id).value)]));
+    const rows = readRows();
+    fmt = makeFormats();
+    sep = decimalSep();
+    if (!Number.isNaN(money)) inp("v").value = fmt.money.format(money);
+    for (const id of SC_IDS) if (!Number.isNaN(sc[id])) inp(id).value = fmt.rate.format(sc[id]);
+    if (!("bad" in rows)) {
+      $("rows").replaceChildren();
+      rows.forEach(rowEl);
+    }
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    staticTexts();
+    render();
+  });
+
+  loadFromUrl();
+  staticTexts();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  }
+  .form { display: grid; gap: 22px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+  legend { font-weight: 650; font-size: 1rem; padding: 0; margin-bottom: 12px; color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .combo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .add { justify-self: start; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .rows { display: grid; gap: 10px; }
+  .rows-head, .rows :global(.row) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1.15fr) minmax(0, 0.75fr) 34px; gap: 8px; }
+  .rows-head { font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-bottom: -6px; }
+  .rows :global(.lbl) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rows :global(.unit-wrap) { position: relative; }
+  .rows :global(.unit-wrap input) { padding-right: 64px; }
+  .rows :global(.r-custody) { padding-right: 26px !important; }
+  .rows :global(.unit) { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 0.8125rem; color: var(--muted); pointer-events: none; white-space: nowrap; }
+  .lead-line { margin: 4px 0 0; font-size: 0.9375rem; color: var(--accent-text); }
+  .rows :global(.row) { align-items: center; }
+  .rows :global(.row [hidden]) { display: block !important; visibility: hidden; }
+  @media (max-width: 520px) {
+    .rows-head { display: none; }
+    .rows :global(.row) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .rows :global(.row .kind) { grid-column: 1 / -1; }
+    .rows :global(.row [hidden]) { display: none !important; }
+    .rows :global(.lbl) { position: static; width: auto; height: auto; clip: auto; margin-bottom: 4px; }
+    /* o rótulo já diz a unidade da taxa */
+    .rows :global(.rate .unit) { display: none; }
+    .rows :global(.rate input) { padding-right: 12px; }
+  }
+
+  .section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: -6px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+  .hint.top { margin: 0; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+  .note { margin: 0; }
+
+  .ranking h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .ranking p { margin: 10px 0 0; }
+  .ranking .scroll { overflow-x: auto; }
+  .ranking table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 540px; }
+  .ranking :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 6px; vertical-align: bottom; }
+  .ranking :global(td) { text-align: right; padding: 8px 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  .ranking :global(th:first-child), .ranking :global(td:first-child) { text-align: left; padding-left: 0; }
+  .ranking :global(td:first-child) { white-space: normal; min-width: 150px; }
+  .ranking :global(.opt) { display: block; font-weight: 500; }
+  .ranking :global(.sub) { display: block; font-size: 0.8125rem; color: var(--muted); font-weight: 400; }
+  .ranking :global(.bar) { display: block; height: 4px; margin-top: 6px; border-radius: 2px; width: var(--w); background: var(--accent-line); }
+  .ranking :global(tr.best td) { font-weight: 650; color: var(--accent-text); }
+  .ranking :global(tr.best .bar) { background: var(--accent); }
+
+  .breakeven h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .breakeven ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .breakeven p { margin: 10px 0 0; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>

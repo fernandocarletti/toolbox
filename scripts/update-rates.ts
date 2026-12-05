@@ -1,0 +1,80 @@
+// Atualiza data/rates.json com as taxas de referência da renda fixa, todas do BCB SGS:
+//   4389  CDI anualizado (base 252), % a.a.
+//   1178  Selic over anualizada (base 252), % a.a.
+//   432   meta da Selic (Copom), % a.a. — decide a regra da poupança
+//   7811  TR mensal (período que começa no dia 1º), % a.m.
+// e o IPCA acumulado em 12 meses e a média anual dos últimos 10 anos, calculados de
+// data/indices/ipca.json (rode update:indices antes).
+// São só valores padrão da calculadora: a pessoa pode trocar qualquer um.
+// Uso: pnpm update:rates
+
+import { readFile, writeFile } from "node:fs/promises";
+import https from "node:https";
+
+// node:https (HTTP/1.1) em vez de fetch, como em update-indices.ts.
+function getJson<T>(url: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { accept: "application/json", "user-agent": "toolbox-data-updater" }, timeout: 60_000 }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`${url} respondeu ${res.statusCode}`));
+        return;
+      }
+      res.setEncoding("utf8");
+      let body = "";
+      res.on("data", (c: string) => (body += c));
+      res.on("end", () => {
+        try {
+          resolve(JSON.parse(body) as T);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error(`${url}: tempo esgotado`)));
+    req.on("error", reject);
+  });
+}
+
+type Point = { data: string; valor: string };
+const iso = (br: string) => br.split("/").reverse().join("-"); // dd/mm/aaaa → aaaa-mm-dd
+
+async function last(code: number, n: number): Promise<{ date: string; value: number }[]> {
+  const rows = await getJson<Point[]>(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados/ultimos/${n}?formato=json`);
+  // a API nem sempre devolve em ordem (e a meta da Selic já traz os próximos dias): ordena
+  // e descarta datas futuras
+  const today = new Date().toISOString().slice(0, 10);
+  return rows
+    .map((r) => ({ date: iso(r.data), value: Number(r.valor) }))
+    .filter((r) => Number.isFinite(r.value) && r.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+const latest = async (code: number) => {
+  const rows = await last(code, 10);
+  const r = rows.at(-1);
+  if (!r) throw new Error(`série ${code} sem dados`);
+  return r;
+};
+
+const [cdi, selicOver, selicTarget, trRows] = await Promise.all([latest(4389), latest(1178), latest(432), last(7811, 12)]);
+if (trRows.length < 12) throw new Error("TR: menos de 12 meses");
+
+const ipca = JSON.parse(await readFile("data/indices/ipca.json", "utf8")) as { months: [string, number][] };
+const last12 = ipca.months.slice(-12);
+const ipca12 = (last12.reduce((f, [, p]) => f * (1 + p / 100), 1) - 1) * 100;
+// média dos últimos 10 anos (120 meses), composta: padrão para projetar o IPCA em prazos longos
+const last120 = ipca.months.slice(-120);
+const ipca10 = (Math.pow(last120.reduce((f, [, p]) => f * (1 + p / 100), 1), 1 / 10) - 1) * 100;
+
+const out = {
+  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR); IPCA from data/indices/ipca.json",
+  cdi: { date: cdi.date, rate: cdi.value },
+  selicOver: { date: selicOver.date, rate: selicOver.value },
+  selicTarget: { date: selicTarget.date, rate: selicTarget.value },
+  tr: { months: trRows.map((r) => [r.date.slice(0, 7), r.value]) },
+  ipca12: { until: last12.at(-1)![0], rate: Math.round(ipca12 * 100) / 100 },
+  ipcaAvg10: { from: last120[0][0], until: last120.at(-1)![0], rate: Math.round(ipca10 * 100) / 100 },
+};
+await writeFile("data/rates.json", `${JSON.stringify(out, null, 2)}\n`);
+console.log(`rates: CDI ${cdi.value}% (${cdi.date}), Selic meta ${selicTarget.value}%, IPCA 12m ${out.ipca12.rate}%, média 10 anos ${out.ipcaAvg10.rate}% até ${out.ipca12.until}`);
