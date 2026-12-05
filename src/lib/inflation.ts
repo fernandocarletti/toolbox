@@ -115,12 +115,16 @@ export function isMonth(s: string): s is Month {
 }
 
 /** Erro com código (a interface traduz): invalidValue, invalidMonth, fromAfterTo, seriesStarts, lastPublished. */
+// Campos declarados à parte (sem "public" no construtor): este arquivo roda direto no Node
+// (scripts/update-indices.ts), que só remove tipos e não aceita parameter properties.
+export type InflationErrorCode = "invalidValue" | "invalidMonth" | "fromAfterTo" | "seriesStarts" | "lastPublished";
 export class InflationError extends Error {
-  constructor(
-    public code: "invalidValue" | "invalidMonth" | "fromAfterTo" | "seriesStarts" | "lastPublished",
-    public params: Record<string, string> = {},
-  ) {
+  code: InflationErrorCode;
+  params: Record<string, string>;
+  constructor(code: InflationErrorCode, params: Record<string, string> = {}) {
     super(code);
+    this.code = code;
+    this.params = params;
   }
 }
 
