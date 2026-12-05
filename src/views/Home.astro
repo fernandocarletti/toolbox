@@ -205,9 +205,11 @@ const T = (key: string) => ({ "data-t": key });
 <style>
   .intro { padding: 28px 0 32px; display: grid; gap: 4px; }
   .intro h1 { max-width: 20ch; font-size: clamp(1.9rem, 1.3rem + 2.6vw, 2.75rem); letter-spacing: -0.03em; line-height: 1.08; }
-  .intro .lede { margin-bottom: 22px; }
+  /* uma frase só: pode ocupar a coluna toda (sem o limite de 62ch do .lede global) */
+  .intro .lede { margin-bottom: 22px; max-width: none; }
 
-  .search { position: relative; max-width: 560px; }
+  /* a busca é o principal da página: mesma largura da grade de cartões */
+  .search { position: relative; }
   .search :global(.search-icon) { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
   .search input {
     min-height: 54px; padding-left: 44px; padding-right: 44px; font-size: 1.0625rem;
