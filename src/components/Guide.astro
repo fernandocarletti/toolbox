@@ -1,0 +1,25 @@
+---
+// "Como funciona" de uma sub-página (conversores, datas): texto no HTML, para quem lê e para
+// buscadores. Ao trocar de sub-página sem recarregar, a página troca o data-list da lista e
+// chama renderGuide() (ui.ts); a troca de idioma o applyDom já refaz.
+import { getLocale, t, tList } from "../i18n";
+
+interface Props {
+  /** Chave da lista ("a|b|c") no dicionário. */
+  listKey: string;
+}
+const { listKey } = Astro.props;
+---
+
+<section class="card guide">
+  <h2 data-t="guide.title">{t("guide.title")}</h2>
+  <ul id="guide-list" data-list={listKey}>
+    {tList(listKey, getLocale()).map((x) => <li>{x}</li>)}
+  </ul>
+</section>
+
+<style>
+  .guide { margin-top: 16px; }
+  .guide h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .guide ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>

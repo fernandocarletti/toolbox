@@ -34,7 +34,7 @@ src/lib/hash/          hashes (via @noble/hashes) and CRC32, HMAC, checksum matc
 src/lib/uuid/          UUID v1–v8, nil, max (RFC 9562): generate, parse, inspect, format
 src/lib/br-docs/       CPF and CNPJ (incl. alphanumeric): validate, format, generate test numbers
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
-src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
+src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined), Guide (how-it-works list)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes
 src/scripts/ui.ts      copy + toast, theme toggle, recently used tools
 src/lib/analytics.ts   usage events: schema, closed lists and path/referrer helpers (browser and Worker)

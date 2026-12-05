@@ -89,7 +89,7 @@ describe("ajudantes", () => {
     for (const p of ["/12345678901/", "/converters/meu-token/", "/subnets/x/", "/home/", "/hash/a/b/"]) expect(toolOf(p), p).toEqual({ tool: "404", sub: "" });
   });
   it("a lista de ferramentas é a do site", () => {
-    expect([...TOOLS].filter((x) => x !== "home" && x !== "404").sort()).toEqual(tools.map((x) => x.slug).sort());
+    expect([...TOOLS].filter((x) => !["home", "404", "about"].includes(x)).sort()).toEqual(tools.map((x) => x.slug).sort());
   });
   it("referência: nome fixo da fonte, other para outro site, vazio se direto ou interno", () => {
     const own = "toolbox.carletti.dev";

@@ -14,6 +14,7 @@ import "./hash";
 import "./uuid";
 import "./br-docs";
 import "./subnets";
+import "./about";
 import { formatMonth } from "./format";
 import { converters } from "../lib/converters/registry";
 import { dateTools } from "../lib/datetime/tools";
@@ -57,6 +58,7 @@ describe("títulos e descrições para buscadores", () => {
   // datas usam o resumo da sub-página (que também é o texto de abertura)
   const descriptions = [
     "home.description",
+    "about.description",
     ...["inf", "mtg", "fi", "rb", "sal", "cron", "hash", "uuid", "net", "doc.validate", "doc.generate"].map((p) => `${p}.description`),
     ...converters.map((c) => `conv.${c.slug}.summary`),
     ...dateTools.map((d) => `dt.${d.slug}.summary`),

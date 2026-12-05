@@ -251,6 +251,22 @@ export const tools: Tool[] = [
 
 export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;
 
+/** Ferramentas relacionadas (fim de cada página de ferramenta): links que ligam quem usa uma à outra. */
+export const RELATED: Record<string, string[]> = {
+  inflation: ["mortgage", "fixed-income", "rent-or-buy", "salary"],
+  mortgage: ["rent-or-buy", "fixed-income", "inflation", "salary"],
+  "fixed-income": ["inflation", "mortgage", "rent-or-buy", "salary"],
+  "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
+  salary: ["fixed-income", "mortgage", "inflation"],
+  converters: ["hash", "uuid", "cron"],
+  cron: ["date-time", "subnets", "converters"],
+  hash: ["uuid", "converters", "cpf-cnpj"],
+  uuid: ["hash", "converters", "date-time"],
+  "cpf-cnpj": ["uuid", "hash", "salary"],
+  subnets: ["cron", "converters", "hash"],
+  "date-time": ["cron", "uuid", "converters"],
+};
+
 /**
  * Link da ferramenta. Conversores e datas não têm página própria em /converters/ e
  * /date-time/ (só um redirecionamento 301): o link vai direto para a sub-página padrão.

@@ -10,6 +10,9 @@ extend({
     "conv.goto": "line {line}, column {column}",
     "conv.ch.newline": "a line break",
 
+    "conv.json-yaml.guide": "Type on either side and the other follows: JSON to YAML and YAML to JSON, as you type.|Syntax errors point to the line and column, with the same message in every browser.|YAML comments are dropped when converting to JSON (JSON has none), and a file with several YAML documents is flagged.|The YAML side keeps the original key order or sorts it alphabetically, with 2 or 4 spaces of indentation.|Nothing you paste leaves your browser or goes into the link.",
+    "conv.base64.guide": "Text is encoded as UTF-8 first, so accents and emoji survive the round trip (the browser's plain btoa fails on them).|URL-safe Base64 (RFC 4648) uses - and _ instead of + and / and leaves out the = padding: use it in URLs, tokens and file names.|Decoding accepts both variants, with or without =, spaces and line breaks.|Base64 is an encoding, not encryption: anyone can decode it.|Nothing you paste leaves your browser or goes into the link.",
+    "conv.url.guide": "Parameter value (encodeURIComponent): encodes everything except letters, digits and - _ . ! ~ * ' ( ); use it for a single query value or path segment.|Whole URL (encodeURI): keeps : / ? # & = and the other URL separators, so the address still works.|Form data: like a parameter value, but spaces become +, the way HTML forms send them.|Decoding turns %XX sequences back into text; a broken % sequence or invalid UTF-8 is pointed out instead of silently changed.|Nothing you paste leaves your browser or goes into the link.",
     "conv.json-yaml.name": "JSON ↔ YAML",
     "conv.json-yaml.description": "Converts between the two data formats",
     "conv.json-yaml.title": "JSON to YAML converter (and YAML to JSON)",
@@ -96,6 +99,9 @@ extend({
     "conv.goto": "linha {line}, coluna {column}",
     "conv.ch.newline": "uma quebra de linha",
 
+    "conv.json-yaml.guide": "Digite em qualquer lado e o outro acompanha: JSON para YAML e YAML para JSON, enquanto você digita.|Erros de sintaxe apontam a linha e a coluna, com a mesma mensagem em todo navegador.|Comentários do YAML se perdem ao converter para JSON (que não tem comentários), e um arquivo com vários documentos YAML é avisado.|O lado YAML mantém a ordem original das chaves ou ordena em ordem alfabética, com recuo de 2 ou 4 espaços.|Nada do que você cola sai do navegador nem vai para o link.",
+    "conv.base64.guide": "O texto vira UTF-8 antes, então acentos e emoji voltam iguais (o btoa simples do navegador falha com eles).|O Base64 seguro para URLs (RFC 4648) usa - e _ no lugar de + e / e dispensa o = do final: use em URLs, tokens e nomes de arquivo.|Ao decodificar, as duas variantes são aceitas, com ou sem =, espaços e quebras de linha.|Base64 é codificação, não criptografia: qualquer um decodifica.|Nada do que você cola sai do navegador nem vai para o link.",
+    "conv.url.guide": "Valor de parâmetro (encodeURIComponent): codifica tudo menos letras, dígitos e - _ . ! ~ * ' ( ); use para um valor da query ou um pedaço do caminho.|URL inteira (encodeURI): mantém : / ? # & = e os outros separadores, para o endereço continuar funcionando.|Formulário: como o valor de parâmetro, mas espaço vira +, do jeito que os formulários HTML enviam.|Ao decodificar, as sequências %XX voltam a ser texto; um % quebrado ou UTF-8 inválido é apontado em vez de trocado em silêncio.|Nada do que você cola sai do navegador nem vai para o link.",
     "conv.json-yaml.name": "JSON ↔ YAML",
     "conv.json-yaml.description": "Converte entre os dois formatos de dados",
     "conv.json-yaml.title": "Conversor JSON para YAML (e YAML para JSON)",
@@ -182,6 +188,9 @@ extend({
     "conv.goto": "línea {line}, columna {column}",
     "conv.ch.newline": "un salto de línea",
 
+    "conv.json-yaml.guide": "Escribe en cualquier lado y el otro se actualiza: JSON a YAML y YAML a JSON, mientras escribes.|Los errores de sintaxis indican la línea y la columna, con el mismo mensaje en todos los navegadores.|Los comentarios del YAML se pierden al convertir a JSON (que no tiene comentarios), y se avisa si el archivo tiene varios documentos YAML.|El lado YAML mantiene el orden original de las claves o las ordena alfabéticamente, con sangría de 2 o 4 espacios.|Nada de lo que pegas sale del navegador ni va al enlace.",
+    "conv.base64.guide": "El texto se pasa a UTF-8 primero, así los acentos y los emoji vuelven iguales (el btoa simple del navegador falla con ellos).|El Base64 seguro para URL (RFC 4648) usa - y _ en lugar de + y / y omite el = final: úsalo en URL, tokens y nombres de archivo.|Al decodificar se aceptan las dos variantes, con o sin =, espacios y saltos de línea.|Base64 es una codificación, no un cifrado: cualquiera lo decodifica.|Nada de lo que pegas sale del navegador ni va al enlace.",
+    "conv.url.guide": "Valor de parámetro (encodeURIComponent): codifica todo salvo letras, dígitos y - _ . ! ~ * ' ( ); úsalo para un valor de la query o un tramo de la ruta.|URL completa (encodeURI): conserva : / ? # & = y los demás separadores, para que la dirección siga funcionando.|Formulario: como el valor de parámetro, pero el espacio pasa a +, como lo envían los formularios HTML.|Al decodificar, las secuencias %XX vuelven a texto; un % roto o UTF-8 inválido se señala en lugar de cambiarse en silencio.|Nada de lo que pegas sale del navegador ni va al enlace.",
     "conv.json-yaml.name": "JSON ↔ YAML",
     "conv.json-yaml.description": "Convierte entre los dos formatos de datos",
     "conv.json-yaml.title": "Convertidor de JSON a YAML (y YAML a JSON)",

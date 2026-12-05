@@ -5,7 +5,9 @@ import Icon from "../components/Icon.astro";
 import CommandPalette from "../components/CommandPalette.astro";
 import { getLocale, locales, LOCALES, t, tag } from "../i18n";
 import { alternates, localizedPath, neutralPath, OG_LOCALE, ogImageName, pageHref } from "../lib/seo";
-import { toolHref, tools, type Category } from "../tools";
+import { RELATED, toolBySlug, toolHref, tools, type Category } from "../tools";
+import { indexBySlug } from "../lib/indices";
+import ToolIcon from "../components/Icon.astro";
 // a mesma fonte que o CSS do @fontsource usa (mesmo arquivo, mesmo hash): pré-carregada
 import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../i18n/common";
@@ -52,6 +54,68 @@ const shareDescription = shareLang === lang ? description : t(descriptionKey, de
 const neutral = noindex ? "/" : neutralPath(Astro.url.pathname);
 const LANG_NAMES = { en: "English", pt: "Português", es: "Español" } as const;
 const langLinks = (["en", "pt", "es"] as const).map((l) => ({ l, href: localizedPath(neutral, l), hreflang: tag(l), name: LANG_NAMES[l] }));
+// ferramentas relacionadas: pela primeira parte do caminho (só nas páginas de ferramenta)
+const toolSlug = neutral.split("/").filter(Boolean)[0] ?? "";
+const related = category && RELATED[toolSlug] ? RELATED[toolSlug].map(toolBySlug) : [];
+// Dados estruturados (JSON-LD): o site (WebSite) na página inicial; nas ferramentas, o caminho
+// (BreadcrumbList) e a ferramenta (WebApplication, grátis, roda em qualquer sistema). Sem notas
+// nem avaliações inventadas.
+const site = String(Astro.site).replace(/\/$/, "");
+const abs = (p: string) => `${site}${localizedPath(p, lang)}`;
+const author = { "@type": "Person", name: "Fernando Carletti", url: "https://github.com/fernandocarletti" };
+const subName = (tool: string, sub: string): string | null => {
+  if (tool === "converters") return t(`conv.${sub}.name`);
+  if (tool === "date-time") return t(`dt.${sub}.name`);
+  if (tool === "inflation") return indexBySlug(sub)?.name ?? null;
+  if (tool === "cpf-cnpj") return t(`doc.${sub}`);
+  return null;
+};
+const APP_CATEGORY = { fin: "FinanceApplication", dev: "DeveloperApplication", date: "UtilitiesApplication" } as const;
+const jsonLd: object[] = [];
+if (!noindex && neutral === "/") {
+  jsonLd.push({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "toolbox",
+    alternateName: ["toolbox.carletti.dev", "Toolbox Carletti"],
+    url: abs("/"),
+    inLanguage: tag(lang),
+    description,
+    publisher: author,
+  });
+}
+if (!noindex && category && toolSlug) {
+  const [tool, sub] = neutral.split("/").filter(Boolean);
+  // conversores, datas e CPF/CNPJ não têm página geral (a raiz é um 301): início → esta página.
+  // A inflação tem (/inflation/): início → inflação → índice.
+  const hasHub = toolHref(tool) === `/${tool}/`;
+  const dedup = !sub
+    ? [{ name: "toolbox", path: "/" }, { name: t(`tool.${tool}.name`), path: neutral }]
+    : hasHub
+      ? [{ name: "toolbox", path: "/" }, { name: t(`tool.${tool}.name`), path: `/${tool}/` }, { name: subName(tool, sub) ?? title, path: neutral }]
+      : [{ name: "toolbox", path: "/" }, { name: `${t(`tool.${tool}.name`)}: ${subName(tool, sub) ?? title}`, path: neutral }];
+  jsonLd.push({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: dedup.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: abs(c.path) })),
+  });
+  jsonLd.push({
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: title,
+    description,
+    url: canonical,
+    applicationCategory: APP_CATEGORY[category],
+    operatingSystem: "Any",
+    browserRequirements: "Requires JavaScript",
+    inLanguage: tag(lang),
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "BRL" },
+    author,
+  });
+}
+// "<" escapado: o JSON vai dentro de <script>
+const ldJson = jsonLd.length ? JSON.stringify(jsonLd.length === 1 ? jsonLd[0] : jsonLd).replace(/</g, "\\u003c") : "";
 const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site).toString();
 ---
 
@@ -84,6 +148,7 @@ const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={shareTitle} />
     <meta name="twitter:card" content="summary_large_image" />
+    {ldJson && <script type="application/ld+json" set:html={ldJson} />}
     <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#151513" media="(prefers-color-scheme: dark)" />
     {!noindex && <link rel="canonical" href={canonical} />}
@@ -171,6 +236,26 @@ const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site
     </header>
     <main class="wrap" id="conteudo">
       <slot />
+      {
+        related.length > 0 && (
+          <nav class="related" aria-label={t("site.related")} data-t-attr="aria-label:site.related">
+            <h2 data-t="site.related">{t("site.related")}</h2>
+            <ul>
+              {related.map((x) => (
+                <li class={`cat-${x.category}`}>
+                  <a href={pageHref(toolHref(x.slug), lang)}>
+                    <span class="related-icon"><ToolIcon name={x.icon} size={18} /></span>
+                    <span>
+                      <strong data-t={`tool.${x.slug}.name`}>{t(`tool.${x.slug}.name`)}</strong>
+                      <span class="related-desc" data-t={`tool.${x.slug}.description`}>{t(`tool.${x.slug}.description`)}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
     </main>
     <footer class="site">
       <div class="wrap">
@@ -198,7 +283,10 @@ const ogImage = new URL(`/og/${ogImageName(Astro.url.pathname)}.png`, Astro.site
             ))
           }
         </p>
-        <p data-t="site.footer">{t("site.footer")}</p>
+        <p>
+          <span data-t="site.footer">{t("site.footer")}</span>
+          <a class="foot-about" href={pageHref("/about/", lang)} data-t="site.about">{t("site.about")}</a>
+        </p>
       </div>
     </footer>
     <CommandPalette />

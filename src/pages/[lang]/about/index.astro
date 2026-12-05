@@ -1,0 +1,11 @@
+---
+import About from "../../../views/About.astro";
+import { SEO_LOCALES } from "../../../lib/seo";
+
+export function getStaticPaths() {
+  return SEO_LOCALES.map((lang) => ({ params: { lang } }));
+}
+const { lang } = Astro.params as { lang: "pt" | "es" };
+---
+
+<About lang={lang} />

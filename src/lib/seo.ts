@@ -53,7 +53,7 @@ export const OG_LOCALE = { en: "en_US", pt: "pt_BR", es: "es_MX" } as const;
  */
 export function ogImageName(path: string): string {
   const n = neutralPath(path);
-  if (!pagePaths().includes(n) || n === "/") return "home";
+  if (!pagePaths().includes(n) || n === "/" || n === "/about/") return "home";
   if (n.startsWith("/inflation/")) return "inflation"; // os índices usam a imagem da inflação
   if (n.startsWith("/cpf-cnpj/")) return "cpf-cnpj";
   return n.replace(/^\/|\/$/g, "").replace(/\//g, "-");
@@ -75,6 +75,7 @@ export function pagePaths(): string[] {
     "/cpf-cnpj/validate/",
     "/cpf-cnpj/generate/",
     "/subnets/",
+    "/about/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

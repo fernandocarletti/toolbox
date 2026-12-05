@@ -4,6 +4,9 @@ import { extend } from "./index";
 extend({
   en: {
     "dt.tabs": "Date and time tool",
+    "dt.timestamp.guide": "The unit comes from the number of digits: up to 11 is seconds, 12–14 milliseconds, 15–17 microseconds and 18–20 nanoseconds.|Unix time counts the seconds since 1 January 1970, 00:00 UTC.|A date with Z or an offset (+03:00) keeps it; a date without one is read in the time zone you choose.|Dates written in English need an explicit zone, so the result never depends on your browser's time zone.|Paste a list, one per line, to convert many at once.",
+    "dt.difference.guide": "Years, months and days are calendar units: one day is the same clock time on the next day, even when a daylight saving change makes it 23 or 25 hours.|Hours, minutes and the totals are real elapsed time.|Business days don't count the start date and do count the end date, the usual way deadlines are counted.|Holidays: national ones for Brazil (plus Carnival and Corpus Christi for banks), Mexico and the United States, with observed days; no state or city holidays.|Adding days or months keeps the clock time; if that time doesn't exist because of daylight saving, it moves forward and says so.",
+    "dt.time-zones.guide": "Uses your browser's time zone data (IANA), daylight saving included, so it stays current with the browser.|The grid follows the first city's day; on a daylight saving change day it has 23 or 25 columns.|Working hours are marked for each city, so you can spot a time that suits everyone.|The link carries the cities, the date and the chosen time; your list of cities is remembered only in this browser.",
     "dt.timestamp.name": "Timestamp",
     "dt.timestamp.description": "Unix, ISO and dates in many formats",
     "dt.timestamp.title": "Unix timestamp converter (epoch to date)",
@@ -188,6 +191,9 @@ extend({
   },
   pt: {
     "dt.tabs": "Ferramenta de data e hora",
+    "dt.timestamp.guide": "A unidade sai do número de dígitos: até 11 são segundos, de 12 a 14 milissegundos, de 15 a 17 microssegundos e de 18 a 20 nanossegundos.|O tempo Unix conta os segundos desde 1º de janeiro de 1970, 00:00 UTC.|Uma data com Z ou com deslocamento (-03:00) mantém o dela; sem isso, é lida no fuso que você escolher.|Datas escritas em inglês precisam do fuso explícito, para o resultado nunca depender do fuso do seu navegador.|Cole uma lista, uma por linha, para converter várias de uma vez.",
+    "dt.difference.guide": "Anos, meses e dias são unidades de calendário: um dia é o mesmo horário no dia seguinte, mesmo quando o horário de verão faz dele 23 ou 25 horas.|Horas, minutos e os totais são tempo real decorrido.|Dias úteis não contam a data inicial e contam a final, como se contam prazos.|Feriados: os nacionais do Brasil (mais Carnaval e Corpus Christi para bancos), do México e dos Estados Unidos, com os dias observados; sem feriados estaduais nem municipais.|Somar dias ou meses mantém o horário; se ele não existir por causa do horário de verão, avança e o resultado avisa.",
+    "dt.time-zones.guide": "Usa os dados de fuso do seu navegador (IANA), com horário de verão, então se atualiza junto com o navegador.|A grade segue o dia da primeira cidade; num dia de troca de horário de verão ela tem 23 ou 25 colunas.|O expediente aparece marcado em cada cidade, para achar um horário bom para todos.|O link leva as cidades, a data e o horário escolhido; a sua lista de cidades fica guardada só neste navegador.",
     "dt.timestamp.name": "Timestamp",
     "dt.timestamp.description": "Unix, ISO e datas em vários formatos",
     "dt.timestamp.title": "Conversor de timestamp Unix (epoch para data)",
@@ -372,6 +378,9 @@ extend({
   },
   es: {
     "dt.tabs": "Herramienta de fecha y hora",
+    "dt.timestamp.guide": "La unidad sale del número de dígitos: hasta 11 son segundos, de 12 a 14 milisegundos, de 15 a 17 microsegundos y de 18 a 20 nanosegundos.|El tiempo Unix cuenta los segundos desde el 1 de enero de 1970, 00:00 UTC.|Una fecha con Z o con desfase (-06:00) conserva el suyo; sin eso, se lee en el huso que elijas.|Las fechas escritas en inglés necesitan el huso explícito, para que el resultado nunca dependa del huso de tu navegador.|Pega una lista, una por línea, para convertir varias a la vez.",
+    "dt.difference.guide": "Años, meses y días son unidades de calendario: un día es la misma hora en el día siguiente, aunque el horario de verano lo haga de 23 o 25 horas.|Horas, minutos y los totales son tiempo real transcurrido.|Los días hábiles no cuentan la fecha inicial y sí la final, como se cuentan los plazos.|Días festivos: los nacionales de México (más los bancarios), de Brasil y de Estados Unidos, con los días observados; sin festivos estatales ni municipales.|Sumar días o meses mantiene la hora; si no existe por el horario de verano, avanza y el resultado lo avisa.",
+    "dt.time-zones.guide": "Usa los datos de husos de tu navegador (IANA), con horario de verano, así que se actualiza junto con el navegador.|La cuadrícula sigue el día de la primera ciudad; en un día de cambio de horario tiene 23 o 25 columnas.|El horario laboral aparece marcado en cada ciudad, para encontrar una hora buena para todos.|El enlace lleva las ciudades, la fecha y la hora elegida; tu lista de ciudades se guarda solo en este navegador.",
     "dt.timestamp.name": "Timestamp",
     "dt.timestamp.description": "Unix, ISO y fechas en varios formatos",
     "dt.timestamp.title": "Convertidor de timestamp Unix (epoch a fecha)",

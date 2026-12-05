@@ -29,7 +29,6 @@ extend({
     "rb.condo": "Condo fees + IPTU (R$ a month)",
     "rb.condo.hint": "Only as the base of the premium, if the insurer includes them.",
     "rb.sunk.guarantee": "Guarantee insurance",
-    "tool.rent-or-buy.description": "Rent and invest the difference, or buy with a mortgage: wealth year by year and the costs that never come back.",
     "rb.shortcut": "Rent or buy a home",
     "rb.title": "Rent or buy a home in Brazil? Calculator",
     "rb.description":
@@ -133,7 +132,6 @@ extend({
     "rb.condo": "Condomínio + IPTU (R$/mês)",
     "rb.condo.hint": "Só como base do prêmio, se a seguradora incluir.",
     "rb.sunk.guarantee": "Seguro fiança",
-    "tool.rent-or-buy.description": "Alugar e investir a diferença ou comprar financiado: o patrimônio ano a ano e os custos que não voltam.",
     "rb.shortcut": "Alugar ou comprar imóvel",
     "rb.title": "Alugar ou comprar imóvel? Calculadora",
     "rb.description":
@@ -237,7 +235,6 @@ extend({
     "rb.condo": "Condominio + IPTU (R$/mes)",
     "rb.condo.hint": "Solo como base de la prima, si la aseguradora los incluye.",
     "rb.sunk.guarantee": "Seguro de garantía",
-    "tool.rent-or-buy.description": "Rentar e invertir la diferencia o comprar con crédito: patrimonio año a año y los costos que no vuelven.",
     "rb.shortcut": "Rentar o comprar vivienda",
     "rb.title": "¿Rentar o comprar vivienda? Calculadora",
     "rb.description":

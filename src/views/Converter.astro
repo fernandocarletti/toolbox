@@ -6,6 +6,7 @@ import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Tabs from "../components/Tabs.astro";
 import Icon from "../components/Icon.astro";
+import Guide from "../components/Guide.astro";
 import { converters, type ConverterInfo } from "../lib/converters/registry";
 import { setBuildLocale, t, type Locale } from "../i18n";
 import "../i18n/converters";
@@ -77,6 +78,8 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
     </button>
   </div>
 
+  <Guide listKey={`conv.${info.slug}.guide`} />
+
   <Fragment slot="footer">
     <p data-t="conv.privacy">{t("conv.privacy")}</p>
   </Fragment>
@@ -87,7 +90,7 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
   import { trackNav } from "../scripts/track";
   import { loadConverter } from "../lib/converters/load";
   import type { Converter, Msg, OptionValues, Result } from "../lib/converters/types";
-  import { copyText, revealActiveTab } from "../scripts/ui";
+  import { copyText, renderGuide, revealActiveTab } from "../scripts/ui";
   import { onLocaleChange, t, tList } from "../i18n";
   import { nf } from "../i18n/format";
   import "../i18n/converters";
@@ -292,6 +295,7 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
 
   /** Textos que dependem do conversor escolhido (o resto o applyDom traduz). */
   function localize() {
+    renderGuide(k("guide"));
     document.documentElement.dataset.titleKey = k("title"); // ui.ts usa ao trocar de idioma
     document.title = `${t(k("title"))} · toolbox`;
     for (const [id, f] of [["title", "title"], ["summary", "summary"]] as const) {

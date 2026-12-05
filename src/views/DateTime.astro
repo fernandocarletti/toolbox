@@ -8,6 +8,7 @@ import Tabs from "../components/Tabs.astro";
 import TimestampTool from "../components/datetime/TimestampTool.astro";
 import DiffTool from "../components/datetime/DiffTool.astro";
 import ZonesTool from "../components/datetime/ZonesTool.astro";
+import Guide from "../components/Guide.astro";
 import { dateTools, type DateToolInfo } from "../lib/datetime/tools";
 import "../i18n/datetime";
 import { setBuildLocale, type Locale } from "../i18n";
@@ -31,12 +32,14 @@ setBuildLocale(lang);
     <section data-tool="difference" hidden={info.slug !== "difference"}><DiffTool /></section>
     <section data-tool="time-zones" hidden={info.slug !== "time-zones"}><ZonesTool /></section>
   </div>
+
+  <Guide listKey={`dt.${info.slug}.guide`} />
 </Base>
 
 <script>
   import { dateToolBySlug } from "../lib/datetime/tools";
   import { trackNav } from "../scripts/track";
-  import { revealActiveTab } from "../scripts/ui";
+  import { renderGuide, revealActiveTab } from "../scripts/ui";
   import { t } from "../i18n";
   import "../i18n/datetime";
 
@@ -53,6 +56,7 @@ setBuildLocale(lang);
     }
     revealActiveTab(tabs);
     const key = (f: string) => `dt.${d.slug}.${f}`;
+    renderGuide(key("guide"));
     document.documentElement.dataset.titleKey = key("title"); // ui.ts usa ao trocar de idioma
     document.title = `${t(key("title"))} · toolbox`;
     for (const [id, f] of [["dt-title", "title"], ["dt-summary", "summary"]] as const) {

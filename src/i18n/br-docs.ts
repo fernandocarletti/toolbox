@@ -3,7 +3,6 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "tool.cpf-cnpj.description": "Validate Brazilian CPF and CNPJ numbers, including the new alphanumeric CNPJ, and generate valid test numbers.",
     "doc.shortcut.validate": "Validate CPF/CNPJ",
     "doc.shortcut.generate": "Generate test CPF/CNPJ",
     "doc.validate.title": "CPF and CNPJ validator (alphanumeric CNPJ too)",
@@ -40,7 +39,6 @@ extend({
       "CPF: 9 digits + 2 check digits (modulo 11). The 9th digit is the fiscal region where it was issued. Numbers with all 11 digits equal pass the math but are never issued.|CNPJ: 8-character root (the company) + 4-character order (0001 = head office, others = branches) + 2 check digits.|Alphanumeric CNPJ (IN RFB 2.229/2024, for new registrations from July 2026): the root and the order may have capital letters; the check digits stay numeric. Existing numeric CNPJs don't change.|Check digits of the alphanumeric CNPJ: each character is worth its ASCII code minus 48 (digits are themselves, A = 17 … Z = 42), then the same modulo 11 as before (Nota Técnica Conjunta 2025.001). Example: 12.ABC.345/01DE-35.|A valid check digit only means the number is well formed, not that it exists or is active. That needs the Receita Federal's own lookup.",
   },
   pt: {
-    "tool.cpf-cnpj.description": "Valide CPF e CNPJ, inclusive o novo CNPJ alfanumérico, e gere números válidos para teste.",
     "doc.shortcut.validate": "Validar CPF/CNPJ",
     "doc.shortcut.generate": "Gerar CPF/CNPJ de teste",
     "doc.validate.title": "Validar CPF e CNPJ (inclusive CNPJ alfanumérico)",
@@ -77,7 +75,6 @@ extend({
       "CPF: 9 dígitos + 2 verificadores (módulo 11). O 9º dígito é a região fiscal onde foi emitido. Números com os 11 dígitos iguais passam na conta, mas nunca são emitidos.|CNPJ: raiz de 8 caracteres (a empresa) + ordem de 4 (0001 = matriz, os outros = filiais) + 2 verificadores.|CNPJ alfanumérico (IN RFB 2.229/2024, para novas inscrições a partir de julho de 2026): a raiz e a ordem podem ter letras maiúsculas; os verificadores continuam numéricos. Os CNPJs numéricos que já existem não mudam.|Verificadores do CNPJ alfanumérico: cada caractere vale o código ASCII menos 48 (dígitos valem eles mesmos, A = 17 … Z = 42), e segue o mesmo módulo 11 de antes (Nota Técnica Conjunta 2025.001). Exemplo: 12.ABC.345/01DE-35.|Dígito verificador certo só quer dizer que o número está bem formado, não que existe ou está ativo. Para isso, só a consulta da Receita Federal.",
   },
   es: {
-    "tool.cpf-cnpj.description": "Valida CPF y CNPJ de Brasil, incluido el nuevo CNPJ alfanumérico, y genera números válidos de prueba.",
     "doc.shortcut.validate": "Validar CPF/CNPJ",
     "doc.shortcut.generate": "Generar CPF/CNPJ de prueba",
     "doc.validate.title": "Validador de CPF y CNPJ (también CNPJ alfanumérico)",

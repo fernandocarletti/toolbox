@@ -1,6 +1,6 @@
 // Comportamentos comuns a todas as páginas: idioma, copiar com aviso (toast), tema claro/escuro,
 // "usadas recentemente" e abas. Importado pelo Base.astro.
-import { applyDom, getLocale, onLocaleChange, setLocale, t, type Locale } from "../i18n";
+import { applyDom, getLocale, onLocaleChange, setLocale, t, tList, type Locale } from "../i18n";
 import "../i18n/common";
 import { icons } from "./icons";
 import { track, trackView } from "./track";
@@ -206,4 +206,18 @@ if ([...document.documentElement.classList].some((c) => c.startsWith("cat-"))) {
     track("use");
   };
   for (const type of ["keydown", "paste", "drop", "change", "click"]) main?.addEventListener(type, used, true);
+}
+
+/** Troca a lista "Como funciona" (components/Guide.astro) ao mudar de sub-página sem recarregar. */
+export function renderGuide(listKey: string): void {
+  const ul = document.getElementById("guide-list");
+  if (!ul) return;
+  ul.dataset.list = listKey;
+  ul.replaceChildren(
+    ...tList(listKey).map((x) => {
+      const li = document.createElement("li");
+      li.textContent = x;
+      return li;
+    }),
+  );
 }

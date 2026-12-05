@@ -3,7 +3,6 @@ import { extend } from "./index";
 
 extend({
   en: {
-    "tool.salary.description": "Brazilian CLT take-home pay (2026 rules), the yearly package in reais, dollars and euros, and the cost to the employer.",
     "sal.shortcut.net": "Net salary (CLT)",
     "sal.shortcut.year": "Yearly CLT package",
     "sal.title": "Brazil CLT take-home pay calculator 2026",
@@ -135,7 +134,6 @@ extend({
     "sal.footer": "2026 tables from Receita Federal and the Ministry of Social Security. A simulation: the pay slip may differ with other earnings and deductions.",
   },
   pt: {
-    "tool.salary.description": "Salário líquido CLT (regras de 2026), o pacote anual em real, dólar e euro e o custo para a empresa.",
     "sal.shortcut.net": "Salário líquido CLT",
     "sal.shortcut.year": "Salário anual CLT",
     "sal.title": "Calculadora de salário líquido CLT 2026",
@@ -267,7 +265,6 @@ extend({
     "sal.footer": "Tabelas de 2026 da Receita Federal e do Ministério da Previdência Social. Simulação: o contracheque pode variar com outros proventos e descontos.",
   },
   es: {
-    "tool.salary.description": "Salario neto CLT de Brasil (reglas de 2026), el paquete anual en reales, dólares y euros y el costo para la empresa.",
     "sal.shortcut.net": "Salario neto CLT",
     "sal.shortcut.year": "Salario anual CLT",
     "sal.title": "Calculadora de salario neto CLT 2026 (Brasil)",

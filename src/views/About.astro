@@ -1,0 +1,69 @@
+---
+// Página "Sobre" (/about/): quem faz, como as contas são conferidas, de onde vêm os dados e
+// privacidade. Dá a quem chega pelas calculadoras de dinheiro um lugar para conferir o método.
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/about";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string) => ({ "data-t": key });
+const REPO = "https://github.com/fernandocarletti/toolbox";
+const sections = [
+  { title: "about.method.title", list: "about.method.items" },
+  { title: "about.data.title", list: "about.data.items" },
+];
+---
+
+<Base titleKey="about.title" descriptionKey="about.description">
+  <article class="about-page">
+    <h1 {...T("about.title")}>{t("about.title")}</h1>
+    <p class="lede" {...T("about.lede")}>{t("about.lede")}</p>
+
+    <section class="card">
+      <h2 {...T("about.who.title")}>{t("about.who.title")}</h2>
+      <p {...T("about.who.text")}>{t("about.who.text")}</p>
+      <a class="btn btn-sm" href={REPO} rel="noopener"><Icon name="brand-github" /> <span {...T("about.repo")}>{t("about.repo")}</span></a>
+    </section>
+
+    {
+      sections.map((s) => (
+        <section class="card">
+          <h2 {...T(s.title)}>{t(s.title)}</h2>
+          <ul data-list={s.list}>
+            {tList(s.list, getLocale()).map((x) => (
+              <li>{x}</li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+
+    <section class="card">
+      <h2 {...T("about.privacy.title")}>{t("about.privacy.title")}</h2>
+      <p {...T("about.privacy.text")}>{t("about.privacy.text")}</p>
+    </section>
+
+    <section class="card">
+      <h2 {...T("about.contact.title")}>{t("about.contact.title")}</h2>
+      <p {...T("about.contact.text")}>{t("about.contact.text")}</p>
+      <a class="btn btn-sm" href={`${REPO}/issues`} rel="noopener"><Icon name="message-report" /> <span {...T("about.issues")}>{t("about.issues")}</span></a>
+    </section>
+  </article>
+</Base>
+
+<script>
+  // textos da página no navegador (título da aba e troca de idioma)
+  import "../i18n/about";
+</script>
+
+<style>
+  .about-page { display: grid; gap: 16px; padding-top: 8px; }
+  h1 { margin: 0; }
+  .lede { margin: -6px 0 4px; color: var(--muted); font-size: 1.0625rem; }
+  .card h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .card p { margin: 0 0 12px; }
+  .card p:last-child { margin-bottom: 0; }
+  .card ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+</style>

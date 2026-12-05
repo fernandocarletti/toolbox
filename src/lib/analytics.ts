@@ -41,6 +41,7 @@ export const TOOLS = [
   "cpf-cnpj",
   "subnets",
   "date-time",
+  "about",
 ] as const;
 
 /** Sub-páginas aceitas por ferramenta (segundo pedaço do caminho). */
