@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 26 # o mesmo Node local: os scripts rodam o TypeScript direto, com sintaxe que o Node 24 não aceita
+          # o v5 liga o cache do pnpm sozinho ao ver packageManager no package.json; aqui não há pnpm
+          package-manager-cache: false
       - run: node scripts/update-indices.ts
         env:
           BANXICO_TOKEN: ${{ secrets.BANXICO_TOKEN }} # sem ele, o México vem da OCDE
