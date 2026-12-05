@@ -1,6 +1,8 @@
 // Atualiza data/indices/<slug>.json com a variação % mensal de cada índice.
-// Fontes: BCB SGS (Brasil, já em % mensal), BLS (CPI-U) e Eurostat (HICP) —
-// estes dois vêm como número-índice e são convertidos para % mensal aqui.
+// Fontes: BCB SGS (Brasil, já em % mensal), BLS (CPI-U), Eurostat (HICP) e Banxico (INPC do
+// México; OCDE se não houver BANXICO_TOKEN) — estes vêm como número-índice e são
+// convertidos para % mensal aqui. O token pode ficar no .env (o script `update:indices`
+// carrega com --env-file-if-exists) ou no ambiente (segredo no GitHub Actions).
 // Uso: pnpm update:indices [slug...]   (Node >= 22.18 roda .ts nativamente)
 //      pnpm update:indices cpi-u --levels cpi.csv
 //        carga inicial a partir de um CSV "data,número-índice" (ex.: o fredgraph.csv
@@ -18,7 +20,7 @@ const FLOOR = currencies[0].month;
 
 type Months = [string, number][];
 /** Série + meses cuja variação foi estimada (ex.: mês sem coleta na fonte). */
-type Fetched = { months: Months; estimated: string[] };
+type Fetched = { months: Months; estimated: string[]; /** fonte real, se diferente da registrada */ via?: Source };
 
 function nextMonth(m: string): string {
   const [y, mm] = m.split("-").map(Number);
@@ -27,15 +29,15 @@ function nextMonth(m: string): string {
 
 // node:https (HTTP/1.1) em vez de fetch: o fetch do Node 26 negocia HTTP/2, que já
 // falhou com servidores atrás de CDN. Faz POST quando `post` vem preenchido.
-function getText(url: string, accept: string, redirects = 3, post?: string): Promise<string> {
+function getText(url: string, accept: string, redirects = 3, post?: string, extra: Record<string, string> = {}): Promise<string> {
   return new Promise((resolve, reject) => {
-    const headers: Record<string, string | number> = { accept, "user-agent": "toolbox-data-updater" };
+    const headers: Record<string, string | number> = { accept, "user-agent": "toolbox-data-updater", ...extra };
     if (post) Object.assign(headers, { "content-type": "application/json", "content-length": Buffer.byteLength(post) });
     const req = https.request(url, { method: post ? "POST" : "GET", headers, timeout: 60_000 }, (res) => {
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location && redirects > 0) {
         res.resume();
-        resolve(getText(new URL(res.headers.location, url).toString(), accept, redirects - 1, post));
+        resolve(getText(new URL(res.headers.location, url).toString(), accept, redirects - 1, post, extra));
         return;
       }
       if (status !== 200) {
@@ -86,6 +88,23 @@ function levelsToRates(levels: Months): Fetched {
     if (gap.length) estimated.push(...gap, m);
   }
   return { months, estimated };
+}
+
+// SDMX-CSV da OCDE: cabeçalho com TIME_PERIOD e OBS_VALUE (outras colunas variam).
+function parseSdmxCsv(csv: string): Months {
+  const [head, ...lines] = csv.trim().split(/\r?\n/);
+  const cols = head.split(",");
+  const iT = cols.indexOf("TIME_PERIOD");
+  const iV = cols.indexOf("OBS_VALUE");
+  if (iT < 0 || iV < 0) throw new Error("OCDE: CSV sem TIME_PERIOD/OBS_VALUE");
+  const out: Months = [];
+  for (const line of lines) {
+    const f = line.split(",");
+    const v = Number(f[iV]);
+    if (!/^\d{4}-\d{2}$/.test(f[iT]) || !(v > 0)) throw new Error(`OCDE: linha inválida: ${line}`);
+    out.push([f[iT], v]);
+  }
+  return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
 
 // `previous`: a série já gravada (ou null), para fontes que só baixam o trecho recente.
@@ -139,6 +158,33 @@ const fetchers: { [K in Source["kind"]]: (s: Extract<Source, { kind: K }>, previ
     };
   },
 
+  // API pública da OCDE (sem chave). Para o México: o INPC do INEGI, rebaseado a 2015=100.
+  async oecd({ dataflow, key }) {
+    const csv = await (await get(`https://sdmx.oecd.org/public/rest/data/${dataflow}/${key}`, "application/vnd.sdmx.data+csv; charset=utf-8")).text();
+    return levelsToRates(parseSdmxCsv(csv));
+  },
+
+  async banxico({ series, fallback }) {
+    const token = process.env.BANXICO_TOKEN?.trim();
+    if (!token) {
+      console.warn(`  (sem BANXICO_TOKEN: usando a OCDE para ${series})`);
+      return { ...(await fetchers.oecd(fallback, null)), via: fallback };
+    }
+    const body = await getText(`https://www.banxico.org.mx/SieAPIRest/service/v1/series/${series}/datos`, "application/json", 3, undefined, {
+      "Bmx-Token": token,
+    });
+    const d = JSON.parse(body) as { bmx?: { series?: { datos?: { fecha: string; dato: string }[] }[] } };
+    const datos = d.bmx?.series?.[0]?.datos;
+    if (!datos?.length) throw new Error(`Banxico: série ${series} sem dados`);
+    const levels: Months = datos.map(({ fecha, dato }) => {
+      const [dd, mm, yyyy] = fecha.split("/");
+      const v = Number(dato);
+      if (dd !== "01" || !mm || !yyyy || !(v > 0)) throw new Error(`Banxico: valor inválido em ${fecha}: ${dato}`);
+      return [`${yyyy}-${mm}`, v];
+    });
+    return levelsToRates(levels.sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+  },
+
   async eurostat({ dataset, geo, unit }) {
     const url = `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/${dataset}?geo=${geo}&unit=${unit}&coicop18=TOTAL&freq=M&format=JSON&lang=EN`;
     const d = (await (await get(url, "application/json")).json()) as {
@@ -158,14 +204,17 @@ const fetchers: { [K in Source["kind"]]: (s: Extract<Source, { kind: K }>, previ
   },
 };
 
-function describe(idx: IndexInfo): string {
-  const s = idx.source;
+function describe(idx: IndexInfo, s: Source = idx.source): string {
   const where =
     s.kind === "sgs"
       ? `Banco Central do Brasil, SGS ${s.code}`
       : s.kind === "bls"
         ? `BLS, série ${s.series}, convertida de número-índice`
-        : `Eurostat, ${s.dataset} geo=${s.geo} unit=${s.unit}, convertida de número-índice`;
+        : s.kind === "oecd"
+          ? `OCDE, ${s.dataflow} ${s.key}, convertida de número-índice`
+          : s.kind === "banxico"
+            ? `Banco de México (SIE), série ${s.series}, convertida de número-índice`
+          : `Eurostat, ${s.dataset} geo=${s.geo} unit=${s.unit}, convertida de número-índice`;
   return `${where} (${idx.name}/${idx.publisher}, variação mensal %)`;
 }
 
@@ -194,7 +243,7 @@ async function update(idx: IndexInfo): Promise<string> {
   const body = [
     "{",
     `  "slug": ${JSON.stringify(idx.slug)},`,
-    `  "source": ${JSON.stringify(describe(idx))},`,
+    `  "source": ${JSON.stringify(describe(idx, fetched.via))},`,
     `  "unit": "percent_month",`,
     ...(estimated.length ? [`  "estimated": ${JSON.stringify(estimated)},`] : []),
     `  "months": [`,

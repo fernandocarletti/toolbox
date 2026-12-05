@@ -38,16 +38,31 @@ export const currencies: readonly Currency[] = [
   { code: "R$", name: "real", since: "1994-07-01", month: "1994-07", divisor: 2750 },
 ];
 
-/** Moeda vigente no dia 1º do mês. */
-export function currencyAt(m: Month): Currency {
-  let c = currencies[0];
-  for (const x of currencies) if (x.month <= m) c = x;
+// Peso mexicano: o "nuevo peso" (N$) cortou três zeros em 1/1/1993; em 1/1/1996 voltou a
+// se chamar só "peso" (1:1). Os nomes antigos ganham "(antigo)" para não confundir.
+export const mxnCurrencies: readonly Currency[] = [
+  { code: "$", name: "peso antigo", since: "1905-01-01", month: "1905-01", divisor: 1 },
+  { code: "N$", name: "nuevo peso", since: "1993-01-01", month: "1993-01", divisor: 1000 },
+  { code: "MX$", name: "peso mexicano", since: "1996-01-01", month: "1996-01", divisor: 1 },
+];
+
+/** Moedas com trocas de padrão monetário no período das séries; as outras são fixas. */
+export const currencyHistory: Partial<Record<CurrencyCode, readonly Currency[]>> = {
+  BRL: currencies,
+  MXN: mxnCurrencies,
+};
+
+/** Moeda vigente no dia 1º do mês (real e antecessoras por padrão). */
+export function currencyAt(m: Month, code: CurrencyCode = "BRL"): Currency {
+  const list = currencyHistory[code] ?? [fixedCurrency(code)];
+  let c = list[0];
+  for (const x of list) if (x.month <= m) c = x;
   return c;
 }
 
 /** Trocas de moeda aplicadas ao levar um valor do mês `from` ao mês `to` (from < troca ≤ to). */
-export function reformsBetween(from: Month, to: Month): Currency[] {
-  return currencies.filter((c) => c.month > from && c.month <= to);
+export function reformsBetween(from: Month, to: Month, code: CurrencyCode = "BRL"): Currency[] {
+  return (currencyHistory[code] ?? []).filter((c) => c.month > from && c.month <= to);
 }
 
 /** Moeda fixa (US$, €): sem trocas de padrão monetário no período coberto. */
@@ -63,7 +78,7 @@ export function prevMonth(m: Month): Month {
 
 export interface Options {
   convention?: Convention; // padrão: "inclusive"
-  currency?: CurrencyCode; // padrão: "BRL" (com as trocas de moeda)
+  currency?: CurrencyCode; // padrão: "BRL"; trocas de moeda só para quem tem histórico (BRL, MXN)
 }
 
 export interface Row {
@@ -102,7 +117,8 @@ export class InflationError extends Error {}
 
 export function correct(value: number, from: Month, to: Month, s: Series, opts: Options = {}): Correction {
   const level = opts.convention === "level";
-  const brl = (opts.currency ?? "BRL") === "BRL";
+  const code = opts.currency ?? "BRL";
+  const hasHistory = code in currencyHistory;
   if (!Number.isFinite(value)) throw new InflationError("Valor inválido.");
   if (!isMonth(from) || !isMonth(to)) throw new InflationError("Mês inválido.");
   if (from > to) throw new InflationError("O mês inicial deve ser anterior ou igual ao final.");
@@ -118,7 +134,7 @@ export function correct(value: number, from: Month, to: Month, s: Series, opts: 
   const start = s.findIndex(([m]) => (level ? m > from : m === from));
   const end = s.findIndex(([m]) => m === to);
 
-  const at = (m: Month) => (brl ? currencyAt(m) : fixedCurrency(opts.currency!));
+  const at = (m: Month) => currencyAt(m, code);
   const rows: Row[] = [];
   let factor = 1;
   let divisor = 1;
@@ -126,7 +142,7 @@ export function correct(value: number, from: Month, to: Month, s: Series, opts: 
     const [month, rate] = s[i];
     factor *= 1 + rate / 100;
     const currency = at(month);
-    if (brl && month > from && currency.month === month) divisor *= currency.divisor;
+    if (hasHistory && month > from && currency.month === month) divisor *= currency.divisor;
     rows.push({ month, rate, factor, currency, value: (value * factor) / divisor });
   }
 
@@ -140,7 +156,7 @@ export function correct(value: number, from: Month, to: Month, s: Series, opts: 
     factor,
     percent: (factor - 1) * 100,
     divisor,
-    reforms: brl ? reformsBetween(from, to) : [],
+    reforms: reformsBetween(from, to, code),
     months: rows.length,
     rows,
   };

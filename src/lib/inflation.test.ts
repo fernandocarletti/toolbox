@@ -109,6 +109,32 @@ describe("US$ e € (convenção do BLS: índice de B ÷ índice de A)", () => {
   });
 });
 
+describe("México (INPC, convenção do INEGI: índice de B ÷ índice de A)", () => {
+  // Inflação de dezembro a dezembro divulgada pelo INEGI.
+  it.each([
+    ["1995", 51.97],
+    ["2020", 3.15],
+    ["2021", 7.36],
+    ["2022", 7.82],
+    ["2023", 4.66],
+    ["2024", 4.21],
+  ])("INPC dez/%s em 12 meses = %s%%", (y, pct) => {
+    expect(Math.abs(correctBy("inpc-mx", 100, `${Number(y) - 1}-12`, `${y}-12`).percent - pct)).toBeLessThan(0.006);
+  });
+
+  it("nuevo peso em 1993 corta três zeros; em 1996 só muda o nome", () => {
+    const c = correctBy("inpc-mx", 1000, "1992-12", "1993-01");
+    expect(c.fromCurrency.code).toBe("$");
+    expect(c.toCurrency.code).toBe("N$");
+    expect(c.divisor).toBe(1000);
+    const long = correctBy("inpc-mx", 1, "1980-01", "2026-01");
+    expect(long.reforms.map((r) => r.code)).toEqual(["N$", "MX$"]);
+    expect(long.divisor).toBe(1000);
+    expect(long.toCurrency.name).toBe("peso mexicano");
+    expect(correctBy("inpc-mx", 1, "2000-01", "2026-01").reforms).toEqual([]);
+  });
+});
+
 describe("correct", () => {
   // IPCA anual divulgado pelo IBGE.
   it.each([

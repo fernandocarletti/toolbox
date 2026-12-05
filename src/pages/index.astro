@@ -6,7 +6,7 @@ import { categories, tools } from "../tools";
 // índice de busca: ferramentas + atalhos (sub-ferramentas, índices)
 const searchIndex = tools.flatMap((t) => [
   { label: t.name, href: `/${t.slug}/`, hint: t.description, keywords: `${t.name} ${t.description}`, cat: t.category, icon: t.slug },
-  ...t.shortcuts.map((s) => ({ label: s.label, href: s.href, hint: t.name, keywords: `${s.label} ${s.keywords ?? ""}`, cat: t.category, icon: t.slug })),
+  ...t.shortcuts.map((s) => ({ label: s.label, href: s.href, hint: s.hint ?? t.name, keywords: `${s.label} ${s.hint ?? ""} ${s.keywords ?? ""}`, cat: t.category, icon: t.slug })),
 ]);
 const toolIcons = Object.fromEntries(tools.map((t) => [t.slug, t.icon]));
 ---
@@ -52,7 +52,7 @@ const toolIcons = Object.fromEntries(tools.map((t) => [t.slug, t.icon]));
           <div class="tool-foot">
             <span class="badge">{categories[t.category].name}</span>
             <span class="links">
-              {t.shortcuts.slice(0, 3).map((s) => (
+              {(t.shortcuts.some((s) => s.featured) ? t.shortcuts.filter((s) => s.featured) : t.shortcuts.slice(0, 3)).map((s) => (
                 <a href={s.href}>{s.label.replace(/^Correção pelo /, "")}</a>
               ))}
             </span>

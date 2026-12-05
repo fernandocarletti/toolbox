@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/update-indices.ts
+        env:
+          BANXICO_TOKEN: ${{ secrets.BANXICO_TOKEN }} # sem ele, o México vem da OCDE
       - run: |
           git diff --quiet data/ && exit 0
           changed=$(git diff --name-only data/indices | xargs -n1 basename | sed 's/\.json$//' | paste -sd, -)

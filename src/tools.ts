@@ -1,6 +1,8 @@
 // Catálogo de ferramentas: alimenta a página inicial (cartões e busca) e o cabeçalho
 // de cada ferramenta. Uma entrada por página/grupo em src/pages/.
 
+import { currencyInfo, indices } from "./lib/indices";
+
 export type Category = "fin" | "dev" | "date";
 
 export const categories: Record<Category, { name: string }> = {
@@ -14,7 +16,34 @@ export interface Shortcut {
   label: string;
   href: string;
   keywords?: string;
+  /** Linha de baixo no resultado da busca; sem ela, o nome da ferramenta. */
+  hint?: string;
+  /** Aparece como link no cartão da página inicial. */
+  featured?: boolean;
 }
+
+// Um atalho por índice, gerado do catálogo: todo índice novo já entra na busca, com o país.
+const extraKeywords: Record<string, string> = {
+  "igp-m": "aluguel igpm",
+  inpc: "salário inss",
+  "incc-di": "imóvel construção",
+  "incc-m": "imóvel planta construção",
+  "ipca-e": "precatório judicial",
+  "cpi-u": "dólar usd eua",
+  "hicp-ea": "euro eur europa",
+  "inpc-mx": "mexico peso mxn",
+};
+const featuredIndices = ["ipca", "igp-m", "cpi-u"];
+const inflationShortcuts: Shortcut[] = indices.map((i) => {
+  const c = currencyInfo[i.currency];
+  return {
+    label: `Correção pelo ${i.pickerName ?? i.name}`,
+    href: `/inflacao/?i=${i.slug}`,
+    hint: `Inflação · ${c.country}`,
+    keywords: [i.name, i.fullName, i.description, i.uses.join(" "), c.country, c.name, c.code, extraKeywords[i.slug] ?? ""].join(" "),
+    featured: featuredIndices.includes(i.slug),
+  };
+});
 
 export interface Tool {
   slug: string; // /<slug>/
@@ -29,18 +58,10 @@ export const tools: Tool[] = [
   {
     slug: "inflacao",
     name: "Inflação",
-    description: "Corrija valores pela inflação: IPCA, IGP-M, INCC e outros índices do Brasil, CPI dos EUA e HICP do euro.",
+    description: "Corrija valores pela inflação: IPCA, IGP-M, INCC e outros índices do Brasil, CPI dos EUA, HICP do euro e INPC do México.",
     category: "fin",
     icon: "trending-up",
-    shortcuts: [
-      { label: "Correção pelo IPCA", href: "/inflacao/?i=ipca", keywords: "ipca inflação oficial correção monetária" },
-      { label: "Correção pelo IGP-M", href: "/inflacao/?i=igp-m", keywords: "igpm igp-m aluguel reajuste" },
-      { label: "Correção pelo INPC", href: "/inflacao/?i=inpc", keywords: "inpc salário inss" },
-      { label: "Correção pelo INCC", href: "/inflacao/?i=incc-m", keywords: "incc construção imóvel planta" },
-      { label: "Correção pelo IPCA-E", href: "/inflacao/?i=ipca-e", keywords: "ipca-e precatório judicial" },
-      { label: "Inflação dos EUA (CPI)", href: "/inflacao/?i=cpi-u", keywords: "cpi dólar usd estados unidos eua" },
-      { label: "Inflação do euro (HICP)", href: "/inflacao/?i=hicp-ea", keywords: "hicp euro eur europa" },
-    ],
+    shortcuts: inflationShortcuts,
   },
   {
     slug: "conversores",
