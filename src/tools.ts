@@ -151,7 +151,7 @@ export const tools: Tool[] = [
     ].map((s) => ({
       labelKey: `sal.shortcut.${s.key}`,
       href: s.href,
-      keywords: `${allLangs("tool.salary.name")} ${allLangs(`sal.shortcut.${s.key}`)} salário salario salary líquido neto net bruto gross clt inss irrf imposto de renda income tax 13º décimo terceiro férias fgts contracheque holerite payslip nómina remoto remote dólar dollar`,
+      keywords: `${allLangs("tool.salary.name")} ${allLangs(`sal.shortcut.${s.key}`)} salário salario salary líquido neto net bruto gross clt inss irrf imposto de renda income tax 13º décimo terceiro férias fgts contracheque holerite payslip nómina remoto remote dólar dollar custo empregador encargos employer cost costo empresa patronal simples nacional lucro presumido`,
       featured: true,
     })),
   },

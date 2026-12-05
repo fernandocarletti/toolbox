@@ -5,6 +5,7 @@ import Icon from "../components/Icon.astro";
 import ResultBar from "../components/ResultBar.astro";
 import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
 import "../i18n/salary";
+import { REGIMES } from "../lib/payroll";
 
 const { lang = "en" } = Astro.props as { lang?: Locale };
 setBuildLocale(lang);
@@ -78,6 +79,79 @@ const T = (key: string, params?: Record<string, string>) => ({
       <p class="muted small" {...T("sal.year.lede")}>{t("sal.year.lede")}</p>
       <div class="scroll"><table id="year"></table></div>
     </div>
+    <div class="card emp" id="emp">
+      <h2 {...T("sal.emp.title")}>{t("sal.emp.title")}</h2>
+      <p class="muted small" {...T("sal.emp.lede")}>{t("sal.emp.lede")}</p>
+      <div class="emp-form" id="emp-form">
+        <div class="field regime">
+          <label for="reg" {...T("sal.emp.regime")}>{t("sal.emp.regime")}</label>
+          <select id="reg">
+            {REGIMES.map((r) => <option value={r} {...T(`sal.emp.regime.${r}`)}>{t(`sal.emp.regime.${r}`)}</option>)}
+          </select>
+        </div>
+        <details class="section" id="emp-more">
+          <summary><span class="sec-title" {...T("sal.emp.more")}>{t("sal.emp.more")}</span><span class="sec-sum" id="more-sum"></span></summary>
+          <div class="more-grid">
+            <div class="field">
+              <label for="ip" {...T("sal.emp.inss")}>{t("sal.emp.inss")}</label>
+              <input id="ip" inputmode="decimal" autocomplete="off" class="num" />
+            </div>
+            <div class="field">
+              <label for="rat" {...T("sal.emp.rat")}>{t("sal.emp.rat")}</label>
+              <input id="rat" inputmode="decimal" autocomplete="off" class="num" />
+              <span class="hint" {...T("sal.emp.rat.hint")}>{t("sal.emp.rat.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="fap" {...T("sal.emp.fap")}>{t("sal.emp.fap")}</label>
+              <input id="fap" inputmode="decimal" autocomplete="off" class="num" />
+              <span class="hint" {...T("sal.emp.fap.hint")}>{t("sal.emp.fap.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="ot" {...T("sal.emp.others")}>{t("sal.emp.others")}</label>
+              <input id="ot" inputmode="decimal" autocomplete="off" class="num" />
+              <span class="hint" {...T("sal.emp.others.hint")}>{t("sal.emp.others.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="ben" {...T("sal.emp.benefits")}>{t("sal.emp.benefits")}</label>
+              <input id="ben" inputmode="decimal" autocomplete="off" class="num money" />
+              <span class="hint" {...T("sal.emp.benefits.hint")}>{t("sal.emp.benefits.hint")}</span>
+            </div>
+            <div class="field check-field">
+              <label class="check"><input type="checkbox" id="fine" /> <span {...T("sal.emp.fine")}>{t("sal.emp.fine")}</span></label>
+              <span class="hint" {...T("sal.emp.fine.hint")}>{t("sal.emp.fine.hint")}</span>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="emp-head">
+        <div class="emp-top">
+          <p class="emp-label" id="emp-label" {...T("sal.emp.total")}>{t("sal.emp.total")}</p>
+          <div class="tabs tabs-line per" role="tablist" aria-label={t("sal.emp.per")} data-t-attr="aria-label:sal.emp.per">
+            <button type="button" role="tab" data-per="month" aria-selected="false" {...T("sal.emp.per.month")}>{t("sal.emp.per.month")}</button>
+            <button type="button" role="tab" data-per="year" aria-selected="true" {...T("sal.emp.per.year")}>{t("sal.emp.per.year")}</button>
+          </div>
+        </div>
+        <p class="emp-value" id="emp-total">—</p>
+        <p class="muted" id="emp-monthly"></p>
+        <p class="emp-share" id="emp-share"></p>
+        <p class="inss-hint"><span class="sw pension" aria-hidden="true"></span><span {...T("sal.emp.inssHint")}>{t("sal.emp.inssHint")}</span></p>
+      </div>
+      <div class="sankey" id="sankey" role="img"></div>
+      <div class="bar-box">
+        <p class="bar-legend" id="bar-legend"></p>
+        <div class="bar" id="bar" aria-hidden="true"></div>
+      </div>
+      <!-- no computador o diagrama já mostra tudo: a tabela (centavos, copiar) fica recolhida;
+           no celular ela é a legenda da barra e abre sozinha -->
+      <details class="section table-box" id="emp-tbl">
+        <summary><span class="sec-title" {...T("sal.emp.showTable")}>{t("sal.emp.showTable")}</span></summary>
+        <div class="table-top">
+          <button type="button" id="emp-copy" class="btn btn-sm"><Icon name="copy" /> <span {...T("sal.emp.copy")}>{t("sal.emp.copy")}</span></button>
+        </div>
+        <div class="scroll"><table id="emp-table"></table></div>
+      </details>
+      <p class="muted small" id="emp-note"></p>
+    </div>
     <div class="card remote">
       <h2 {...T("sal.remote")}>{t("sal.remote")}</h2>
       <p class="muted small" {...T("sal.remote.lede")}>{t("sal.remote.lede")}</p>
@@ -101,7 +175,22 @@ const T = (key: string, params?: Record<string, string>) => ({
 
 <script>
   import rates from "../../data/rates.json";
-  import { annual, CURRENT, grossFor, monthly, type Monthly, type Options } from "../lib/payroll";
+  import {
+    annual,
+    CURRENT,
+    employerCost,
+    grossFor,
+    monthly,
+    regimeRates,
+    REGIMES,
+    type EmployerCost,
+    type EmployerRates,
+    type Monthly,
+    type Options,
+    type Regime,
+  } from "../lib/payroll";
+  import { layout, linkPath, spreadLabels } from "../lib/sankey";
+  import { formatTable, type TextTable } from "../lib/table-format";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
   import { onLocaleChange, t } from "../i18n";
@@ -124,6 +213,9 @@ const T = (key: string, params?: Record<string, string>) => ({
       usd: nf({ style: "currency", currency: "USD", maximumFractionDigits: 0 }), // "US$" em pt, "$" em en
       eur: nf({ style: "currency", currency: "EUR", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
       pct: nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      rate: nf({ maximumFractionDigits: 4 }),
+      times: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      int: nf({ maximumFractionDigits: 0 }),
       fx: nf({ minimumFractionDigits: 4, maximumFractionDigits: 4 }),
     };
   }
@@ -152,6 +244,20 @@ const T = (key: string, params?: Record<string, string>) => ({
     inp("a").value = n("a", 0) ? fmt.money.format(n("a", 0)) : "";
     inp("o").value = n("o", 0) ? fmt.money.format(n("o", 0)) : "";
     inp("vt").checked = q.get("vt") === "1";
+    regime = (REGIMES as string[]).includes(q.get("reg") ?? "") ? (q.get("reg") as Regime) : "general";
+    $<HTMLSelectElement>("reg").value = regime;
+    const def = regimeRates(regime);
+    setRates({
+      inss: q.has("ip") ? n("ip", 0) / 100 : def.inss,
+      rat: q.has("rat") ? n("rat", 0) / 100 : def.rat,
+      fap: n("fap", def.fap),
+      others: q.has("ot") ? n("ot", 0) / 100 : def.others,
+    });
+    inp("fine").checked = q.get("fine") === "1";
+    setPer(q.get("per") === "month" ? "month" : "year");
+    inp("ben").value = n("ben", 0) ? fmt.money.format(n("ben", 0)) : "";
+    // abre "Mais opções" quando o link traz algo diferente do regime
+    $<HTMLDetailsElement>("emp-more").open = ["ip", "rat", "fap", "ot", "fine", "ben"].some((k) => q.has(k));
   }
   function syncUrl(s: number, o: Options) {
     const p = new URLSearchParams();
@@ -161,6 +267,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     if (o.alimony) p.set("a", String(o.alimony));
     if (o.other) p.set("o", String(o.other));
     if (o.transport) p.set("vt", "1");
+    for (const [k, v] of Object.entries(empParams)) p.set(k, v);
     const qs = p.toString();
     history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
   }
@@ -211,6 +318,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     renderSlip(m, o);
     renderYear(y);
     renderRemote(y.gross + y.fgts, y.net);
+    renderEmployer(gross, o);
     syncUrl(s, o);
   }
 
@@ -261,6 +369,196 @@ const T = (key: string, params?: Record<string, string>) => ({
     });
   }
 
+  // ---------------------------------------------------------------- custo para a empresa
+  let regime: Regime = "general";
+  let empParams: Record<string, string> = {};
+  let empTable: TextTable | null = null;
+  let per: "month" | "year" = "year";
+  function setPer(p: "month" | "year") {
+    per = p;
+    for (const b of document.querySelectorAll<HTMLElement>("[data-per]")) b.setAttribute("aria-selected", String(b.dataset.per === p));
+  }
+  const RATE_IDS = { inss: "ip", rat: "rat", others: "ot" } as const;
+  function setRates(r: Pick<EmployerRates, "inss" | "rat" | "fap" | "others">) {
+    for (const [k, id] of Object.entries(RATE_IDS)) inp(id).value = fmt.rate.format(r[k as keyof typeof RATE_IDS] * 100);
+    inp("fap").value = fmt.rate.format(r.fap);
+  }
+  /** Lê as alíquotas; null (e marca o campo) se alguma for inválida. */
+  function readRates(): EmployerRates | null {
+    const v = (id: string, max: number) => {
+      const x = num(inp(id).value);
+      if (Number.isNaN(x) || x < 0 || x > max) {
+        inp(id).classList.add("invalid");
+        return NaN;
+      }
+      return x;
+    };
+    const inss = v("ip", 100) / 100;
+    const rat = v("rat", 100) / 100;
+    const fap = v("fap", 2);
+    const others = v("ot", 100) / 100;
+    if ([inss, rat, fap, others].some(Number.isNaN)) return null;
+    return { inss, rat, fap, others, inssOn13th: regimeRates(regime).inssOn13th };
+  }
+
+  // três grupos: o que fica com o empregado (cor da página), a Previdência (INSS: não é
+  // dinheiro dele como o FGTS, mas dá direito a benefícios; âmbar) e os impostos (cinza)
+  type GroupId = "employee" | "pension" | "taxes";
+  const GROUP_COLOR: Record<GroupId, string> = { employee: "var(--accent)", pension: "var(--warn)", taxes: "var(--muted)" };
+  const OPACITY = [1, 0.72, 0.5, 0.34];
+  const GROUPS: [GroupId, (c: EmployerCost) => [string, number][]][] = [
+    ["employee", (c) => [["net", c.employee.net], ["fgts", c.employee.fgts], ["benefits", c.employee.benefits], ["deductions", c.employee.deductions]]],
+    ["pension", (c) => [["inss", c.government.inss], ["employerInss", c.government.employerInss]]],
+    ["taxes", (c) => [["irrf", c.government.irrf], ["others", c.government.others]]],
+  ];
+  type Item = { id: string; key: string; value: number; color: string; opacity: number };
+  type Side = { id: GroupId; items: Item[] };
+
+  function renderEmployer(gross: number, o: Options) {
+    for (const id of ["ip", "rat", "fap", "ot", "ben"]) inp(id).classList.remove("invalid");
+    const rates = readRates();
+    const ben = num(inp("ben").value);
+    if (Number.isNaN(ben) || ben < 0) inp("ben").classList.add("invalid");
+    if (!rates || Number.isNaN(ben) || ben < 0) {
+      $("emp").classList.add("stale");
+      return;
+    }
+    $("emp").classList.remove("stale");
+    const fine = inp("fine").checked;
+    const c = employerCost(gross, o, rates, { fine, benefits: ben });
+
+    // link: só o que difere do padrão do regime
+    const def = regimeRates(regime);
+    const pct = (x: number) => String(Math.round(x * 1e6) / 1e4);
+    empParams = {};
+    if (regime !== "general") empParams.reg = regime;
+    if (Math.abs(rates.inss - def.inss) > 1e-9) empParams.ip = pct(rates.inss);
+    if (Math.abs(rates.rat - def.rat) > 1e-9) empParams.rat = pct(rates.rat);
+    if (Math.abs(rates.fap - def.fap) > 1e-9) empParams.fap = String(rates.fap);
+    if (Math.abs(rates.others - def.others) > 1e-9) empParams.ot = pct(rates.others);
+    if (fine) empParams.fine = "1";
+    if (ben) empParams.ben = String(ben);
+    if (per === "month") empParams.per = "month";
+
+    $("more-sum").textContent = t("sal.emp.moreSummary", {
+      inss: fmt.rate.format(rates.inss * 100),
+      rat: fmt.rate.format(rates.rat * 100),
+      fap: fmt.rate.format(rates.fap),
+      others: fmt.rate.format(rates.others * 100),
+    });
+    // por mês = custo do ano ÷ 12 (13º e férias espalhados pelos meses)
+    const k = per === "month" ? 1 / 12 : 1;
+    const times = fmt.times.format(c.total / 12 / gross);
+    $("emp-label").textContent = t(per === "month" ? "sal.emp.total.month" : "sal.emp.total");
+    $("emp-total").textContent = brl(c.total * k);
+    $("emp-monthly").textContent =
+      per === "month" ? t("sal.emp.yearly", { value: brl(c.total), times }) : t("sal.emp.monthly", { value: brl(c.total / 12), times });
+    const groups: Side[] = GROUPS.map(([id, items]) => ({
+      id,
+      items: items(c)
+        .filter(([, v]) => v > 0)
+        .map(([item, v], i) => ({ id: item, key: `sal.emp.n.${item}`, value: v * k, color: GROUP_COLOR[id], opacity: OPACITY[i] ?? 0.3 })),
+    }));
+    // os três grupos somam exatamente R$ 100 (maiores restos)
+    const parts = groups.map((g) => (g.items.reduce((a, i) => a + i.value, 0) / (c.total * k)) * 100);
+    const whole = parts.map(Math.floor);
+    const order = parts.map((v, i) => [v - whole[i], i]).sort((a, b) => b[0] - a[0]);
+    for (let i = 0; i < 100 - whole.reduce((a, b) => a + b, 0); i++) whole[order[i][1]]++;
+    $("emp-share").textContent = t("sal.emp.share", {
+      emp: String(whole[0]),
+      net: fmt.int.format((c.employee.net / c.total) * 100),
+      pension: String(whole[1]),
+      tax: String(whole[2]),
+    });
+    lastChart = [groups, c.total * k];
+    drawSankey(groups, c.total * k);
+    drawBar(groups, c.total * k);
+    drawTable(groups, c.total * k);
+    $("emp-note").textContent = `${t(`sal.emp.note.${regime}`)} ${t("sal.emp.note.common")}`;
+  }
+
+  let lastChart: [Side[], number] | null = null;
+  // o SVG usa a largura real do cartão, para o texto ficar no tamanho do resto da página
+  new ResizeObserver(() => lastChart && drawSankey(...lastChart)).observe($("sankey"));
+  function drawSankey(groups: Side[], total: number) {
+    const box = $("sankey");
+    if (!box.clientWidth) return;
+    const nLeaves = groups.reduce((n, g) => n + g.items.length, 0);
+    const W = Math.max(560, box.clientWidth), H = Math.max(340, nLeaves * 52), TOP = 30, LABELS = 210, NW = 12;
+    const L = layout(
+      groups.map((g) => ({ id: g.id, leaves: g.items.map((i) => ({ id: i.id, value: i.value })) })),
+      { width: W - LABELS, height: H, nodeWidth: NW, gap: 16, groupGap: 30 },
+    );
+    const item = new Map(groups.flatMap((g) => g.items).map((i) => [i.id, i]));
+    const color = (id: string) => (id in GROUP_COLOR ? GROUP_COLOR[id as GroupId] : (item.get(id)?.color ?? "var(--text)"));
+    const op = (id: string) => item.get(id)?.opacity ?? 1;
+    const y = (v: number) => v + TOP;
+    const sh = <L extends { y0a: number; y0b: number; y1a: number; y1b: number }>(l: L): L => ({ ...l, y0a: y(l.y0a), y0b: y(l.y0b), y1a: y(l.y1a), y1b: y(l.y1b) });
+    const pctOf = (v: number) => `${fmt.pct.format((v / total) * 100)}%`;
+    const links = L.links
+      .map((l) => `<path d="${linkPath(sh(l))}" fill="${color(l.to)}" fill-opacity="${(0.22 * op(l.to)).toFixed(3)}"/>`)
+      .join("");
+    const rect = (r: { x: number; y: number; w: number; h: number; id: string }) =>
+      `<rect x="${r.x}" y="${y(r.y).toFixed(2)}" width="${r.w}" height="${Math.max(1, r.h).toFixed(2)}" rx="2" fill="${color(r.id)}" fill-opacity="${op(r.id)}"/>`;
+    const nodes = [L.root, ...L.groups, ...L.leaves].map(rect).join("");
+    const top = (r: { x: number; y: number; w: number }, label: string, anchor: string) =>
+      `<text class="glabel" x="${anchor === "start" ? r.x : r.x + r.w / 2}" y="${y(r.y) - 9}" text-anchor="${anchor}">${esc(label)}</text>`;
+    const heads =
+      top(L.root, `${t("sal.emp.n.total")} · ${fmt.brl0.format(total)}`, "start") +
+      L.groups.map((g) => top(g, `${t(`sal.emp.n.${g.id}`)} · ${pctOf(g.value)}`, "middle")).join("");
+    const ys = spreadLabels(L.leaves.map((l) => y(l.y + l.h / 2)), 38, TOP + 10, TOP + H - 14);
+    const labels = L.leaves
+      .map((l, i) => {
+        // rótulo afastado da barra (barras finas juntas): linha guia da barra até ele
+        const x = l.x + NW + 22;
+        const cy = y(l.y + l.h / 2);
+        const lead = `<path class="lead" d="M${l.x + NW + 2},${cy.toFixed(1)} L${l.x + NW + 10},${cy.toFixed(1)} L${l.x + NW + 18},${(ys[i] - 1).toFixed(1)}"/>`;
+        return `${lead}<text class="llabel" x="${x}" y="${ys[i] - 3}">${esc(t(item.get(l.id)!.key))}</text><text class="lvalue" x="${x}" y="${ys[i] + 12}">${esc(fmt.brl0.format(l.value))} · ${esc(pctOf(l.value))}</text>`;
+      })
+      .join("");
+    box.setAttribute("aria-label", t("sal.emp.chart"));
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H + TOP + 6}" width="${W}" height="${H + TOP + 6}" xmlns="http://www.w3.org/2000/svg">${links}${nodes}${heads}${labels}</svg>`;
+  }
+
+  function drawBar(groups: Side[], total: number) {
+    // fatias de cada grupo juntas, com um respiro entre grupos; acima, o nome e a parte de cada um
+    $("bar").innerHTML = groups
+      .map(
+        (g) =>
+          `<span class="seg" style="flex-grow:${(g.items.reduce((a, i) => a + i.value, 0) / total).toFixed(5)}">` +
+          g.items.map((i) => `<span style="flex-grow:${i.value.toFixed(2)};background:${i.color};opacity:${i.opacity}"></span>`).join("") +
+          "</span>",
+      )
+      .join("");
+    $("bar-legend").innerHTML = groups
+      .map((g) => {
+        const v = g.items.reduce((a, i) => a + i.value, 0);
+        return `<span><span class="sw" style="background:${GROUP_COLOR[g.id]}"></span>${esc(t(`sal.emp.n.${g.id}`))} <strong>${esc(fmt.int.format((v / total) * 100))}%</strong></span>`;
+      })
+      .join("");
+  }
+
+  function drawTable(groups: Side[], total: number) {
+    const pctOf = (v: number) => `${fmt.pct.format((v / total) * 100)}%`;
+    const head = [t("sal.emp.col.item"), t(per === "month" ? "sal.emp.col.month" : "sal.emp.col.year"), t("sal.emp.col.share")];
+    const rows: string[][] = [];
+    let html = `<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>`;
+    for (const g of groups) {
+      const sum = g.items.reduce((a, i) => a + i.value, 0);
+      const name = t(`sal.emp.n.${g.id}`);
+      rows.push([name, brl(sum), pctOf(sum)]);
+      html += `<tr class="group"><td>${esc(name)}</td><td>${esc(brl(sum))}</td><td>${esc(pctOf(sum))}</td></tr>`;
+      for (const i of g.items) {
+        rows.push([`  ${t(i.key)}`, brl(i.value), pctOf(i.value)]);
+        html += `<tr><td><span class="sw" style="background:${i.color};opacity:${i.opacity}"></span>${esc(t(i.key))}</td><td>${esc(brl(i.value))}</td><td>${esc(pctOf(i.value))}</td></tr>`;
+      }
+    }
+    rows.push([t("sal.emp.n.total"), brl(total), "100%"]);
+    html += `<tr class="total"><td>${esc(t("sal.emp.n.total"))}</td><td>${esc(brl(total))}</td><td>100%</td></tr></tbody>`;
+    $("emp-table").innerHTML = html;
+    empTable = { head, rows, align: ["left", "right", "right"] };
+  }
+
   // ---------------------------------------------------------------- eventos
   $("form").addEventListener("input", render);
   $("form").addEventListener("change", render);
@@ -282,11 +580,33 @@ const T = (key: string, params?: Record<string, string>) => ({
     if (!Number.isNaN(x)) el.value = fmt.money.format(x);
   });
   $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  $("emp-form").addEventListener("input", render);
+  $("emp-form").addEventListener("change", (e) => {
+    if ((e.target as HTMLElement).id === "reg") {
+      // trocar o regime volta as alíquotas ao padrão dele
+      regime = $<HTMLSelectElement>("reg").value as Regime;
+      setRates(regimeRates(regime));
+    }
+    render();
+  });
+  $("emp-form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.id === "ben" && el.value.trim() && !Number.isNaN(num(el.value))) el.value = fmt.money.format(num(el.value));
+  });
+  for (const b of document.querySelectorAll<HTMLElement>("[data-per]"))
+    b.addEventListener("click", () => {
+      setPer(b.dataset.per as "month" | "year");
+      render();
+    });
+  $<HTMLDetailsElement>("emp-tbl").open = !matchMedia("(min-width: 700px)").matches;
+  $("emp-copy").addEventListener("click", () => {
+    if (empTable) void copyText(formatTable(empTable, "tsv"));
+  });
   onLocaleChange(() => {
-    const vals = Object.fromEntries(["s", "a", "o"].map((id) => [id, inp(id).value.trim() ? num(inp(id).value) : NaN]));
+    const vals = Object.fromEntries(["s", "a", "o", "ben", "ip", "rat", "fap", "ot"].map((id) => [id, inp(id).value.trim() ? num(inp(id).value) : NaN]));
     fmt = makeFormats();
     sep = decimalSep();
-    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = fmt.money.format(x);
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = (["s", "a", "o", "ben"].includes(id) ? fmt.money : fmt.rate).format(x);
     setMode(mode);
     render();
   });
@@ -338,6 +658,56 @@ const T = (key: string, params?: Record<string, string>) => ({
   #year :global(tr.total td) { font-weight: 650; }
   #year :global(tr.fgts td) { color: var(--muted); }
 
+  .emp { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .emp.stale { opacity: 0.45; }
+  .emp h2, .emp p { margin: 0; }
+  .emp h2 { font-size: 1.0625rem; }
+  .emp-form { display: grid; gap: 14px; }
+  .regime { max-width: 420px; }
+  .section { border-top: 1px solid var(--border); padding-top: 12px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 600; font-size: 0.9375rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); min-width: 0; }
+  .section[open] .sec-sum { display: none; }
+  .more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+  .emp-head { padding-top: 4px; }
+  .emp-label { font-size: 0.8125rem; color: var(--muted); }
+  .emp-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .per { margin: 0; }
+  .emp-value { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .emp .emp-share { margin-top: 6px; font-size: 1rem; color: var(--accent-text); font-weight: 550; }
+  .sankey :global(svg) { display: block; width: 100%; height: auto; overflow: visible; }
+  .sankey :global(text) { font-size: 13px; fill: var(--text); font-family: inherit; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .sankey :global(.glabel) { font-weight: 600; }
+  .sankey :global(.lead) { fill: none; stroke: var(--faint); stroke-width: 1; }
+  .sankey :global(.lvalue) { fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .inss-hint { margin-top: 6px !important; font-size: 0.8125rem; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .sw.pension { background: var(--warn); }
+  .bar-box { display: none; gap: 8px; }
+  .bar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.875rem; }
+  .bar-legend :global(span) { display: inline-flex; align-items: center; gap: 6px; }
+  .bar-legend :global(.sw) { width: 10px; height: 10px; border-radius: 3px; }
+  .bar { display: flex; height: 20px; gap: 4px; }
+  .bar :global(.seg) { display: flex; gap: 1px; border-radius: 5px; overflow: hidden; min-width: 4px; }
+  .bar :global(.seg span) { min-width: 2px; }
+  @media (max-width: 699px) {
+    .sankey { display: none; }
+    .bar-box { display: grid; }
+  }
+  .table-box { padding-top: 12px; }
+  .table-top { display: flex; justify-content: flex-end; margin: 10px 0 -8px; }
+  #emp-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  #emp-table :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  #emp-table :global(td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  #emp-table :global(th:first-child), #emp-table :global(td:first-child) { text-align: left; white-space: normal; }
+  #emp-table :global(tr.group td) { font-weight: 600; padding-top: 10px; }
+  #emp-table :global(tr:not(.group):not(.total) td:first-child) { padding-left: 14px; }
+  #emp-table :global(tr.total td) { font-weight: 650; border-top: 2px solid var(--border-strong); }
+  #emp-table :global(.sw) { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
   .remote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; margin: 0 0 10px; }
   .remote-grid :global(dt) { font-size: 0.8125rem; color: var(--muted); }
   .remote-grid :global(dd) { margin: 2px 0 0; display: grid; }

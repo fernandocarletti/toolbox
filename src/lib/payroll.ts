@@ -174,3 +174,122 @@ export function grossFor(net: number, o: Options = {}, t: Tables = CURRENT): num
   }
   return r2(hi);
 }
+
+// ------------------------------------------------------------------ custo para o empregador
+//
+// Encargos sobre a folha (por ano, sobre 12 salários + 1/3 de férias + 13º):
+// - INSS patronal: Lei 8.212/1991 art. 22 I (20%). Simples Nacional (LC 123/2006 art. 13 VI):
+//   já está no DAS, exceto nas atividades do Anexo IV (art. 18 §5º-C), que pagam à parte.
+//   Setores da desoneração (CPRB, Lei 12.546/2011 arts. 7º e 8º): reoneração gradual da Lei
+//   14.973/2024 (art. 9º-A da Lei 12.546): 25% da alíquota em 2025, 50% em 2026, 75% em 2027,
+//   sem incidência sobre o 13º nesses anos; a CPRB sobre a receita fica de fora (não depende do
+//   salário de uma pessoa).
+// - RAT/GILRAT: art. 22 II (1%, 2% ou 3% conforme o risco) × FAP (0,5 a 2,0; Decreto
+//   3.048/1999 arts. 202 e 202-A). No Simples (fora o Anexo IV), dentro do DAS.
+// - Terceiros (salário-educação, INCRA, Sistema S, SEBRAE): 5,8% no FPAS 515 e 507 (IN RFB
+//   2.110/2022, anexo III). O Simples, inclusive o Anexo IV, é dispensado (LC 123 art. 13 §3º).
+// - FGTS: 8% de tudo, 13º incluído (Lei 8.036/1990 art. 15); multa de 40% dos depósitos na
+//   demissão sem justa causa (art. 18 §1º), opcional como provisão.
+// Todas as alíquotas vêm preenchidas pelo regime, mas a página deixa editar: há casos que a
+// conta não cobre (FPAS diferente, FAP da empresa, mudanças por lei complementar).
+
+export type Regime = "general" | "simples" | "simples-iv" | "phase-in";
+export const REGIMES: Regime[] = ["general", "simples", "simples-iv", "phase-in"];
+
+export interface EmployerTables {
+  year: number;
+  /** INSS patronal no regime geral. */
+  inss: number;
+  /** Fração da alíquota cheia paga pelos setores em reoneração (0,5 em 2026 → 10%). */
+  phaseIn: number;
+  /** Terceiros, FPAS 515/507. */
+  others: number;
+  fgts: number;
+  fgtsFine: number;
+}
+
+export const EMPLOYER: EmployerTables[] = [{ year: 2026, inss: 0.2, phaseIn: 0.5, others: 0.058, fgts: 0.08, fgtsFine: 0.4 }];
+export const EMPLOYER_CURRENT = EMPLOYER[EMPLOYER.length - 1];
+
+export interface EmployerRates {
+  /** INSS patronal (fração). */
+  inss: number;
+  /** INSS patronal também sobre o 13º (não, na reoneração 2025–2027). */
+  inssOn13th: boolean;
+  /** RAT (1%, 2% ou 3%), antes do FAP. */
+  rat: number;
+  fap: number;
+  others: number;
+}
+
+/** Alíquotas típicas de cada regime; RAT 2% e FAP 1,0 quando o regime paga RAT. */
+export function regimeRates(regime: Regime, e: EmployerTables = EMPLOYER_CURRENT): EmployerRates {
+  switch (regime) {
+    case "general":
+      return { inss: e.inss, inssOn13th: true, rat: 0.02, fap: 1, others: e.others };
+    case "simples":
+      return { inss: 0, inssOn13th: true, rat: 0, fap: 1, others: 0 };
+    case "simples-iv":
+      return { inss: e.inss, inssOn13th: true, rat: 0.02, fap: 1, others: 0 };
+    case "phase-in":
+      return { inss: r4(e.inss * e.phaseIn), inssOn13th: false, rat: 0.02, fap: 1, others: e.others };
+  }
+}
+const r4 = (x: number) => Math.round(x * 1e6) / 1e6;
+
+export interface EmployerExtras {
+  /** Provisão da multa de 40% do FGTS. */
+  fine?: boolean;
+  /** Benefícios pagos pela empresa, por mês (vale-refeição, plano de saúde…). */
+  benefits?: number;
+}
+
+export interface EmployerCost {
+  /** Folha do ano: 12 salários + 1/3 de férias + 13º. */
+  wages: number;
+  employerInss: number;
+  /** RAT × FAP. */
+  rat: number;
+  others: number;
+  fgts: number;
+  fine: number;
+  benefits: number;
+  total: number;
+  /** Para onde vai cada real: empregado e governo. A soma das partes é `total`. */
+  employee: { net: number; fgts: number; benefits: number; deductions: number };
+  government: { inss: number; irrf: number; employerInss: number; others: number };
+}
+
+/** Custo anual para a empresa e quem fica com cada parte. */
+export function employerCost(
+  gross: number,
+  o: Options = {},
+  rates: EmployerRates = regimeRates("general"),
+  x: EmployerExtras = {},
+  t: Tables = CURRENT,
+  e: EmployerTables = EMPLOYER_CURRENT,
+): EmployerCost {
+  const y = annual(gross, o, t);
+  const wages = y.gross;
+  const employerInss = r2(rates.inss * (rates.inssOn13th ? wages : wages - y.thirteenth.gross));
+  const rat = r2(rates.rat * rates.fap * wages);
+  const others = r2(rates.others * wages);
+  const fgts = y.fgts;
+  const fine = x.fine ? r2(e.fgtsFine * fgts) : 0;
+  const benefits = r2(12 * (x.benefits ?? 0));
+  const total = r2(wages + employerInss + rat + others + fgts + fine + benefits);
+  // o que sai do bruto e não é INSS nem IRRF: vale-transporte, pensão, outros descontos
+  const deductions = r2(wages - y.net - y.inss - y.irrf);
+  return {
+    wages,
+    employerInss,
+    rat,
+    others,
+    fgts,
+    fine,
+    benefits,
+    total,
+    employee: { net: y.net, fgts: r2(fgts + fine), benefits, deductions },
+    government: { inss: y.inss, irrf: y.irrf, employerInss: r2(employerInss + rat), others },
+  };
+}

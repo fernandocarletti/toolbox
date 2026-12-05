@@ -175,8 +175,8 @@ h3 { font-size: 1rem; font-weight: 600; margin: 0 0 8px; }
 /* largura de leitura por padrão; ferramentas de "bancada" (conversores, fusos) usam .wide */
 .wrap { width: 100%; max-width: var(--page-max, 860px); margin: 0 auto; padding: 0 16px; }
 html.wide { --page-max: 1320px; }
-@media (min-width: 1100px) { html.wide .wrap { padding: 0 28px; } }
-main.wrap { flex: 1; padding-top: 28px; padding-bottom: 72px; }
+@media (min-width: 1100px) { html.wide .wrap { padding-inline: 28px; } }
+main.wrap { flex: 1; padding-top: 28px; padding-bottom: 40px; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;

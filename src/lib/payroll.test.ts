@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { annual, grossFor, inss, irrfReduction, irrfTable, monthly } from "./payroll";
+import { annual, employerCost, grossFor, inss, irrfReduction, irrfTable, monthly, regimeRates, type EmployerCost } from "./payroll";
 
 describe("INSS 2026 (Portaria Interministerial MPS/MF nº 13/2026)", () => {
   it("faixas progressivas", () => {
@@ -65,5 +65,48 @@ describe("descontos e ano", () => {
   it("líquido → bruto é o inverso", () => {
     const g = grossFor(4973.39);
     expect(Math.abs(g - 6000)).toBeLessThan(0.02);
+  });
+});
+
+describe("custo para o empregador (R$ 8.000, ano típico)", () => {
+  // folha = 11 × 8.000 + 10.666,67 (férias + 1/3) + 8.000 (13º) = 106.666,67
+  const sum = (c: EmployerCost) =>
+    Math.round(
+      (Object.values(c.employee).reduce((a, b) => a + b, 0) + Object.values(c.government).reduce((a, b) => a + b, 0)) * 100,
+    ) / 100;
+  it("Lucro Presumido/Real: 20% + RAT 2% + terceiros 5,8% + FGTS 8%", () => {
+    const c = employerCost(8000);
+    expect(c.wages).toBe(106666.67);
+    expect(c.employerInss).toBe(21333.33);
+    expect(c.rat).toBe(2133.33);
+    expect(c.others).toBe(6186.67);
+    expect(c.fgts).toBe(8533.33);
+    expect(c.total).toBe(144853.33);
+    expect(sum(c)).toBe(c.total);
+  });
+  it("Simples (anexos I–III e V): só FGTS além da folha", () => {
+    const c = employerCost(8000, {}, regimeRates("simples"));
+    expect(c.total).toBe(115200);
+    expect(sum(c)).toBe(c.total);
+  });
+  it("Simples Anexo IV: 20% + RAT à parte, sem terceiros (LC 123 art. 13 §3º)", () => {
+    const c = employerCost(8000, {}, regimeRates("simples-iv"));
+    expect(c.others).toBe(0);
+    expect(c.total).toBe(138666.66);
+  });
+  it("reoneração 2026: 10% da folha, sem o 13º (Lei 14.973/2024)", () => {
+    const r = regimeRates("phase-in");
+    expect(r.inss).toBe(0.1);
+    const c = employerCost(8000, {}, r);
+    expect(c.employerInss).toBe(9866.67); // 10% de 98.666,67
+  });
+  it("FAP multiplica o RAT; multa de 40% e benefícios entram no custo e vão para o empregado", () => {
+    const c = employerCost(8000, { transport: true }, { ...regimeRates("general"), rat: 0.03, fap: 1.5 }, { fine: true, benefits: 1000 });
+    expect(c.rat).toBe(4800); // 4,5% de 106.666,67
+    expect(c.fine).toBe(3413.33);
+    expect(c.employee.fgts).toBe(11946.66);
+    expect(c.benefits).toBe(12000);
+    expect(c.employee.deductions).toBe(5280); // VT: 6% de 8.000 × 11 meses
+    expect(sum(c)).toBe(c.total);
   });
 });
