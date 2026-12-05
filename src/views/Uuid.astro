@@ -1,0 +1,327 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import Picker from "../components/Picker.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import { VERSIONS } from "../lib/uuid/uuid";
+import "../i18n/uuid";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const groupOf: Record<string, string> = { "4": "rec", "7": "rec", "1": "time", "6": "time", "3": "name", "5": "name", "8": "special", nil: "special", max: "special" };
+const versionName = (v: string) => (v === "nil" || v === "max" ? `${v[0].toUpperCase()}${v.slice(1)} UUID` : `UUID v${v}`);
+---
+
+<Base titleKey="uuid.title" descriptionKey="uuid.description" category="dev" wide>
+  <ToolHeader icon="id" titleKey="uuid.title" summaryKey="uuid.summary" />
+
+  <div class="layout">
+    <section class="card gen">
+      <div class="field">
+        <span class="label" id="v-label" {...T("uuid.version")}>{t("uuid.version")}</span>
+        <Picker
+          id="version"
+          labelId="v-label"
+          value="4"
+          options={VERSIONS.map((v) => ({
+            value: v,
+            name: versionName(v),
+            description: t(`uuid.v.${v}.short`),
+            descriptionKey: `uuid.v.${v}.short`,
+            group: t(`uuid.g.${groupOf[v]}`),
+            groupKey: `uuid.g.${groupOf[v]}`,
+          }))}
+        />
+        <span class="hint" id="v-desc"></span>
+      </div>
+
+      <div class="grid2" id="name-box" hidden>
+        <div class="field">
+          <label for="ns" {...T("uuid.namespace")}>{t("uuid.namespace")}</label>
+          <select id="ns">
+            <option value="dns">DNS</option>
+            <option value="url">URL</option>
+            <option value="oid">OID</option>
+            <option value="x500">X.500</option>
+            <option value="custom" {...T("uuid.ns.custom")}>{t("uuid.ns.custom")}</option>
+          </select>
+          <input id="ns-custom" class="num" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false" hidden />
+        </div>
+        <div class="field">
+          <label for="name" {...T("uuid.name")}>{t("uuid.name")}</label>
+          <input id="name" autocomplete="off" spellcheck="false" placeholder="example.com" />
+          <span class="hint" {...T("uuid.name.hint")}>{t("uuid.name.hint")}</span>
+        </div>
+      </div>
+
+      <div class="row" id="count-row">
+        <div class="field count">
+          <label for="count" {...T("uuid.count")}>{t("uuid.count")}</label>
+          <input id="count" inputmode="numeric" autocomplete="off" class="num" value="5" />
+        </div>
+        <fieldset class="fmt">
+          <legend class="label" {...T("uuid.format")}>{t("uuid.format")}</legend>
+          <label class="check"><input type="checkbox" id="f-upper" /> <span {...T("uuid.f.upper")}>{t("uuid.f.upper")}</span></label>
+          <label class="check"><input type="checkbox" id="f-nohyph" /> <span {...T("uuid.f.nohyph")}>{t("uuid.f.nohyph")}</span></label>
+          <label class="check"><input type="checkbox" id="f-braces" /> <span {...T("uuid.f.braces")}>{t("uuid.f.braces")}</span></label>
+          <label class="check"><input type="checkbox" id="f-urn" /> <span>urn:uuid:</span></label>
+        </fieldset>
+      </div>
+
+      <div class="out-head">
+        <button type="button" id="regen" class="btn btn-primary"><Icon name="refresh" /> <span {...T("uuid.regen")}>{t("uuid.regen")}</span></button>
+        <button type="button" id="copy-all" class="btn"><Icon name="copy" /> <span {...T("uuid.copyAll")}>{t("uuid.copyAll")}</span></button>
+      </div>
+      <ol id="out" class="out"></ol>
+    </section>
+
+    <section class="card inspect">
+      <h2 {...T("uuid.inspect")}>{t("uuid.inspect")}</h2>
+      <div class="field">
+        <label for="in" class="sr-only" {...T("uuid.inspect")}>{t("uuid.inspect")}</label>
+        <input id="in" class="num" autocomplete="off" spellcheck="false" placeholder={t("uuid.inspect.placeholder")} data-t-attr="placeholder:uuid.inspect.placeholder" />
+      </div>
+      <p id="in-error" class="note note-error" hidden></p>
+      <p id="in-default" class="hint default-note" hidden></p>
+      <dl id="facts" class="facts"></dl>
+    </section>
+  </div>
+
+  <section class="compare">
+    <h2 {...T("uuid.compare")}>{t("uuid.compare")}</h2>
+    <div class="card scroll">
+      <table>
+        <thead>
+          <tr>
+            <th {...T("uuid.col.version")}>{t("uuid.col.version")}</th>
+            <th {...T("uuid.col.inside")}>{t("uuid.col.inside")}</th>
+            <th {...T("uuid.col.sortable")}>{t("uuid.col.sortable")}</th>
+            <th {...T("uuid.col.use")}>{t("uuid.col.use")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            VERSIONS.map((v) => (
+              <tr>
+                <td><button type="button" class="linkish" data-pick={v}>{versionName(v)}</button></td>
+                <td {...T(`uuid.v.${v}.inside`)}>{t(`uuid.v.${v}.inside`)}</td>
+                <td {...T(`uuid.v.${v}.sort`)}>{t(`uuid.v.${v}.sort`)}</td>
+                <td {...T(`uuid.v.${v}.use`)}>{t(`uuid.v.${v}.use`)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <details class="card about">
+      <summary><Icon name="info-circle" size={18} /> <span {...T("uuid.about.title")}>{t("uuid.about.title")}</span></summary>
+      <ul data-list="uuid.about.items">
+        {tList("uuid.about.items", getLocale()).map((x) => <li>{x}</li>)}
+      </ul>
+    </details>
+  </section>
+</Base>
+
+<script>
+  import { format, generate, inspect, NAMESPACES, parse, type Format, type Version } from "../lib/uuid/uuid";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { onLocaleChange, t, tList, tag } from "../i18n";
+  import "../i18n/uuid";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const picker = $<HTMLElement & { value: string }>("version");
+  const countIn = $<HTMLInputElement>("count");
+  const nsSel = $<HTMLSelectElement>("ns");
+  const nsCustom = $<HTMLInputElement>("ns-custom");
+  const nameIn = $<HTMLInputElement>("name");
+  const inIn = $<HTMLInputElement>("in");
+  const fmtIds = ["f-upper", "f-nohyph", "f-braces", "f-urn"];
+  let list: Uint8Array[] = [];
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+
+  const version = () => picker.value as Version;
+  const fmt = (): Format => ({
+    upper: $<HTMLInputElement>("f-upper").checked,
+    hyphens: !$<HTMLInputElement>("f-nohyph").checked,
+    braces: $<HTMLInputElement>("f-braces").checked,
+    urn: $<HTMLInputElement>("f-urn").checked,
+  });
+  const single = (v: Version) => v === "3" || v === "5" || v === "nil" || v === "max";
+
+  function namespace(): Uint8Array | null {
+    if (nsSel.value === "custom") return parse(nsCustom.value);
+    return parse(NAMESPACES[nsSel.value as keyof typeof NAMESPACES]);
+  }
+
+  /** Gera de novo (aleatório/tempo) ou recalcula (nome). */
+  function regenerate() {
+    const v = version();
+    $("name-box").hidden = v !== "3" && v !== "5";
+    nsCustom.hidden = nsSel.value !== "custom";
+    $("count-row").querySelector<HTMLElement>(".count")!.hidden = single(v);
+    $<HTMLButtonElement>("regen").hidden = single(v);
+    const count = Math.max(1, Math.min(1000, Number(countIn.value) || 1));
+    const ns = namespace();
+    nsCustom.classList.toggle("invalid", nsSel.value === "custom" && !ns);
+    list = ns || (v !== "3" && v !== "5") ? generate({ version: v, count, namespace: ns ?? undefined, name: nameIn.value }) : [];
+    render();
+  }
+
+  function render() {
+    const f = fmt();
+    $("out").innerHTML = list
+      .map((u, i) => `<li><code>${esc(format(u, f))}</code><button type="button" class="btn btn-sm btn-ghost btn-icon" data-i="${i}" aria-label="${esc(t("btn.copy"))}">${icons.copy}</button></li>`)
+      .join("");
+    $("v-desc").textContent = t(`uuid.v.${version()}.use`);
+    // o primeiro gerado aparece no leitor se ele estiver vazio, dito com todas as letras
+    if (!inIn.value.trim()) inspectInput();
+    syncUrl();
+  }
+
+  function showFacts(u: Uint8Array) {
+    const i = inspect(u);
+    const row = (k: string, v: string) => `<div><dt>${esc(t(k))}</dt><dd>${esc(v)}</dd></div>`;
+    const rows = [
+      row("uuid.i.version", i.nil ? "Nil" : i.max ? "Max" : String(i.version)),
+      row("uuid.i.variant", t(`uuid.variant.${i.variant}`)),
+    ];
+    if (i.timeMs !== undefined) {
+      const d = new Date(i.timeMs);
+      rows.push(row("uuid.i.time", `${new Intl.DateTimeFormat(tag(), { dateStyle: "full", timeStyle: "medium" }).format(d)}`));
+      rows.push(row("uuid.i.utc", d.toISOString()));
+    }
+    if (i.clockSeq !== undefined) rows.push(row("uuid.i.clockSeq", String(i.clockSeq)));
+    if (i.node) rows.push(row("uuid.i.node", `${i.node} (${t(i.nodeRandom ? "uuid.i.nodeRandom" : "uuid.i.nodeMac")})`));
+    if (i.variant === "rfc" && !i.nil && !i.max && (i.version === 3 || i.version === 5)) rows.push(row("uuid.i.note", t("uuid.i.nameBased")));
+    if (i.variant === "rfc" && i.version === 4) rows.push(row("uuid.i.note", t("uuid.i.random")));
+    $("facts").innerHTML = rows.join("");
+  }
+
+  function inspectInput() {
+    const text = inIn.value.trim();
+    const err = $("in-error");
+    const note = $("in-default");
+    note.hidden = !!text || !list[0];
+    note.textContent = t("uuid.inspect.default");
+    if (!text) {
+      err.hidden = true;
+      inIn.classList.remove("invalid");
+      if (list[0]) showFacts(list[0]);
+      else $("facts").innerHTML = "";
+      return;
+    }
+    const u = parse(text);
+    err.hidden = !!u;
+    err.textContent = t("uuid.inspect.invalid");
+    inIn.classList.toggle("invalid", !u);
+    if (u) showFacts(u);
+    else $("facts").innerHTML = "";
+  }
+
+  // URL: só a versão, a quantidade, o formato e o namespace (o nome digitado não vai para o link)
+  function syncUrl() {
+    const p = new URLSearchParams();
+    if (version() !== "4") p.set("v", version());
+    if (countIn.value !== "5" && !single(version())) p.set("n", countIn.value);
+    if ((version() === "3" || version() === "5") && nsSel.value !== "dns" && nsSel.value !== "custom") p.set("ns", nsSel.value);
+    const f = fmt();
+    if (f.upper) p.set("upper", "1");
+    if (!f.hyphens) p.set("nohyphens", "1");
+    if (f.braces) p.set("braces", "1");
+    if (f.urn) p.set("urn", "1");
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- eventos
+  picker.addEventListener("change", regenerate);
+  countIn.addEventListener("input", regenerate);
+  nsSel.addEventListener("change", regenerate);
+  nsCustom.addEventListener("input", regenerate);
+  nameIn.addEventListener("input", regenerate);
+  for (const id of fmtIds) $(id).addEventListener("change", render);
+  $("regen").addEventListener("click", regenerate);
+  $("copy-all").addEventListener("click", () => void copyText(list.map((u) => format(u, fmt())).join("\n")));
+  $("out").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
+    if (b) void copyText(format(list[Number(b.dataset.i)], fmt()));
+  });
+  inIn.addEventListener("input", inspectInput);
+  document.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) =>
+    b.addEventListener("click", () => {
+      picker.value = b.dataset.pick!;
+      regenerate();
+      $("version").scrollIntoView({ behavior: "smooth", block: "center" });
+    }),
+  );
+  onLocaleChange(() => {
+    picker.value = version();
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    render();
+    inspectInput();
+  });
+
+  const q = new URLSearchParams(location.search);
+  if (q.get("v")) picker.value = q.get("v")!;
+  if (q.get("n")) countIn.value = q.get("n")!;
+  if (q.get("ns") && q.get("ns")! in NAMESPACES) nsSel.value = q.get("ns")!;
+  $<HTMLInputElement>("f-upper").checked = q.get("upper") === "1";
+  $<HTMLInputElement>("f-nohyph").checked = q.get("nohyphens") === "1";
+  $<HTMLInputElement>("f-braces").checked = q.get("braces") === "1";
+  $<HTMLInputElement>("f-urn").checked = q.get("urn") === "1";
+  regenerate();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+  .gen, .inspect { display: grid; gap: 16px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  #ns-custom { margin-top: 8px; }
+  .row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .count { width: 120px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .fmt { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  .fmt legend { width: 100%; margin-bottom: 6px; }
+  .check { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+  .out-head { display: flex; gap: 8px; flex-wrap: wrap; }
+  .out { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); max-height: 420px; overflow: auto; }
+  .out :global(li) { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-top: 1px solid var(--border); }
+  .out :global(li:first-child) { border-top: 0; }
+  .out :global(code) { font-family: var(--mono); font-size: 0.9375rem; white-space: nowrap; overflow-x: auto; min-width: 0; }
+  /* 375 px: os 36 caracteres a 12 px ocupam ~259 px; com o respiro da linha reduzido, cabem */
+  @media (max-width: 560px) {
+    .out :global(code) { font-size: 0.75rem; }
+    .out :global(li) { padding: 2px 0 2px 8px; gap: 2px; }
+  }
+  .default-note { margin: -8px 0 0; }
+  .gen p { margin: 0; }
+  .inspect h2 { margin: 0; font-size: 1.0625rem; }
+  .facts { margin: 0; display: grid; gap: 10px; }
+  .facts :global(dt) { font-size: 0.8125rem; color: var(--muted); }
+  .facts :global(dd) { margin: 2px 0 0; font-size: 0.9375rem; word-break: break-word; }
+  .note { margin: 0; }
+
+  .compare { margin-top: 28px; display: grid; gap: 12px; }
+  .compare h2 { margin: 0; }
+  .scroll { overflow-x: auto; padding: 6px 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; min-width: 640px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 10px 8px; }
+  td { padding: 10px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+  td:first-child { white-space: nowrap; }
+  .linkish { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>
