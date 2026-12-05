@@ -36,6 +36,7 @@ export function pagePaths(): string[] {
   return [
     "/",
     "/inflation/",
+    "/mortgage/",
     ...converters.map((c) => `/converters/${c.slug}/`),
     ...dateTools.map((d) => `/date-time/${d.slug}/`),
   ];

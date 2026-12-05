@@ -8,6 +8,7 @@ import "./i18n/converters";
 import "./i18n/datetime";
 import "./i18n/indices";
 import "./i18n/inflation";
+import "./i18n/mortgage";
 import { converters } from "./lib/converters/registry";
 import { dateTools } from "./lib/datetime/tools";
 import { currencyInfo, indices } from "./lib/indices";
@@ -94,6 +95,17 @@ const dateKeywords: Record<string, string> = {
 
 export const tools: Tool[] = [
   { slug: "inflation", category: "fin", icon: "trending-up", shortcuts: inflationShortcuts },
+  {
+    slug: "mortgage",
+    category: "fin",
+    icon: "home-dollar",
+    shortcuts: (["sac", "price"] as const).map((s) => ({
+      labelKey: `mtg.shortcut.${s}`,
+      href: s === "sac" ? "/mortgage/" : "/mortgage/?s=price",
+      keywords: `${allLangs("tool.mortgage.name")} ${allLangs(`mtg.shortcut.${s}`)} ${allLangs(`mtg.${s}.desc`)} financiamento imobiliário hipoteca mortgage casa própria home loan crédito habitacional amortização tabela price sac caixa banco mip dfi cet tr`,
+      featured: true,
+    })),
+  },
   {
     slug: "converters",
     category: "dev",

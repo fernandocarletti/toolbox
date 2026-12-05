@@ -21,6 +21,8 @@ src/lib/<tool>.ts      pure logic + <tool>.test.ts
 src/pages/<tool>/      the tool's page (UI + small client script)
 src/lib/converters/    converters: registry (metadata), one module per converter, tests
 src/lib/datetime/      time zones (Intl only), calendar + BR holidays, timestamp parsing, meeting grid
+src/lib/mortgage/      Brazilian mortgage: SAC/PRICE schedule, MIP/DFI, TR, CET, extra payments and monthly budget (tested against real bank simulations in fixtures/)
+src/lib/table-format.ts copy a table as tabs, fixed width, CSV or Markdown
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined)
 src/styles/global.css  design tokens (light/dark, category colours) and shared classes

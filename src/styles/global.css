@@ -11,7 +11,7 @@
   --sunken: #faf9f5; /* campos e áreas rebaixadas */
   --text: #1f1e1b;
   --muted: #66645e;
-  --faint: #8f8c84;
+  --faint: #716e66; /* 4.6:1 em bg/surface/sunken (WCAG AA para texto pequeno) */
   --border: #e6e2d8;
   --border-strong: #d4cfc2;
   --hover: rgb(31 30 27 / 0.05);
@@ -56,7 +56,7 @@
     --sunken: #191816;
     --text: #edebe5;
     --muted: #a6a399;
-    --faint: #7d7a72;
+    --faint: #88857d; /* 4.6:1 em bg/surface/sunken */
     --border: #2d2b27;
     --border-strong: #3d3a35;
     --hover: rgb(237 235 229 / 0.06);
@@ -90,7 +90,7 @@
   --sunken: #191816;
   --text: #edebe5;
   --muted: #a6a399;
-  --faint: #7d7a72;
+  --faint: #88857d;
   --border: #2d2b27;
   --border-strong: #3d3a35;
   --hover: rgb(237 235 229 / 0.06);

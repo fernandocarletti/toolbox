@@ -1,0 +1,1112 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import { setBuildLocale, t, tList, getLocale, type Locale } from "../i18n";
+import "../i18n/mortgage";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+// O HTML sai no idioma do build; data-t deixa o navegador traduzir.
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const opt = (value: string, key: string) => ({ value, key });
+const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "mtg.rateKind.nominal"), opt("monthly", "mtg.rateKind.monthly")];
+---
+
+<Base titleKey="mtg.title" descriptionKey="mtg.description" category="fin" wide>
+  <ToolHeader icon="home-dollar" titleKey="mtg.title" summaryKey="mtg.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("mtg.sec.loan")}>{t("mtg.sec.loan")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="v" {...T("mtg.property")}>{t("mtg.property")}</label>
+            <input id="v" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="p" {...T("mtg.principal")}>{t("mtg.principal")}</label>
+            <input id="p" inputmode="decimal" autocomplete="off" class="num money" />
+            <span id="p-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="n" {...T("mtg.months")}>{t("mtg.months")}</label>
+            <input id="n" inputmode="numeric" autocomplete="off" class="num" />
+            <span id="n-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="start" {...T("mtg.start")}>{t("mtg.start")}</label>
+            <input id="start" type="date" />
+            <span class="hint" {...T("mtg.start.hint")}>{t("mtg.start.hint")}</span>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label" id="sys-label" {...T("mtg.system")}>{t("mtg.system")}</span>
+          <div class="tabs sys" role="tablist" aria-labelledby="sys-label">
+            <button type="button" role="tab" id="sys-sac" data-sys="sac" aria-selected="true">SAC</button>
+            <button type="button" role="tab" id="sys-price" data-sys="price" aria-selected="false">PRICE</button>
+          </div>
+          <span id="sys-hint" class="hint" {...T("mtg.sac.desc")}>{t("mtg.sac.desc")}</span>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("mtg.sec.rate")}>{t("mtg.sec.rate")}</legend>
+        <div class="field">
+          <label for="r" {...T("mtg.rate")}>{t("mtg.rate")}</label>
+          <div class="combo">
+            <input id="r" inputmode="decimal" autocomplete="off" class="num pct" />
+            <select id="rk" aria-label={t("mtg.rateKind")} data-t-attr="aria-label:mtg.rateKind">
+              {rateKinds.map((k) => <option value={k.value} {...T(k.key)}>{t(k.key)}</option>)}
+            </select>
+          </div>
+          <span id="r-hint" class="hint"></span>
+        </div>
+        <div class="field">
+          <label for="ix" {...T("mtg.index")}>{t("mtg.index")}</label>
+          <input id="ix" inputmode="decimal" autocomplete="off" class="num pct" />
+          <span class="hint" {...T("mtg.index.hint")}>{t("mtg.index.hint")}</span>
+        </div>
+      </fieldset>
+
+      <details class="section" id="sec-costs">
+        <summary><span class="sec-title" {...T("mtg.sec.costs")}>{t("mtg.sec.costs")}</span><span class="sec-sum" id="costs-sum"></span></summary>
+        <div class="section-body">
+        <div class="field" id="mip-field">
+          <label for="mip" {...T("mtg.mip")}>{t("mtg.mip")}</label>
+          <div class="combo">
+            <input id="mip" inputmode="decimal" autocomplete="off" class="num" />
+            <select id="mu" aria-label={t("mtg.mipUnit")} data-t-attr="aria-label:mtg.mipUnit">
+              <option value="pct" {...T("mtg.unit.mipPct")}>{t("mtg.unit.mipPct")}</option>
+              <option value="brl" {...T("mtg.unit.mipBrl")}>{t("mtg.unit.mipBrl")}</option>
+            </select>
+          </div>
+          <span id="mip-hint" class="hint"></span>
+        </div>
+        <label class="check"><input type="checkbox" id="mip-age" /> <span {...T("mtg.mipAge")}>{t("mtg.mipAge")}</span></label>
+        <div id="age-box" class="age-box" hidden>
+          <div class="field">
+            <label for="birth" {...T("mtg.birth")}>{t("mtg.birth")}</label>
+            <input id="birth" type="month" />
+          </div>
+          <div class="field">
+            <span class="label" {...T("mtg.bands")}>{t("mtg.bands")}</span>
+            <table class="bands">
+              <thead>
+                <tr><th {...T("mtg.band.from")}>{t("mtg.band.from")}</th><th {...T("mtg.band.rate")}>{t("mtg.band.rate")}</th><th></th></tr>
+              </thead>
+              <tbody id="bands"></tbody>
+            </table>
+            <button type="button" id="band-add" class="btn btn-sm btn-ghost add"><Icon name="plus" /> <span {...T("btn.add")}>{t("btn.add")}</span></button>
+            <span class="hint" {...T("mtg.bands.hint")}>{t("mtg.bands.hint")}</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="dfi" {...T("mtg.dfi")}>{t("mtg.dfi")}</label>
+          <div class="combo">
+            <input id="dfi" inputmode="decimal" autocomplete="off" class="num" />
+            <select id="du" aria-label={t("mtg.dfiUnit")} data-t-attr="aria-label:mtg.dfiUnit">
+              <option value="pct" {...T("mtg.unit.dfiPct")}>{t("mtg.unit.dfiPct")}</option>
+              <option value="brl" {...T("mtg.unit.dfiBrl")}>{t("mtg.unit.dfiBrl")}</option>
+            </select>
+          </div>
+          <span id="dfi-hint" class="hint"></span>
+        </div>
+        <div class="field">
+          <label for="ins" {...T("mtg.timing")}>{t("mtg.timing")}</label>
+          <select id="ins">
+            <option value="arrears" {...T("mtg.timing.arrears")}>{t("mtg.timing.arrears")}</option>
+            <option value="advance" {...T("mtg.timing.advance")}>{t("mtg.timing.advance")}</option>
+          </select>
+          <span class="hint" {...T("mtg.timing.hint")}>{t("mtg.timing.hint")}</span>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="fee" {...T("mtg.fee")}>{t("mtg.fee")}</label>
+            <input id="fee" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="up" {...T("mtg.upfront")}>{t("mtg.upfront")}</label>
+            <input id="up" inputmode="decimal" autocomplete="off" class="num money" />
+            <span class="hint" {...T("mtg.upfront.hint")}>{t("mtg.upfront.hint")}</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="income" {...T("mtg.income")}>{t("mtg.income")}</label>
+          <input id="income" inputmode="decimal" autocomplete="off" class="num money" />
+          <span class="hint" {...T("mtg.income.hint")}>{t("mtg.income.hint")}</span>
+        </div>
+        </div>
+      </details>
+
+      <details class="section" id="sec-extra">
+        <summary><span class="sec-title" {...T("mtg.sec.extra")}>{t("mtg.sec.extra")}</span><span class="sec-sum" id="extra-sum"></span></summary>
+        <div class="section-body">
+        <div class="check-wrap">
+          <label class="check"><input type="checkbox" id="budget-on" aria-describedby="budget-hint" /> <span {...T("mtg.budgetOn")}>{t("mtg.budgetOn")}</span></label>
+          <span id="budget-hint" class="hint check-hint" {...T("mtg.budget.hint")}>{t("mtg.budget.hint")}</span>
+        </div>
+        <div id="budget-box" class="age-box" hidden>
+          <div class="grid2">
+            <div class="field">
+              <label for="b" {...T("mtg.budget")}>{t("mtg.budget")}</label>
+              <input id="b" inputmode="decimal" autocomplete="off" class="num money" />
+            </div>
+            <div class="field">
+              <label for="bs" {...T("mtg.budget.start")}>{t("mtg.budget.start")}</label>
+              <input id="bs" inputmode="numeric" autocomplete="off" class="num" value="1" />
+            </div>
+          </div>
+        </div>
+        <p id="extra-empty" class="muted small" {...T("mtg.extra.empty")}>{t("mtg.extra.empty")}</p>
+        <div id="extras" class="extras"></div>
+        <div class="extra-foot">
+          <button type="button" id="extra-add" class="btn btn-sm"><Icon name="plus" /> <span {...T("mtg.extra.add")}>{t("mtg.extra.add")}</span></button>
+          <div class="field mode" id="mode-field" hidden>
+            <label for="em" {...T("mtg.extra.mode")}>{t("mtg.extra.mode")}</label>
+            <select id="em">
+              <option value="term" {...T("mtg.mode.term")}>{t("mtg.mode.term")}</option>
+              <option value="installment" {...T("mtg.mode.installment")}>{t("mtg.mode.installment")}</option>
+            </select>
+            <span id="mode-hint" class="hint" hidden {...T("mtg.mode.budgetHint")}>{t("mtg.mode.budgetHint")}</span>
+          </div>
+        </div>
+        </div>
+      </details>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T("mtg.hero.first")}>{t("mtg.hero.first")}</p>
+            <p id="first" class="hero-value">—</p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+      <p id="income-note" class="note note-info" hidden></p>
+      <p id="budget-note" class="note note-info" hidden></p>
+      <p id="saving" class="note note-info" hidden></p>
+
+      <div class="card compare">
+        <h2 {...T("mtg.compare.title")}>{t("mtg.compare.title")}</h2>
+        <p class="muted small" {...T("mtg.compare.lede")}>{t("mtg.compare.lede")}</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th></th><th data-col="sac">SAC</th><th data-col="price">PRICE</th></tr>
+            </thead>
+            <tbody id="compare"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <details class="card about">
+        <summary><Icon name="info-circle" size={18} /> <span {...T("mtg.about.title")}>{t("mtg.about.title")}</span></summary>
+        <ul data-list="mtg.about.items">
+          {tList("mtg.about.items", getLocale()).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
+    </section>
+  </div>
+
+  <section class="schedule">
+    <div class="schedule-head">
+      <h2 {...T("mtg.table.title")}>{t("mtg.table.title")}</h2>
+      <!-- botão dividido: copiar (tabulação, cola certo no Excel) | ▾ outros formatos -->
+      <div class="split" id="copy-split">
+        <button type="button" id="copy-table" class="btn btn-sm main"><Icon name="copy" /> <span {...T("mtg.table.copy")}>{t("mtg.table.copy")}</span></button>
+        <button
+          type="button"
+          id="copy-more"
+          class="btn btn-sm more"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="copy-menu"
+          aria-label={t("mtg.table.more")}
+          data-t-attr="aria-label:mtg.table.more"
+        ><Icon name="chevron-down" /></button>
+        <div id="copy-menu" class="menu" role="menu" aria-labelledby="copy-more" hidden>
+          {["tsv", "fixed", "csv", "markdown"].map((f) => (
+            <button type="button" role="menuitem" tabindex="-1" data-format={f}>
+              <span {...T(`mtg.fmt.${f}`)}>{t(`mtg.fmt.${f}`)}</span>
+              <span class="tiny muted" {...T(`mtg.fmt.${f}.hint`)}>{t(`mtg.fmt.${f}.hint`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div id="years" class="card years"></div>
+  </section>
+
+  <!-- celular: resultado sempre à vista enquanto o resumo está abaixo da tela -->
+  <a id="mbar" class="mbar" href="#hero" hidden aria-label={t("mtg.bar.go")} data-t-attr="aria-label:mtg.bar.go">
+    <span class="mbar-text">
+      <span class="mbar-label" {...T("mtg.hero.first")}>{t("mtg.hero.first")}</span>
+      <strong id="mbar-first">—</strong>
+      <span id="mbar-extra" class="mbar-extra"></span>
+    </span>
+    <Icon name="arrow-down" size={20} />
+  </a>
+
+  <Fragment slot="footer">
+    <p {...T("mtg.footer")}>{t("mtg.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import {
+    byYear,
+    cet,
+    effectiveAnnual,
+    firstRow,
+    lastRow,
+    monthlyRate,
+    nominalAnnual,
+    schedule,
+    validate,
+    type AgeBand,
+    type Extra,
+    type Loan,
+    type RateKind,
+    type Row,
+    type Schedule,
+    type System,
+  } from "../lib/mortgage/mortgage";
+  import { parseAmount } from "../lib/inflation";
+  import { formatTable, type TableFormat, type TextTable } from "../lib/table-format";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { onLocaleChange, t, tList } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/mortgage";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+
+  // Padrões: valores típicos de 2026 (taxa de mercado + TR). Exemplo de faixas de MIP de uma
+  // simulação real (Banestes), só para preencher; a pessoa troca pela da seguradora dela.
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const DEF = {
+    v: 500000,
+    p: 400000,
+    n: 360,
+    s: "sac" as System,
+    r: 11.5,
+    rk: "effective" as RateKind,
+    ix: 0,
+    mip: 0.02,
+    mu: "pct",
+    dfi: 0.005,
+    du: "pct",
+    ins: "arrears",
+    fee: 25,
+    up: 0,
+    em: "term",
+  };
+  const DEF_BANDS: AgeBand[] = [
+    { from: 18, rate: 0.0126 },
+    { from: 36, rate: 0.01547 },
+    { from: 41, rate: 0.02161 },
+    { from: 46, rate: 0.03029 },
+    { from: 51, rate: 0.04809 },
+  ];
+
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      pct: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      rate: nf({ minimumFractionDigits: 2, maximumFractionDigits: 6 }),
+      int: nf({ maximumFractionDigits: 0 }),
+      years: nf({ maximumFractionDigits: 1 }),
+    };
+  }
+  const brl = (v: number) => fmt.brl.format(v);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  // Separador decimal com que os campos estão escritos. Na troca de idioma os campos ainda
+  // estão no formato do idioma anterior: lê com este e só depois atualiza (0,005 ≠ 5).
+  let sep = decimalSep();
+  const num = (s: string) => parseAmount(s, sep);
+  // Taxas (%) nunca têm milhar: um único separador é sempre o decimal ("0.005" em pt = 0,005).
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : num(x);
+  };
+  const isPct = (id: string) => id === "r" || id === "ix" || (id === "mip" && sel("mu").value === "pct") || (id === "dfi" && sel("du").value === "pct");
+  /** Lê um campo pelo id, como taxa ou como valor em R$. */
+  const field = (id: string) => (isPct(id) ? pnum : num)(inp(id).value);
+  const fmtDate = (iso: string) =>
+    new Intl.DateTimeFormat(document.documentElement.lang, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${iso}T00:00:00Z`));
+
+  let system: System = DEF.s;
+
+  // ---------------------------------------------------------------- faixas de idade
+  function bandRow(b?: AgeBand) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><input class="num band-from" inputmode="numeric" autocomplete="off"></td><td><input class="num band-rate" inputmode="decimal" autocomplete="off"></td><td><button type="button" class="btn btn-sm btn-ghost btn-icon remove">${icons.x}</button></td>`;
+    const [from, rate] = tr.querySelectorAll("input");
+    from.value = b ? String(b.from) : "";
+    rate.value = b ? fmt.rate.format(b.rate) : "";
+    from.setAttribute("aria-label", t("mtg.band.from"));
+    rate.setAttribute("aria-label", t("mtg.band.rate"));
+    tr.querySelector("button")!.setAttribute("aria-label", t("btn.remove"));
+    $("bands").append(tr);
+  }
+  function setBands(bands: AgeBand[]) {
+    $("bands").replaceChildren();
+    bands.forEach(bandRow);
+  }
+  function readBands(): AgeBand[] {
+    return [...$("bands").querySelectorAll("tr")]
+      .map((tr) => {
+        const [from, rate] = tr.querySelectorAll("input");
+        return { from: Number(from.value), rate: pnum(rate.value) };
+      })
+      .filter((b) => Number.isInteger(b.from) && b.from >= 0 && b.rate >= 0);
+  }
+
+  // ---------------------------------------------------------------- amortizações extras
+  function extraRow(e?: Extra) {
+    const div = document.createElement("div");
+    div.className = "extra-row";
+    div.innerHTML = `<div class="field"><label class="tiny">${esc(t("mtg.extra.amount"))}</label><input class="num money x-amount" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label class="tiny">${esc(t("mtg.extra.start"))}</label><input class="num x-start" inputmode="numeric" autocomplete="off"></div>
+      <div class="field"><label class="tiny">${esc(t("mtg.extra.every"))}</label><select class="x-every">${[0, 1, 12]
+        .map((k) => `<option value="${k}">${esc(t(`mtg.every.${k}`))}</option>`)
+        .join("")}</select></div>
+      <button type="button" class="btn btn-sm btn-ghost btn-icon remove" aria-label="${esc(t("btn.remove"))}">${icons.x}</button>`;
+    // rótulos ligados aos campos (ids únicos)
+    const id = `x${Math.random().toString(36).slice(2, 8)}`;
+    div.querySelectorAll<HTMLElement>(".field").forEach((f, i) => {
+      const c = f.querySelector<HTMLElement>("input, select")!;
+      c.id = `${id}-${i}`;
+      f.querySelector("label")!.htmlFor = c.id;
+    });
+    div.querySelector<HTMLInputElement>(".x-amount")!.value = e ? fmt.money.format(e.amount) : "";
+    div.querySelector<HTMLInputElement>(".x-start")!.value = String(e?.start ?? 12);
+    div.querySelector<HTMLSelectElement>(".x-every")!.value = String(e?.every ?? 0);
+    $("extras").append(div);
+    syncExtras();
+  }
+  function readExtras(): Extra[] {
+    return [...$("extras").querySelectorAll(".extra-row")]
+      .map((d) => ({
+        amount: num(d.querySelector<HTMLInputElement>(".x-amount")!.value),
+        start: Number(d.querySelector<HTMLInputElement>(".x-start")!.value),
+        every: Number(d.querySelector<HTMLSelectElement>(".x-every")!.value),
+      }))
+      .filter((e) => e.amount > 0 && Number.isInteger(e.start) && e.start >= 1);
+  }
+  function syncExtras() {
+    const budget = inp("budget-on").checked && num(inp("b").value) > 0;
+    $("budget-box").hidden = !inp("budget-on").checked;
+    const any = $("extras").children.length > 0 || budget;
+    $("extra-empty").hidden = any;
+    $("mode-field").hidden = !any;
+    $("mode-hint").hidden = !budget;
+  }
+
+  // ---------------------------------------------------------------- estado ⇄ URL
+  function setSystem(s: System) {
+    system = s;
+    for (const b of document.querySelectorAll<HTMLElement>("[data-sys]")) b.setAttribute("aria-selected", String(b.dataset.sys === s));
+    const hint = $("sys-hint");
+    hint.dataset.t = `mtg.${s}.desc`;
+    hint.textContent = t(`mtg.${s}.desc`);
+    for (const th of document.querySelectorAll<HTMLElement>("[data-col]")) th.classList.toggle("on", th.dataset.col === s);
+  }
+
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const n = (k: string, d: number) => {
+      const x = Number(q.get(k));
+      return q.has(k) && Number.isFinite(x) ? x : d;
+    };
+    const pick = <T extends string>(k: string, ok: readonly T[], d: T): T => (ok.includes(q.get(k) as T) ? (q.get(k) as T) : d);
+    inp("v").value = fmt.money.format(n("v", DEF.v));
+    inp("p").value = fmt.money.format(n("p", DEF.p));
+    inp("n").value = String(n("n", DEF.n));
+    inp("r").value = fmt.rate.format(n("r", DEF.r));
+    sel("rk").value = pick("rk", ["effective", "nominal", "monthly"], DEF.rk);
+    inp("ix").value = fmt.rate.format(n("ix", DEF.ix));
+    sel("mu").value = pick("mu", ["pct", "brl"], DEF.mu);
+    inp("mip").value = sel("mu").value === "brl" ? fmt.money.format(n("mip", DEF.mip)) : fmt.rate.format(n("mip", DEF.mip));
+    sel("du").value = pick("du", ["pct", "brl"], DEF.du);
+    inp("dfi").value = sel("du").value === "brl" ? fmt.money.format(n("dfi", DEF.dfi)) : fmt.rate.format(n("dfi", DEF.dfi));
+    sel("ins").value = pick("ins", ["arrears", "advance"], DEF.ins);
+    inp("fee").value = fmt.money.format(n("fee", DEF.fee));
+    inp("up").value = fmt.money.format(n("up", DEF.up));
+    const d = q.get("d");
+    inp("start").value = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayIso;
+    inp("budget-on").checked = q.has("b") && n("b", 0) > 0;
+    inp("b").value = inp("budget-on").checked ? fmt.money.format(n("b", 0)) : "";
+    inp("bs").value = String(Math.max(1, Math.round(n("bs", 1))));
+    sel("em").value = pick("em", ["term", "installment"], DEF.em as "term");
+    setSystem(pick("s", ["sac", "price"], DEF.s));
+    // MIP por idade: ?birth=AAAA-MM&ages=18:0.0126,36:0.01547
+    const birth = q.get("birth");
+    const ages = (q.get("ages") ?? "")
+      .split(",")
+      .map((x) => x.split(":").map(Number))
+      .filter(([a, r]) => Number.isInteger(a) && Number.isFinite(r))
+      .map(([from, rate]) => ({ from, rate }));
+    const ageMode = !!birth && /^\d{4}-\d{2}$/.test(birth);
+    inp("mip-age").checked = ageMode;
+    inp("birth").value = ageMode ? birth! : "";
+    setBands(ages.length ? ages : DEF_BANDS);
+    // extras: ?ex=1000@1x1,50000@24x0 (valor@parcela x repetição em meses)
+    $("extras").replaceChildren();
+    for (const part of (q.get("ex") ?? "").split(",")) {
+      const m = part.match(/^([\d.]+)@(\d+)x(\d+)$/);
+      if (m) extraRow({ amount: Number(m[1]), start: Number(m[2]), every: Number(m[3]) });
+    }
+    syncExtras();
+    syncAge();
+    // seções opcionais: abertas só se o link trouxer algo delas
+    ($("sec-costs") as HTMLDetailsElement).open = ["mip", "mu", "dfi", "du", "ins", "fee", "up", "birth"].some((k) => q.has(k));
+    ($("sec-extra") as HTMLDetailsElement).open = q.has("b") || q.has("ex");
+  }
+
+  function syncAge() {
+    const on = inp("mip-age").checked;
+    $("age-box").hidden = !on;
+    $("mip-field").hidden = on;
+  }
+
+  // ---------------------------------------------------------------- leitura e cálculo
+  type Read = { loan: Loan; err: null } | { loan: null; err: string };
+  const fieldName = (id: string) => (document.querySelector(`label[for="${id}"]`)?.textContent ?? id).trim();
+
+  function read(): Read {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    const bad = (id: string): Read => {
+      inp(id).classList.add("invalid");
+      const sec = inp(id).closest("details");
+      if (sec) sec.open = true; // o campo com erro não fica escondido numa seção fechada
+      return { loan: null, err: t("mtg.err.number", { field: fieldName(id) }) };
+    };
+    const values: Record<string, number> = {};
+    for (const id of ["v", "p", "n", "r", "ix", "mip", "dfi", "fee", "up"]) {
+      const raw = inp(id).value.trim();
+      const x = raw === "" && ["ix", "fee", "up"].includes(id) ? 0 : (isPct(id) ? pnum : num)(raw);
+      if (Number.isNaN(x) || x < 0) {
+        if (id === "mip" && inp("mip-age").checked) continue;
+        return bad(id);
+      }
+      values[id] = x;
+    }
+    const principal = values.p;
+    const ageMode = inp("mip-age").checked && /^\d{4}-\d{2}$/.test(inp("birth").value);
+    const bands = ageMode ? readBands().map((b) => ({ from: b.from, rate: b.rate / 100 })) : undefined;
+    const mipRate = sel("mu").value === "brl" ? (principal > 0 ? values.mip / principal : 0) : (values.mip ?? 0) / 100;
+    const dfiRate = sel("du").value === "brl" ? (values.v > 0 ? values.dfi / values.v : 0) : values.dfi / 100;
+    const loan: Loan = {
+      principal,
+      months: values.n,
+      rate: monthlyRate(values.r / 100, sel("rk").value as RateKind),
+      system,
+      index: monthlyRate(values.ix / 100, "effective"),
+      propertyValue: values.v,
+      mipRate,
+      mipBands: bands?.length ? bands : undefined,
+      birth: ageMode ? inp("birth").value : undefined,
+      dfiRate,
+      adminFee: values.fee,
+      upfrontFees: values.up,
+      insurance: sel("ins").value as Loan["insurance"],
+      start: inp("start").value,
+      extras: readExtras(),
+      extraMode: sel("em").value as Loan["extraMode"],
+    };
+    // orçamento mensal (opcional)
+    const braw = inp("budget-on").checked ? inp("b").value.trim() : "";
+    if (braw) {
+      const amount = num(braw);
+      if (Number.isNaN(amount) || amount < 0) return bad("b");
+      const start = inp("bs").value.trim() === "" ? 1 : Number(inp("bs").value);
+      if (!Number.isInteger(start) || start < 1) return bad("bs");
+      if (amount > 0) loan.budget = { amount, start };
+    }
+    const code = validate(loan);
+    if (code) {
+      const id = { principal: "p", property: "v", months: "n", rate: "r", start: "start" }[code];
+      inp(id).classList.add("invalid");
+      return { loan: null, err: t(`mtg.err.${code}`) };
+    }
+    return { loan, err: null };
+  }
+
+  function hints(loan: Loan | null) {
+    const v = num(inp("v").value);
+    const p = num(inp("p").value);
+    $("p-hint").textContent =
+      v > 0 && p >= 0 ? t("mtg.principal.hint", { pct: `${fmt.pct.format((p / v) * 100)}%`, down: brl(Math.max(0, v - p)) }) : "";
+    const n = Number(inp("n").value);
+    $("n-hint").textContent = n > 0 ? t("mtg.months.hint", { years: fmt.years.format(n / 12) }) : "";
+    if (!loan) return;
+    $("r-hint").textContent = t("mtg.rate.hint", {
+      monthly: fmt.rate.format(loan.rate * 100),
+      nominal: fmt.pct.format(nominalAnnual(loan.rate) * 100),
+      effective: fmt.pct.format(effectiveAnnual(loan.rate) * 100),
+    });
+    $("mip-hint").textContent =
+      sel("mu").value === "brl"
+        ? t("mtg.mip.hintBrl", { rate: fmt.rate.format(loan.mipRate * 100) })
+        : t("mtg.mip.hintPct", { value: brl(loan.principal * loan.mipRate) });
+    $("dfi-hint").textContent =
+      sel("du").value === "brl"
+        ? t("mtg.dfi.hintBrl", { rate: fmt.rate.format(loan.dfiRate * 100) })
+        : t("mtg.dfi.hintPct", { value: brl(loan.propertyValue * loan.dfiRate) });
+    // resumo das seções fechadas
+    const costs = [
+      loan.mipBands ? t("mtg.sum.mipAge") : t("mtg.sum.mip", { value: brl(loan.principal * loan.mipRate) }),
+      t("mtg.sum.dfi", { value: brl(loan.propertyValue * loan.dfiRate) }),
+      t("mtg.sum.fee", { value: brl(loan.adminFee) }),
+      ...(loan.insurance === "advance" ? [t("mtg.sum.advance")] : []),
+    ];
+    $("costs-sum").textContent = costs.join(" · ");
+    const extras = [
+      ...(loan.budget ? [t("mtg.sum.budget", { value: brl(loan.budget.amount) })] : []),
+      ...(loan.extras?.length ? [t("mtg.sum.extras", { n: fmt.int.format(loan.extras.length) })] : []),
+    ];
+    $("extra-sum").textContent = extras.length ? extras.join(" · ") : t("mtg.sum.none");
+  }
+
+  let current: Schedule | null = null;
+
+  function render() {
+    const r = read();
+    hints(r.loan);
+    const err = $("error");
+    if (!r.loan) {
+      err.textContent = r.err;
+      err.hidden = false;
+      $("mbar-first").textContent = "—";
+      $("mbar-extra").textContent = "";
+      $("hero").classList.add("stale");
+      return;
+    }
+    err.hidden = true;
+    $("hero").classList.remove("stale");
+    const loan = r.loan;
+    const s = schedule(loan);
+    current = s;
+    const first = firstRow(s);
+    const zero = s.rows.find((x) => x.n === 0);
+    $("first").textContent = brl(first.installment);
+
+    const stat = (key: string, value: string, title?: string) =>
+      `<div${title ? ` title="${esc(title)}"` : ""}><dt>${esc(t(key))}</dt><dd class="num">${esc(value)}</dd></div>`;
+    $("stats").innerHTML = [
+      stat("mtg.stat.last", brl(lastRow(s).installment)),
+      stat("mtg.stat.payoff", formatMonth(lastRow(s).date.slice(0, 7))),
+      stat(
+        "mtg.stat.months",
+        s.months < loan.months ? t("mtg.stat.monthsOf", { n: fmt.int.format(s.months), total: fmt.int.format(loan.months) }) : fmt.int.format(s.months),
+      ),
+      zero ? stat("mtg.stat.signing", brl(zero.installment)) : "",
+      stat("mtg.stat.total", brl(s.totals.paid)),
+      stat("mtg.stat.interest", brl(s.totals.interest)),
+      stat("mtg.stat.insurance", brl(s.totals.insurance + s.totals.fees)),
+      s.totals.correction > 0 ? stat("mtg.stat.correction", brl(s.totals.correction)) : "",
+      stat("mtg.stat.cet", `${fmt.pct.format(cet(loan) * 100)}%`, t("mtg.cet.hint")),
+    ].join("");
+
+    // renda
+    const income = num(inp("income").value);
+    const note = $("income-note");
+    note.hidden = !(income > 0);
+    if (income > 0) {
+      const share = first.installment / income;
+      note.textContent = t(share > 0.3 ? "mtg.income.over" : "mtg.income.share", { pct: `${fmt.pct.format(share * 100)}%` });
+      note.className = `note ${share > 0.3 ? "note-error" : "note-info"}`;
+    }
+
+    // orçamento mensal: primeiro mês em que sobra algo, ou aviso se nunca cobre a parcela
+    syncExtras();
+    const bnote = $("budget-note");
+    bnote.hidden = !loan.budget;
+    if (loan.budget) {
+      const b = loan.budget;
+      const hit = s.rows.find((x) => x.n >= b.start && x.extra > 0);
+      const parts: string[] = [];
+      if (!hit) parts.push(t("mtg.budget.never"));
+      else {
+        if (hit.n > b.start) parts.push(t("mtg.budget.short", { n: fmt.int.format(hit.n) }));
+        parts.push(
+          t("mtg.budget.first", {
+            n: fmt.int.format(hit.n),
+            installment: brl(hit.installment),
+            extra: brl(hit.extra),
+            budget: brl(hit.installment + hit.extra),
+          }),
+        );
+      }
+      bnote.textContent = parts.join(" ");
+      bnote.className = `note ${hit ? "note-info" : "note-error"}`;
+    }
+
+    // economia das extras e do orçamento
+    const saving = $("saving");
+    saving.hidden = (!loan.extras?.length && !loan.budget) || s.totals.extras === 0;
+    if (!saving.hidden) {
+      const base = schedule({ ...loan, extras: [], budget: undefined });
+      const months = base.months - s.months;
+      const params = { extras: brl(s.totals.extras), interest: brl(base.totals.interest - s.totals.interest), months: fmt.int.format(months) };
+      saving.textContent = months > 0 ? t("mtg.saving", params) : t("mtg.saving.noMonths", params);
+    }
+
+    // barra do celular: 1ª parcela + quitação (se antes do prazo) ou CET
+    $("mbar-first").textContent = brl(first.installment);
+    $("mbar-extra").textContent =
+      s.months < loan.months
+        ? `${t("mtg.stat.payoff")} ${formatMonth(lastRow(s).date.slice(0, 7))}`
+        : `${t("mtg.stat.cet")} ${fmt.pct.format(cet(loan) * 100)}%`;
+    renderCompare(loan);
+    renderTable(s, loan);
+    syncUrl(loan);
+  }
+
+  function renderCompare(loan: Loan) {
+    const both = (["sac", "price"] as const).map((sys) => {
+      const l = { ...loan, system: sys };
+      const s = schedule(l);
+      return { s, cet: cet(l) };
+    });
+    const row = (key: string, f: (x: (typeof both)[number]) => string) =>
+      `<tr><th>${esc(t(key))}</th>${both.map((x, i) => `<td${(i === 0 ? "sac" : "price") === system ? ' class="on"' : ""}>${esc(f(x))}</td>`).join("")}</tr>`;
+    $("compare").innerHTML =
+      row("mtg.hero.first", (x) => brl(firstRow(x.s).installment)) +
+      row("mtg.stat.last", (x) => brl(lastRow(x.s).installment)) +
+      row("mtg.stat.total", (x) => brl(x.s.totals.paid)) +
+      row("mtg.stat.interest", (x) => brl(x.s.totals.interest)) +
+      row("mtg.stat.cet", (x) => `${fmt.pct.format(x.cet * 100)}%`) +
+      `<tr class="use"><th></th>${(["sac", "price"] as const)
+        .map((sys) => `<td>${sys === system ? "" : `<button type="button" class="btn btn-sm" data-use="${sys}">${esc(t("mtg.compare.use", { system: sys.toUpperCase() }))}</button>`}</td>`)
+        .join("")}</tr>`;
+  }
+
+  function columns(s: Schedule) {
+    return {
+      correction: s.totals.correction > 0,
+      extra: s.totals.extras > 0,
+    };
+  }
+
+  function renderTable(s: Schedule, loan: Loan) {
+    const cols = columns(s);
+    const head = [
+      "mtg.col.n",
+      "mtg.col.date",
+      "mtg.col.installment",
+      "mtg.col.amort",
+      "mtg.col.interest",
+      "mtg.col.insurance",
+      ...(loan.adminFee > 0 ? ["mtg.col.fee"] : []),
+      ...(cols.correction ? ["mtg.col.correction"] : []),
+      ...(cols.extra ? ["mtg.col.extra"] : []),
+      "mtg.col.balance",
+    ];
+    const cell = (r: Row) =>
+      [
+        String(r.n),
+        fmtDate(r.date),
+        fmt.money.format(r.installment),
+        fmt.money.format(r.amortization),
+        fmt.money.format(r.interest),
+        fmt.money.format(r.mip + r.dfi),
+        ...(loan.adminFee > 0 ? [fmt.money.format(r.fee)] : []),
+        ...(cols.correction ? [fmt.money.format(r.correction)] : []),
+        ...(cols.extra ? [r.extra ? fmt.money.format(r.extra) : ""] : []),
+        fmt.money.format(r.balance),
+      ];
+    const open = new Set([...$("years").querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.year));
+    const groups = byYear(s.rows);
+    $("years").replaceChildren(
+      ...groups.map((g, i) => {
+        const d = document.createElement("details");
+        d.dataset.year = String(g.year);
+        d.open = open.size ? open.has(String(g.year)) : i === 0;
+        // 1ª parcela mensal do ano (sem a parcela 0) e a variação sobre a do ano anterior
+        const first = g.rows.find((r) => r.n > 0);
+        const prev = i > 0 ? groups[i - 1].rows.find((r) => r.n > 0) : undefined;
+        const delta = first && prev ? first.installment / prev.installment - 1 : null;
+        const deltaHtml =
+          delta === null || Math.abs(delta) < 0.00005
+            ? ""
+            : ` <span class="delta ${delta < 0 ? "down" : "up"}">${delta < 0 ? "−" : "+"}${fmt.pct.format(Math.abs(delta) * 100)}%</span>`;
+        d.innerHTML = `<summary><span>${g.year}</span>${first ? `<span class="first">${esc(t("mtg.year.first", { value: "§" })).replace("§", `<strong>${esc(brl(first.installment))}</strong>`)}${deltaHtml}</span>` : "<span></span>"}<span class="num muted">${esc(t("mtg.year.summary", { paid: brl(g.paid), balance: brl(g.balance) }))}</span></summary>
+          <div class="table-scroll"><table><thead><tr>${head.map((k) => `<th>${esc(t(k))}</th>`).join("")}</tr></thead><tbody>${g.rows
+            .map((r) => `<tr>${cell(r).map((c) => `<td>${c}</td>`).join("")}</tr>`)
+            .join("")}</tbody></table></div>`;
+        return d;
+      }),
+    );
+    // Para copiar: textos como na tela; no CSV, números crus e datas ISO (lê em qualquer planilha/linguagem).
+    const raw = (r: Row) =>
+      [
+        String(r.n),
+        r.date,
+        r.installment.toFixed(2),
+        r.amortization.toFixed(2),
+        r.interest.toFixed(2),
+        (r.mip + r.dfi).toFixed(2),
+        ...(loan.adminFee > 0 ? [r.fee.toFixed(2)] : []),
+        ...(cols.correction ? [r.correction.toFixed(2)] : []),
+        ...(cols.extra ? [r.extra.toFixed(2)] : []),
+        r.balance.toFixed(2),
+      ];
+    const align = head.map((k) => (k === "mtg.col.date" ? "left" : "right") as "left" | "right");
+    tables = {
+      display: { head: head.map((k) => t(k)), rows: s.rows.map(cell), align },
+      raw: { head: head.map((k) => t(k)), rows: s.rows.map(raw), align },
+    };
+  }
+  let tables: { display: TextTable; raw: TextTable } | null = null;
+
+  function syncUrl(loan: Loan) {
+    const p = new URLSearchParams();
+    const put = (k: string, v: string | number, d: string | number) => {
+      if (String(v) !== String(d)) p.set(k, String(v));
+    };
+    const val = (id: string) => {
+      const x = field(id);
+      return Number.isNaN(x) ? 0 : x;
+    };
+    put("v", val("v"), DEF.v);
+    put("p", val("p"), DEF.p);
+    put("n", loan.months, DEF.n);
+    put("s", system, DEF.s);
+    put("r", val("r"), DEF.r);
+    put("rk", sel("rk").value, DEF.rk);
+    put("ix", val("ix"), DEF.ix);
+    put("mu", sel("mu").value, DEF.mu);
+    if (!inp("mip-age").checked) put("mip", val("mip"), DEF.mip);
+    put("du", sel("du").value, DEF.du);
+    put("dfi", val("dfi"), DEF.dfi);
+    put("ins", sel("ins").value, DEF.ins);
+    put("fee", val("fee"), DEF.fee);
+    put("up", val("up"), DEF.up);
+    if (loan.budget) {
+      p.set("b", String(loan.budget.amount));
+      put("bs", loan.budget.start, 1);
+    }
+    if (inp("start").value !== todayIso) p.set("d", inp("start").value);
+    if (loan.birth) {
+      p.set("birth", loan.birth);
+      p.set("ages", readBands().map((b) => `${b.from}:${b.rate}`).join(","));
+    }
+    if (loan.budget && !loan.extras?.length) put("em", sel("em").value, DEF.em);
+    if (loan.extras?.length) {
+      p.set("ex", loan.extras.map((e) => `${e.amount}@${e.start}x${e.every}`).join(","));
+      put("em", sel("em").value, DEF.em);
+    }
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("button");
+    if (!b) return;
+    if (b.dataset.sys) setSystem(b.dataset.sys as System);
+    else if (b.id === "extra-add") {
+      const n = current ? Math.min(12, current.months) : 12;
+      extraRow({ amount: 0, start: n, every: 0 });
+      const amount = $("extras").lastElementChild?.querySelector<HTMLInputElement>(".x-amount");
+      if (amount) {
+        amount.value = "";
+        amount.focus();
+      }
+    } else if (b.id === "band-add") bandRow();
+    else if (b.classList.contains("remove")) {
+      b.closest("tr, .extra-row")?.remove();
+      syncExtras();
+    } else return;
+    render();
+  });
+  // Orçamento: ao ligar, sugere a 1ª parcela arredondada para cima ao próximo milhar.
+  inp("budget-on").addEventListener("change", () => {
+    if (inp("budget-on").checked && !(num(inp("b").value) > 0) && current) {
+      const first = firstRow(current).installment;
+      inp("b").value = fmt.money.format(Math.ceil((first + 1) / 1000) * 1000);
+    }
+    syncExtras();
+    if (inp("budget-on").checked) inp("b").select();
+  });
+  inp("mip-age").addEventListener("change", () => {
+    syncAge();
+    if (inp("mip-age").checked && !inp("birth").value) inp("birth").focus();
+  });
+  // ao trocar a unidade, converte o valor para a nova unidade (mesmo custo)
+  sel("mu").addEventListener("change", () => {
+    const p = num(inp("p").value);
+    const x = sel("mu").value === "brl" ? pnum(inp("mip").value) : num(inp("mip").value); // valor ainda na unidade anterior
+    if (!Number.isNaN(x) && p > 0) inp("mip").value = sel("mu").value === "brl" ? fmt.money.format((x / 100) * p) : fmt.rate.format((x / p) * 100);
+  });
+  sel("du").addEventListener("change", () => {
+    const v = num(inp("v").value);
+    const x = sel("du").value === "brl" ? pnum(inp("dfi").value) : num(inp("dfi").value);
+    if (!Number.isNaN(x) && v > 0) inp("dfi").value = sel("du").value === "brl" ? fmt.money.format((x / 100) * v) : fmt.rate.format((x / v) * 100);
+  });
+  // formata ao sair do campo
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!(el instanceof HTMLInputElement) || !el.value.trim()) return;
+    const x = el.id && isPct(el.id) ? field(el.id) : el.classList.contains("band-rate") ? pnum(el.value) : num(el.value);
+    if (Number.isNaN(x)) return;
+    const money = el.classList.contains("money") || (el.id === "mip" && sel("mu").value === "brl") || (el.id === "dfi" && sel("du").value === "brl");
+    if (money) el.value = fmt.money.format(x);
+    else if (el.classList.contains("pct") || el.id === "mip" || el.id === "dfi" || el.classList.contains("band-rate")) el.value = fmt.rate.format(x);
+  });
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-use]");
+    if (!b) return;
+    setSystem(b.dataset.use as System);
+    render();
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  // Copiar: o botão principal usa tabulação (cola em colunas no Excel/Planilhas); a seta
+  // abre um menu (padrão WAI-ARIA menu button) com os outros formatos.
+  const copyAs = (f: TableFormat) => {
+    if (tables) void copyText(formatTable(f === "csv" ? tables.raw : tables.display, f));
+  };
+  const more = $("copy-more");
+  const menu = $("copy-menu");
+  const items = () => [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
+  function openMenu(focus: "first" | "last" = "first") {
+    menu.hidden = false;
+    more.setAttribute("aria-expanded", "true");
+    const list = items();
+    (focus === "first" ? list[0] : list.at(-1)!).focus();
+  }
+  function closeMenu(refocus = true) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    more.setAttribute("aria-expanded", "false");
+    if (refocus) more.focus();
+  }
+  $("copy-table").addEventListener("click", () => copyAs("tsv"));
+  more.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
+  more.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      openMenu(e.key === "ArrowDown" ? "first" : "last");
+    }
+  });
+  menu.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-format]");
+    if (!b) return;
+    copyAs(b.dataset.format as TableFormat);
+    closeMenu();
+  });
+  menu.addEventListener("keydown", (e) => {
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (k: number) => list[(k + list.length) % list.length].focus();
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(list.length - 1);
+    else if (e.key === "Escape") closeMenu();
+    else if (e.key === "Tab") closeMenu(false);
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener("click", (e) => {
+    if (!$("copy-split").contains(e.target as Node)) closeMenu(false);
+  });
+
+  // Troca de idioma: reformata números (separador decimal muda) e textos montados aqui.
+  onLocaleChange(() => {
+    const ids = ["v", "p", "r", "ix", "mip", "dfi", "fee", "up", "income", "b"];
+    const before = Object.fromEntries(ids.map((id) => [id, field(id)]));
+    const bands = readBands();
+    const extras = readExtras();
+    const em = sel("em").value;
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const id of ids) {
+      const x = before[id];
+      if (Number.isNaN(x)) continue;
+      const money = inp(id).classList.contains("money") || (id === "mip" && sel("mu").value === "brl") || (id === "dfi" && sel("du").value === "brl");
+      inp(id).value = money ? fmt.money.format(x) : fmt.rate.format(x);
+    }
+    setBands(bands);
+    $("extras").replaceChildren();
+    extras.forEach(extraRow);
+    sel("em").value = em;
+    const ul = document.querySelector<HTMLElement>("[data-list]")!;
+    ul.innerHTML = tList(ul.dataset.list!).map((x) => `<li>${esc(x)}</li>`).join("");
+    setSystem(system);
+    render();
+  });
+
+  // Barra do celular: aparece só enquanto o resumo está abaixo da área visível.
+  const mbar = $("mbar");
+  // (scroll em vez de IntersectionObserver: um salto do fim ao topo não cruza o resumo e
+  // o observer não avisaria)
+  const syncBar = () => {
+    mbar.hidden = $("hero").getBoundingClientRect().top < innerHeight;
+  };
+  addEventListener("scroll", syncBar, { passive: true });
+  addEventListener("resize", syncBar);
+  mbar.addEventListener("click", (e) => {
+    e.preventDefault();
+    $("hero").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+
+  loadFromUrl();
+  render();
+  syncBar();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .result { position: sticky; top: 16px; }
+  }
+  .form { display: grid; gap: 22px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+  /* seções opcionais: fechadas por padrão, com um resumo do que está valendo */
+  .section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: -6px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); min-width: 0; }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+  legend { font-weight: 650; font-size: 1rem; padding: 0; margin-bottom: 12px; color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .combo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; }
+  .sys { display: inline-flex; justify-self: start; }
+  .check { display: flex; align-items: center; gap: 8px; margin: -4px 0 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  .age-box { display: grid; gap: 14px; padding: 14px; border-radius: var(--radius); background: var(--sunken); }
+  .bands { border-collapse: collapse; width: 100%; max-width: 360px; }
+  .bands th { text-align: left; font-weight: 500; font-size: 0.8125rem; color: var(--muted); padding: 0 6px 4px 0; }
+  .bands :global(td) { padding: 0 6px 6px 0; }
+  .bands :global(td:last-child) { width: 34px; }
+  .bands :global(input) { background: var(--surface); }
+  .add { justify-self: start; margin-top: 2px; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .extras { display: grid; gap: 10px; }
+  .extras:empty { display: none; }
+  .extras :global(.extra-row) { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr) 34px; gap: 8px; align-items: end; }
+  .extras :global(.extra-row label) { margin-bottom: 4px; }
+  .extras :global(.extra-row .remove) { margin-bottom: 4px; }
+  .extra-foot { display: grid; gap: 16px; justify-items: start; }
+  .extra-foot .mode { justify-self: stretch; }
+  .check-wrap { display: grid; }
+  .check-wrap .check { margin: 0; }
+  .check-hint { margin: 4px 0 0 26px; }
+  .note { margin: 0; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #hero { scroll-margin-top: 12px; }
+  .mbar { display: none; }
+  @media (max-width: 999px) {
+    .mbar:not([hidden]) {
+      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
+      background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); text-decoration: none;
+      backdrop-filter: blur(8px);
+    }
+    .mbar-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+    .mbar-label { font-size: 0.8125rem; color: var(--accent); width: 100%; }
+    .mbar strong { font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .mbar-extra { font-size: 0.8125rem; }
+    .mbar :global(svg) { flex: none; color: var(--accent); }
+  }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+
+  .compare h2 { margin: 0 0 4px; font-size: 1.0625rem; }
+  .compare p { margin: 0 0 12px; }
+  .compare table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .compare .scroll { overflow-x: auto; }
+  .compare :global(td) { white-space: nowrap; }
+  @media (max-width: 520px) { .compare table { font-size: 0.8125rem; } .compare :global(td) { padding-left: 6px; } }
+  .compare :global(th) { text-align: left; font-weight: 500; color: var(--muted); padding: 7px 8px 7px 0; }
+  .compare thead th { font-weight: 650; color: var(--text); text-align: right; }
+  .compare thead th.on { color: var(--accent); }
+  .compare :global(td) { text-align: right; padding: 7px 0 7px 8px; border-top: 1px solid var(--border); }
+  .compare :global(td.on) { font-weight: 650; color: var(--accent-text); }
+  .compare :global(tr.use td) { border-top: 0; padding-top: 10px; }
+
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+
+  .schedule { margin-top: 28px; }
+  .schedule-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .schedule-head h2 { margin: 0; }
+  .split { position: relative; display: inline-flex; }
+  .split .main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split .more { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 8px; }
+  .split .more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 250px; padding: 6px;
+    display: grid; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+  .menu[hidden] { display: none; }
+  .menu button {
+    display: grid; gap: 1px; text-align: left; font: inherit; font-size: 0.9375rem; color: var(--text);
+    background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer;
+  }
+  .menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+  .years { padding: 4px 18px; }
+  #years :global(details) { border-bottom: 1px solid var(--border); }
+  #years :global(details:last-child) { border-bottom: 0; }
+  /* linha do ano: seta | ano | 1ª parcela e variação | pago e saldo (colunas alinhadas) */
+  #years :global(summary) {
+    display: grid; grid-template-columns: 16px 4.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px;
+    padding: 12px 2px; cursor: pointer; list-style: none;
+  }
+  #years :global(summary::-webkit-details-marker) { display: none; }
+  #years :global(summary::before) { content: "›"; color: var(--faint); transition: transform 0.15s; }
+  #years :global(details[open] summary::before) { transform: rotate(90deg); }
+  #years :global(summary > span:first-child) { font-weight: 600; }
+  #years :global(summary .first) { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #years :global(summary .first strong) { color: var(--text); font-weight: 600; }
+  #years :global(summary .muted) { font-size: 0.8125rem; text-align: right; }
+  #years :global(.delta) { font-size: 0.8125rem; margin-left: 8px; }
+  #years :global(.delta.down) { color: var(--accent); }
+  #years :global(.delta.up) { color: var(--danger); }
+  @media (max-width: 640px) {
+    #years :global(summary) { grid-template-columns: 16px 3.5rem minmax(0, 1fr); }
+    #years :global(summary .muted) { grid-column: 3; text-align: left; }
+  }
+  #years :global(.table-scroll) { overflow-x: auto; }
+  #years :global(table) { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 720px; }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 6px 6px; white-space: nowrap; }
+  #years :global(td) { text-align: right; padding: 6px 6px; border-top: 1px solid var(--border); white-space: nowrap; font-family: var(--mono); font-size: 0.875rem; }
+  #years :global(th:first-child), #years :global(td:first-child) { text-align: left; color: var(--muted); }
+  #years :global(td:nth-child(3)) { font-weight: 600; }
+</style>
