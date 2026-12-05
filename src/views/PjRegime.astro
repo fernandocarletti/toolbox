@@ -1,0 +1,583 @@
+---
+// Regime tributário para quem já é PJ (/pj-tax-regime/): Simples (Anexo III com Fator R, Anexo V)
+// ou Lucro Presumido, lado a lado, e onde a melhor opção muda. Contas em src/lib/pj-regime.ts
+// (que usa as do CLT x PJ, src/lib/clt-pj.ts).
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/clt-pj";
+import "../i18n/pj-regime";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="rg.title" descriptionKey="rg.description" category="fin" wide sharePt>
+  <ToolHeader icon="receipt-tax" titleKey="rg.title" summaryKey="rg.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("rg.company")}>{t("rg.company")}</legend>
+        <div class="field">
+          <label for="i" {...T("cp.invoice")}>{t("cp.invoice")}</label>
+          <input id="i" inputmode="decimal" autocomplete="off" class="num money big" />
+        </div>
+        <div class="grid2 pairs">
+          <div class="field">
+            <label for="m" {...T("cp.months")}>{t("cp.months")}</label>
+            <select id="m" aria-describedby="m-hint">
+              {[12, 11, 10].map((n) => <option value={n}>{n}</option>)}
+            </select>
+            <span class="hint" id="m-hint" {...T("cp.months.hint")}>{t("cp.months.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="o" {...T("cp.other")}>{t("cp.other")}</label>
+            <input id="o" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="o-hint" />
+            <span class="hint" id="o-hint" {...T("cp.other.hint")}>{t("cp.other.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="cs" {...T("rg.accountant.simples")}>{t("rg.accountant.simples")}</label>
+            <input id="cs" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="cp" {...T("rg.accountant.presumido")}>{t("rg.accountant.presumido")}</label>
+            <input id="cp" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="cp-hint" />
+          </div>
+          <span class="hint full acc-hint" id="cp-hint" {...T("rg.accountant.hint")}>{t("rg.accountant.hint")}</span>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("rg.taxes")}>{t("rg.taxes")}</legend>
+        <div class="field">
+          <label for="a" {...T("cp.activity")}>{t("cp.activity")}</label>
+          <select id="a">
+            {(["fator-r", "iii"] as const).map((x) => <option value={x} {...T(`cp.activity.${x}`)}>{t(`cp.activity.${x}`)}</option>)}
+          </select>
+        </div>
+        <div class="check-field">
+          <label class="check"><input type="checkbox" id="x" aria-describedby="x-hint" /> <span {...T("cp.export")}>{t("cp.export")}</span></label>
+          <span class="hint" id="x-hint" {...T("cp.export.hint")}>{t("cp.export.hint")}</span>
+        </div>
+        <div class="field" id="iss-box">
+          <label for="iss" {...T("cp.iss")}>{t("cp.iss")}</label>
+          <input id="iss" inputmode="decimal" autocomplete="off" class="num short" aria-describedby="iss-hint" />
+          <span class="hint" id="iss-hint" {...T("cp.iss.hint")}>{t("cp.iss.hint")}</span>
+        </div>
+        <div class="grid2">
+          <div class="field full">
+            <label for="p" {...T("cp.pl")}>{t("cp.pl")}</label>
+            <select id="p" aria-describedby="p-hint">
+              <option value="auto" {...T("rg.pl.auto")}>{t("rg.pl.auto")}</option>
+              <option value="custom" {...T("rg.pl.custom")}>{t("rg.pl.custom")}</option>
+            </select>
+            <span class="hint" id="p-hint" {...T("rg.pl.hint")}>{t("rg.pl.hint")}</span>
+          </div>
+          <div class="field" id="pv-box" hidden>
+            <label for="pv" {...T("cp.pl.value")}>{t("cp.pl.value")}</label>
+            <input id="pv" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="pv-low" />
+            <span class="hint warn-hint" id="pv-low" hidden {...T("cp.pl.low")}>{t("cp.pl.low")}</span>
+          </div>
+          <div class="field">
+            <label for="d" {...T("cp.dependents")}>{t("cp.dependents")}</label>
+            <input id="d" inputmode="numeric" autocomplete="off" class="num short" />
+          </div>
+        </div>
+      </fieldset>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T("rg.hero.label")}>{t("rg.hero.label")}</p>
+            <p id="hero-value" class="hero-value">—</p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+        <p id="hero-only" class="hero-line" hidden></p>
+      </div>
+
+      <ol class="options" id="options"></ol>
+
+      <div class="card chart-card">
+        <h2 {...T("rg.chart.title")}>{t("rg.chart.title")}</h2>
+        <ul class="legend" id="legend"></ul>
+        <div class="chart-wrap">
+          <div class="chart" id="chart"></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <h3 {...T("rg.switch.title")}>{t("rg.switch.title")}</h3>
+        <ul class="switches" id="switches"></ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="card missing">
+    <h2 {...T("rg.missing.title")}>{t("rg.missing.title")}</h2>
+    <ul data-list="rg.missing.items">
+      {tList("rg.missing.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </section>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("rg.about.title")}>{t("rg.about.title")}</span></summary>
+    <ul data-list="rg.about.items">
+      {tList("rg.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+
+  <ResultBar goKey="rg.bar.go" labelKey="rg.hero.label" />
+
+  <Fragment slot="footer">
+    <p {...T("rg.footer")}>{t("rg.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import { ISS_DEFAULT, PJ_CURRENT, SIMPLES_LIMIT, type Activity } from "../lib/clt-pj";
+  import { netShare, regimeOptions, switchPoints, type OptionId, type RegimeInput, type RegimeOption, type Switch } from "../lib/pj-regime";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { esc, pjRows } from "../scripts/pj-breakdown";
+  import { onLocaleChange, t } from "../i18n";
+  import { decimalSep, nf } from "../i18n/format";
+  import "../i18n/clt-pj";
+  import "../i18n/pj-regime";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  const DEF = { i: 15000, o: 0, cs: 300, cp: 600, d: 0 };
+  /** Ordem fixa das opções: a cor segue a opção, nunca a posição no ranking. */
+  const ORDER: OptionId[] = ["simples-iii", "simples-v", "presumido"];
+  const SVG = "http://www.w3.org/2000/svg";
+  let sep = decimalSep();
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      brl0: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      brlK: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 0 }),
+      pct: nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      pct1: nf({ style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      pct0: nf({ style: "percent", maximumFractionDigits: 0 }),
+      rate: nf({ maximumFractionDigits: 2 }),
+    };
+  }
+  const num = (id: string, def: number) => {
+    const v = inp(id).value.trim();
+    if (v === "") return def;
+    const x = parseAmount(v, sep);
+    return Number.isNaN(x) || x < 0 ? NaN : x;
+  };
+
+  function inputs(): RegimeInput | null {
+    const vals = { i: num("i", DEF.i), o: num("o", DEF.o), cs: num("cs", DEF.cs), cp: num("cp", DEF.cp), d: Math.floor(num("d", DEF.d)) };
+    for (const [id, v] of Object.entries(vals)) inp(id).classList.toggle("invalid", Number.isNaN(v));
+    const exported = inp("x").checked;
+    $("iss-box").hidden = exported;
+    const iss = num("iss", ISS_DEFAULT * 100);
+    const issBad = Number.isNaN(iss) || iss > 100;
+    inp("iss").classList.toggle("invalid", issBad);
+    const custom = sel("p").value === "custom";
+    $("pv-box").hidden = !custom;
+    const pv = custom ? num("pv", PJ_CURRENT.minWage) : 0;
+    inp("pv").classList.toggle("invalid", Number.isNaN(pv));
+    $("pv-low").hidden = !custom || Number.isNaN(pv) || pv >= PJ_CURRENT.minWage;
+    if (Object.values(vals).some(Number.isNaN) || issBad || Number.isNaN(pv)) return null;
+    return {
+      invoice: vals.i,
+      months: Number(sel("m").value),
+      activity: sel("a").value as Activity,
+      accountantSimples: vals.cs,
+      accountantPresumido: vals.cp,
+      other: vals.o,
+      dependents: vals.d,
+      iss: iss / 100,
+      export: exported,
+      proLabore: custom ? pv : undefined,
+    };
+  }
+
+  const name = (id: OptionId) => t(`rg.opt.${id}`);
+  /** Nome da linha no gráfico: com pró-labore fixo, a do Simples passa de um anexo ao outro. */
+  const lineName = (id: OptionId) => (id === "simples-iii" && last?.proLabore !== undefined ? t("cp.regime.simples") : name(id));
+
+  function optionHtml(o: RegimeOption, best: boolean, x: RegimeInput): string {
+    const y = o.year;
+    const burden = y.revenue > 0 ? (y.companyTax + y.inss + y.irrf + y.dividendTax) / y.revenue : 0;
+    const pl = t(o.id === "simples-iii" && x.proLabore === undefined && x.activity !== "iii" ? "rg.opt.plFatorR" : "rg.opt.pl", { value: fmt.brl.format(y.proLabore) });
+    return `<li class="card opt${best ? " best" : ""}${o.available ? "" : " off"}" style="--s: var(--s-${o.id})">
+      <div class="opt-head">
+        <h2><span class="dot" aria-hidden="true"></span>${esc(name(o.id))}</h2>
+      </div>
+      ${
+        o.available
+          ? `<p class="opt-net">${esc(t("rg.opt.year", { value: fmt.brl0.format(y.net) }))}</p>
+             <p class="opt-sub">${esc(t("rg.opt.month", { value: fmt.brl0.format(y.net / 12) }))}</p>
+             <p class="opt-sub">${esc(pl)} · ${esc(t("rg.opt.burden", { pct: fmt.pct1.format(burden) }))}</p>
+             ${y.shortfall ? `<p class="opt-warn">${esc(t("cp.shortfall", { value: fmt.brl0.format(y.shortfall) }))}</p>` : ""}
+             <details class="opt-details"><summary>${esc(t("rg.opt.details"))}</summary>
+               <table class="breakdown">${pjRows(y, { iss: x.iss ?? ISS_DEFAULT, exported: !!x.export }, fmt)}</table>
+             </details>`
+          : `<p class="opt-sub">${esc(t("rg.opt.unavailable"))}</p>`
+      }
+    </li>`;
+  }
+
+  let last: RegimeInput | null = null;
+
+  function render() {
+    const x = inputs();
+    syncUrl();
+    if (!x) {
+      $("hero").classList.add("stale");
+      return;
+    }
+    $("hero").classList.remove("stale");
+    last = x;
+    const opts = regimeOptions(x);
+    const best = opts[0];
+    const avail = opts.filter((o) => o.available);
+    const second = avail[1];
+    $("hero-value").textContent = name(best.id);
+    const stat = (label: string, value: string) => `<div><dt>${esc(label)}</dt><dd class="num">${esc(value)}</dd></div>`;
+    $("stats").innerHTML = [
+      stat(t("rg.stat.year"), fmt.brl0.format(best.year.net)),
+      stat(t("rg.stat.month"), fmt.brl0.format(best.year.net / 12)),
+      second ? stat(t("rg.stat.lead", { option: name(second.id) }), `+${fmt.brl0.format(best.year.net - second.year.net)}`) : "",
+    ].join("");
+    $("hero-only").hidden = !!second;
+    $("hero-only").textContent = second ? "" : t("rg.hero.only");
+    $("options").innerHTML = opts.map((o, k) => optionHtml(o, k === 0, x)).join("");
+
+    // onde a resposta muda (com o mesmo resto dos dados)
+    const sw = switchPoints(x);
+    $("switches").innerHTML = (
+      sw.length
+        ? sw.map((s) => t("rg.switch.item", { value: fmt.brl0.format(s.invoice), to: name(s.to), from: name(s.from) }))
+        : [t("rg.switch.none", { option: name(best.id) })]
+    )
+      .map((s) => `<li>${esc(s)}</li>`)
+      .join("");
+    drawChart(x, sw);
+
+    $("mbar-value").textContent = name(best.id);
+    $("mbar-extra").textContent = t("rg.opt.year", { value: fmt.brl0.format(best.year.net) });
+  }
+
+  // ---------------------------------------------------------------- gráfico
+  function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, text?: string) {
+    const e = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  interface Series {
+    id: OptionId;
+    pts: [number, number][];
+  }
+  let chartData: { xs: number[]; series: Series[]; sx: (v: number) => number; sy: (v: number) => number; top: number; bottom: number } | null = null;
+
+  function drawChart(x: RegimeInput, switches: Switch[]) {
+    const box = $("chart");
+    const w = Math.max(280, box.clientWidth);
+    const h = w < 520 ? 220 : 260;
+    const months = x.months ?? 12;
+    const ceilingMonthly = SIMPLES_LIMIT / months;
+    // faixa em volta do faturamento atual, alcançando a próxima troca acima dele (as outras estão na lista)
+    const next = switches.find((s) => s.invoice > x.invoice)?.invoice;
+    const xmax = Math.min(Math.max(ceilingMonthly * 1.1, x.invoice * 1.5), Math.max(30_000, x.invoice * 2.5, next ? next * 1.25 : 0));
+    const xmin = Math.max(1_000, x.invoice * 0.3);
+    const N = 90;
+    const xs = Array.from({ length: N }, (_, k) => xmin + ((xmax - xmin) * k) / (N - 1));
+    // pró-labore fixo ou sempre Anexo III: uma linha de Simples só (com valor fixo, o anexo sai do Fator R)
+    const ids = ORDER.filter((id) => id !== "simples-v" || (x.activity !== "iii" && x.proLabore === undefined));
+    const series: Series[] = ids.map((id) => ({ id, pts: [] }));
+    for (const v of xs) {
+      const share = netShare(x, v);
+      const simplesFixed = x.proLabore !== undefined ? (share["simples-iii"] ?? share["simples-v"]) : undefined;
+      for (const s of series) {
+        const y = s.id === "simples-iii" && x.proLabore !== undefined ? simplesFixed : share[s.id];
+        if (y !== undefined) s.pts.push([v, y]);
+      }
+    }
+    const all = series.flatMap((s) => s.pts.map((p) => p[1]));
+    const step = 0.05;
+    let lo = Math.floor(Math.min(...all) / step) * step;
+    let hi = Math.ceil(Math.max(...all) / step) * step;
+    if (hi - lo < 0.1) hi = lo + 0.1;
+    const wide = w >= 560;
+    const m = { l: 44, r: wide ? 128 : 12, t: 12, b: 30 };
+    const sx = (v: number) => m.l + ((v - xmin) / (xmax - xmin)) * (w - m.l - m.r);
+    const sy = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * (h - m.t - m.b);
+    const svg = el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${t("rg.chart.title")}. ${t("rg.chart.desc")}` });
+    // grade e eixo y (recessivos)
+    for (let v = lo; v <= hi + 1e-9; v += step * (hi - lo > 0.3 ? 2 : 1)) {
+      svg.append(el("line", { x1: m.l, x2: w - m.r, y1: sy(v), y2: sy(v), class: "grid" }));
+      svg.append(el("text", { x: m.l - 6, y: sy(v) + 4, class: "ax", "text-anchor": "end" }, fmt.pct0.format(v)));
+    }
+    // eixo x: 4 a 5 marcas redondas
+    const raw = (xmax - xmin) / 4;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const tick = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw)!;
+    for (let v = Math.ceil(xmin / tick) * tick; v <= xmax; v += tick) {
+      svg.append(el("text", { x: sx(v), y: h - 10, class: "ax", "text-anchor": "middle" }, fmt.brlK.format(v)));
+    }
+    // você
+    const yx = sx(Math.min(Math.max(x.invoice, xmin), xmax));
+    svg.append(el("line", { x1: yx, x2: yx, y1: m.t, y2: h - m.b, class: "you" }));
+    // linhas
+    for (const s of series) {
+      if (!s.pts.length) continue;
+      const d = s.pts.map(([a, b], k) => `${k ? "L" : "M"}${sx(a).toFixed(1)},${sy(b).toFixed(1)}`).join("");
+      svg.append(el("path", { d, class: "line", style: `stroke: var(--s-${s.id})` }));
+    }
+    // onde a melhor opção muda (só as trocas dentro da faixa): linha fina e ponto na linha que passa à frente
+    for (const sw of switches) {
+      if (sw.invoice <= xmin || sw.invoice >= xmax) continue;
+      const share = netShare(x, sw.invoice)[sw.to];
+      const sxv = sx(sw.invoice);
+      svg.append(el("line", { x1: sxv, x2: sxv, y1: m.t, y2: h - m.b, class: "switch" }));
+      if (share !== undefined) svg.append(el("circle", { cx: sxv, cy: sy(share), r: 4.5, class: "switch-dot", style: `fill: var(--s-${sw.to})` }));
+    }
+    // "você" por cima das linhas, com um contorno da cor do fundo para não se misturar a elas
+    svg.append(el("text", { x: yx + 5, y: m.t + 10, class: "ax you-label" }, t("rg.chart.you")));
+    // rótulos diretos no fim de cada linha (só com espaço; a legenda está sempre lá)
+    if (wide) {
+      const ends = series
+        .filter((s) => s.pts.length)
+        .map((s) => ({ id: s.id, y: sy(s.pts.at(-1)![1]), x: sx(s.pts.at(-1)![0]) }))
+        .sort((a, b) => a.y - b.y);
+      for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k].y = ends[k - 1].y + 14;
+      // sem sair da área do gráfico: se o último passou do fundo, sobe todos
+      const over = ends.length ? ends.at(-1)!.y - (h - m.b) : 0;
+      if (over > 0) for (const e of ends) e.y -= over;
+      for (const e of ends) svg.append(el("text", { x: e.x + 6, y: e.y + 4, class: "end" }, lineName(e.id).replace("Simples Nacional, ", "")));
+    }
+    // camada de hover
+    const cross = el("line", { x1: 0, x2: 0, y1: m.t, y2: h - m.b, class: "cross", visibility: "hidden" });
+    svg.append(cross);
+    const hit = el("rect", { x: m.l, y: 0, width: Math.max(0, w - m.l - m.r), height: h, fill: "transparent" });
+    svg.append(hit);
+    box.replaceChildren(svg);
+    chartData = { xs, series, sx, sy, top: m.t, bottom: h - m.b };
+    const tip = $("tip");
+    const move = (ev: PointerEvent) => {
+      if (!chartData) return;
+      const r = svg.getBoundingClientRect();
+      const px = ev.clientX - r.left;
+      let k = 0;
+      for (let j = 1; j < xs.length; j++) if (Math.abs(sx(xs[j]) - px) < Math.abs(sx(xs[k]) - px)) k = j;
+      const v = xs[k];
+      cross.setAttribute("x1", String(sx(v)));
+      cross.setAttribute("x2", String(sx(v)));
+      cross.setAttribute("visibility", "visible");
+      const revenue = v * (x.months ?? 12);
+      const ranked = series
+        .map((s) => ({ id: s.id, p: s.pts.find((p) => p[0] === v) }))
+        .filter((r) => r.p)
+        .sort((a, b) => b.p![1] - a.p![1]);
+      const rows = ranked
+        .map(
+          (r) =>
+            `<div class="tip-row" style="--s: var(--s-${r.id})"><span class="dot"></span><span>${esc(lineName(r.id))}</span><b class="num">${esc(fmt.pct1.format(r.p![1]))}</b><span class="tip-yr num">${esc(t("rg.opt.year", { value: fmt.brlK.format(r.p![1] * revenue) }))}</span></div>`,
+        )
+        .join("");
+      const bestHere = ranked[0] ? `<div class="tip-best">${esc(t("rg.chart.best", { option: lineName(ranked[0].id) }))}</div>` : "";
+      tip.innerHTML = `<div class="tip-head">${esc(t("rg.chart.x"))}: <b class="num">${esc(fmt.brl0.format(v))}</b></div>${bestHere}${rows}`;
+      tip.hidden = false;
+      const tw = 250;
+      tip.style.left = `${sx(v) + 12 + tw > w ? Math.max(0, sx(v) - tw - 12) : sx(v) + 12}px`;
+      tip.style.top = `${m.t + 8}px`;
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerdown", move);
+    hit.addEventListener("pointerleave", () => {
+      cross.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+    });
+    $("legend").innerHTML = series.map((s) => `<li style="--s: var(--s-${s.id})"><span class="dot" aria-hidden="true"></span>${esc(lineName(s.id))}</li>`).join("");
+  }
+
+  // ---------------------------------------------------------------- URL (só o que difere do padrão)
+  const FIELDS = ["i", "o", "cs", "cp", "d"] as const;
+  function syncUrl() {
+    const q = new URLSearchParams();
+    for (const id of FIELDS) {
+      const v = inp(id).value.trim();
+      if (!v) continue;
+      const x = parseAmount(v, sep);
+      if (!Number.isNaN(x) && x !== DEF[id]) q.set(id, String(x));
+    }
+    if (sel("m").value !== "12") q.set("m", sel("m").value);
+    if (sel("a").value !== "fator-r") q.set("a", sel("a").value);
+    if (inp("x").checked) q.set("x", "1");
+    const issV = parseAmount(inp("iss").value, sep);
+    if (inp("iss").value.trim() && !Number.isNaN(issV) && issV !== ISS_DEFAULT * 100) q.set("iss", String(issV));
+    if (sel("p").value === "custom") {
+      q.set("p", "custom");
+      const x = parseAmount(inp("pv").value, sep);
+      if (inp("pv").value.trim() && !Number.isNaN(x)) q.set("pv", String(x));
+    }
+    const s = q.toString();
+    history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  }
+  function load() {
+    const q = new URLSearchParams(location.search);
+    for (const id of FIELDS) {
+      const raw = q.get(id);
+      const v = raw !== null && Number.isFinite(Number(raw)) ? Number(raw) : DEF[id];
+      inp(id).value = id === "d" ? String(v) : fmt.money.format(v);
+    }
+    if (["11", "10"].includes(q.get("m") ?? "")) sel("m").value = q.get("m")!;
+    if (q.get("a") === "iii") sel("a").value = "iii";
+    inp("x").checked = q.get("x") === "1";
+    const issQ = Number(q.get("iss"));
+    inp("iss").value = fmt.rate.format(q.get("iss") && Number.isFinite(issQ) ? issQ : ISS_DEFAULT * 100);
+    if (q.get("p") === "custom") sel("p").value = "custom";
+    const pv = Number(q.get("pv"));
+    inp("pv").value = fmt.money.format(Number.isFinite(pv) && q.get("pv") ? pv : PJ_CURRENT.minWage);
+  }
+
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList.contains("money") || !el.value.trim()) return;
+    const x = parseAmount(el.value, sep);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  // o gráfico acompanha a largura real do cartão
+  let lastW = 0;
+  new ResizeObserver(() => {
+    const w = $("chart").clientWidth;
+    if (last && Math.abs(w - lastW) > 2) {
+      lastW = w;
+      drawChart(last, switchPoints(last));
+    }
+  }).observe($("chart"));
+  onLocaleChange(() => {
+    const vals = Object.fromEntries([...FIELDS, "pv", "iss"].map((id) => [id, inp(id).value.trim() ? parseAmount(inp(id).value, sep) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = id === "d" ? String(x) : id === "iss" ? fmt.rate.format(x) : fmt.money.format(x);
+    render();
+  });
+
+  load();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .form { display: grid; gap: 18px; }
+  fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+  fieldset + fieldset { padding-top: 16px; border-top: 1px solid var(--border); }
+  legend { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-weight: 650; font-size: 1rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 14px; align-items: end; }
+  .grid2 .full { grid-column: 1 / -1; }
+  /* empresa: sempre em pares (mês | custos, contador Simples | contador Presumido) */
+  .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 420px) { .pairs { grid-template-columns: minmax(0, 1fr); } }
+  .acc-hint { margin-top: -6px; }
+  .big { font-size: 1.125rem; min-height: 48px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  .check-field { display: grid; gap: 4px; }
+  .check-field .hint { margin: 0; padding-left: 24px; }
+  input.short { max-width: 160px; }
+  .warn-hint { color: var(--warn); }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  /* cores das opções (validadas: daltonismo, contraste e croma, em cada tema) */
+  .result {
+    --s-simples-iii: #08805c; --s-simples-v: #534ab7; --s-presumido: #b5491f;
+    display: grid; gap: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-theme="light"])) .result { --s-simples-iii: #36ad84; --s-simples-v: #958af0; --s-presumido: #e07a52; }
+  }
+  :global(html[data-theme="dark"]) .result { --s-simples-iii: #36ad84; --s-simples-v: #958af0; --s-presumido: #e07a52; }
+
+  .hero { display: grid; gap: 8px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-line { margin: 0; font-size: 0.9375rem; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 24px; margin: 0; padding-top: 12px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.25rem; font-weight: 650; }
+
+  .options { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  /* ao lado do formulário a coluna é estreita para três: uma embaixo da outra, como um ranking */
+  @media (min-width: 1000px) { .options { grid-template-columns: minmax(0, 1fr); } }
+  /* cartões criados pelo script: o CSS com escopo não chega neles, daí o :global dentro de .options */
+  .options :global(.opt) { display: grid; gap: 4px; align-content: start; border-top: 3px solid var(--s); font-variant-numeric: tabular-nums; }
+  .options :global(.opt.off) { opacity: 0.6; }
+  .options :global(.opt-head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .options :global(h2) { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+  .options :global(.dot) { width: 10px; height: 10px; border-radius: 50%; background: var(--s); flex: none; }
+  .options :global(.badge) { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); white-space: nowrap; }
+  .options :global(.opt-net) { margin: 4px 0 0; font-size: 1.375rem; font-weight: 650; font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .options :global(.opt-warn) { margin: 2px 0 0; font-size: 0.875rem; color: var(--warn); }
+  .options :global(.opt-sub) { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .options :global(.opt-details) { margin-top: 6px; }
+  .options :global(.opt-details summary) { cursor: pointer; font-size: 0.875rem; color: var(--accent-text); padding: 4px 0; min-height: 24px; }
+  .options :global(.breakdown) { width: 100%; border-collapse: collapse; font-size: 0.8125rem; margin-top: 8px; }
+  .options :global(.breakdown td) { padding: 5px 0; border-top: 1px solid var(--border); }
+  .options :global(.breakdown td.num) { text-align: right; white-space: nowrap; padding-left: 10px; }
+  .options :global(.breakdown tr.minus td) { color: var(--muted); }
+  .options :global(.breakdown tr.sub td) { font-weight: 600; }
+  .options :global(.breakdown tr.detail td:first-child) { padding-left: 12px; }
+  .options :global(.breakdown tr.total td) { font-weight: 700; border-top: 2px solid var(--border-strong); }
+
+  .chart-card { position: relative; display: grid; gap: 8px; }
+  .chart-card h2 { margin: 0; font-size: 1.0625rem; }
+  .chart-card h3 { margin: 8px 0 0; font-size: 0.9375rem; }
+  .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.875rem; }
+  .legend :global(li) { display: flex; align-items: center; gap: 6px; }
+  .legend :global(.dot), .tip :global(.dot) { width: 10px; height: 10px; border-radius: 50%; background: var(--s); }
+  /* a largura vem do cartão (o SVG é redesenhado pelo ResizeObserver); o SVG antigo nunca a segura */
+  .chart { position: relative; min-height: 220px; min-width: 0; overflow: hidden; }
+  .chart :global(svg) { display: block; max-width: 100%; height: auto; touch-action: pan-y; }
+  .chart :global(.grid) { stroke: var(--border); stroke-width: 1; }
+  .chart :global(.ax) { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+  .chart :global(.end) { fill: var(--text); font-size: 12px; font-family: var(--sans); }
+  .chart :global(.line) { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart :global(.you) { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; }
+  .chart :global(.you-label) { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .chart :global(.switch) { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 1 3; }
+  .chart :global(.switch-dot) { stroke: var(--surface); stroke-width: 2; }
+  .chart :global(.cross) { stroke: var(--muted); stroke-width: 1; }
+  .tip {
+    position: absolute; z-index: 2; width: 250px; pointer-events: none; padding: 8px 10px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); font-size: 0.8125rem; display: grid; gap: 4px;
+  }
+  .chart-wrap { position: relative; }
+  .tip :global(.tip-row) { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 0 6px; }
+  .tip :global(.tip-yr) { grid-column: 2 / -1; color: var(--muted); font-size: 0.75rem; }
+  .tip :global(.tip-best) { font-weight: 600; }
+  .switches { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.9375rem; }
+
+  .missing, .about { margin-top: 16px; }
+  .missing h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .missing ul, .about ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .about ul { margin-top: 12px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+</style>

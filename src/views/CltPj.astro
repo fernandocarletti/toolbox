@@ -104,7 +104,8 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
           </div>
           <div class="field" id="pv-box" hidden>
             <label for="pv" {...T("cp.pl.value")}>{t("cp.pl.value")}</label>
-            <input id="pv" inputmode="decimal" autocomplete="off" class="num money" />
+            <input id="pv" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="pv-low" />
+            <span class="hint warn-hint" id="pv-low" hidden {...T("cp.pl.low")}>{t("cp.pl.low")}</span>
           </div>
         </div>
       </fieldset>
@@ -139,6 +140,7 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
           <p class="muted small" id="fator"></p>
           <p class="muted small" id="regime-other" hidden></p>
           <p class="muted small" id="withheld" hidden></p>
+          <p class="note note-error" id="shortfall" hidden></p>
         </div>
       </div>
     </section>
@@ -169,6 +171,7 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
   import { cltGrossFor, cltYear, ISS_DEFAULT, pjBoth, SIMPLES_ISS_SUBLIMIT, pjInvoiceFor, pjYear, PJ_CURRENT, type Activity, type CltInput, type PjInput, type ProLabore, type Regime } from "../lib/clt-pj";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
+  import { esc, pjRows, row as rowHtml } from "../scripts/pj-breakdown";
   import { onLocaleChange, t } from "../i18n";
   import { decimalSep, nf } from "../i18n/format";
   import "../i18n/clt-pj";
@@ -195,7 +198,6 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
     const x = parseAmount(v, sep);
     return Number.isNaN(x) || x < 0 ? NaN : x;
   };
-  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
   function inputs(): { clt: CltInput; pj: PjInput } | null {
     const s = num("s", DEF.s);
@@ -220,6 +222,7 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
     let proLabore: ProLabore = pMode as ProLabore;
     if (pMode === "custom") {
       const pv = num("pv", PJ_CURRENT.minWage);
+      $("pv-low").hidden = Number.isNaN(pv) || pv >= PJ_CURRENT.minWage;
       if (Number.isNaN(pv)) return null;
       proLabore = { monthly: pv };
     }
@@ -229,9 +232,7 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
     };
   }
 
-  function row(label: string, value: number, cls = "") {
-    return `<tr class="${cls}"><td>${esc(label)}</td><td class="num">${esc(fmt.brl.format(value))}</td></tr>`;
-  }
+  const row = (label: string, value: number, cls = "") => rowHtml(fmt, label, value, cls);
 
   // o valor do salário mínimo no rótulo, no formato do idioma da tela (o HTML vem no do build)
   const localizeStatic = () => ($("pl-min").textContent = t("cp.pl.minimum", { value: fmt.brl.format(PJ_CURRENT.minWage) }));
@@ -274,39 +275,9 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
       row(t("cp.row.total"), y.total, "total"),
     ].join("");
 
-    const brl = (v: number) => fmt.brl.format(v);
-    const pr = p.presumido;
     $("regime-line").textContent =
       t(p.regime === "simples" ? "cp.used.simples" : "cp.used.presumido", { annex: p.annex }) + (x.pj.export ? ` · ${t("cp.used.export")}` : "");
-    $("pj-table").innerHTML = [
-      row(t("cp.row.revenue", { months: String(p.months) }), p.revenue),
-      ...(pr
-        ? [
-            row(t("cp.row.companyTax"), -p.companyTax, "sub"),
-            row(t("cp.row.irpj"), -pr.irpj, "minus detail"),
-            row(t("cp.row.csll"), -pr.csll, "minus detail"),
-            ...(x.pj.export
-              ? []
-              : [
-                  row(t("cp.row.pis"), -pr.pis, "minus detail"),
-                  row(t("cp.row.cofins"), -pr.cofins, "minus detail"),
-                  row(t("cp.row.iss", { rate: fmt.pct.format(x.pj.iss!) }), -pr.iss, "minus detail"),
-                ]),
-            row(t("cp.row.cpp"), -pr.cpp, "minus detail"),
-          ]
-        : [
-            row(t("cp.row.das", { annex: p.annex, rate: fmt.pct.format(p.dasRate) }), -p.das, "minus"),
-            p.issOutside ? row(t("cp.row.issOutside", { rate: fmt.pct.format(x.pj.iss!) }), -p.issOutside, "minus") : "",
-          ]),
-      p.accountant ? row(t("cp.row.accountant"), -p.accountant, "minus") : "",
-      p.other ? row(t("cp.row.other"), -p.other, "minus") : "",
-      row(t("cp.row.proLabore", { value: brl(p.proLabore) }), p.proLaboreYear, "sub"),
-      row(t("cp.row.plInss"), -p.inss, "minus"),
-      p.irrf ? row(t("cp.row.plIrrf"), -p.irrf, "minus") : "",
-      row(t("cp.row.dividends"), p.dividends, "sub"),
-      p.dividendTax ? row(t("cp.row.divTax"), -p.dividendTax, "minus") : "",
-      row(t("cp.row.total"), p.net, "total"),
-    ].join("");
+    $("pj-table").innerHTML = pjRows(p, { iss: x.pj.iss!, exported: !!x.pj.export }, fmt);
     $("fator").textContent = p.regime === "simples" && x.pj.activity === "fator-r" ? t("cp.fatorR", { ratio: fmt.pct0.format(p.fatorR) }) : "";
     // o outro regime, para comparar (no Simples acima do teto não há o que comparar)
     const both = pjBoth(x.pj);
@@ -327,6 +298,8 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
     $("regime-other").textContent = comparable && !better ? text : "";
     $("regime-switch").textContent = t("cp.regime.switch", { regime: otherName });
     $("regime-switch").dataset.regime = other.regime;
+    $("shortfall").hidden = !p.shortfall;
+    $("shortfall").textContent = p.shortfall ? t("cp.shortfall", { value: fmt.brl0.format(p.shortfall) }) : "";
     $("withheld").hidden = !p.withheld;
     $("withheld").textContent = p.withheld ? t("cp.withheld", { value: fmt.brl0.format(p.withheld) }) : "";
     const warn = $("warn");
@@ -447,6 +420,7 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
   .check-field { display: grid; gap: 4px; }
   .check-field .hint { margin: 0; padding-left: 24px; }
   input.short { max-width: 160px; }
+  .warn-hint { color: var(--warn); }
   .regime-tip { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
   .breakdown :global(tr.total td) { font-weight: 700; border-top: 2px solid var(--border-strong); }
   .breakdown :global(tr.muted td) { color: var(--faint); }

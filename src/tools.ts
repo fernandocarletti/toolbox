@@ -13,6 +13,7 @@ import "./i18n/fixed-income";
 import "./i18n/rent-or-buy";
 import "./i18n/salary";
 import "./i18n/clt-pj";
+import "./i18n/pj-regime";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
@@ -171,6 +172,19 @@ export const tools: Tool[] = [
     ],
   },
   {
+    slug: "pj-tax-regime",
+    category: "fin",
+    icon: "receipt-tax",
+    shortcuts: [
+      {
+        labelKey: "rg.shortcut",
+        href: "/pj-tax-regime/",
+        keywords: `${allLangs("tool.pj-tax-regime.name")} ${allLangs("rg.shortcut")} regime tributário tributario tax regime simples nacional lucro presumido anexo iii anexo v fator r pj pessoa jurídica empresa mei lucro real das pró-labore pro labore contador accountant iss pis cofins irpj csll`,
+        featured: true,
+      },
+    ],
+  },
+  {
     slug: "converters",
     category: "dev",
     icon: "arrows-exchange",
@@ -271,8 +285,9 @@ export const RELATED: Record<string, string[]> = {
   mortgage: ["rent-or-buy", "fixed-income", "inflation", "salary"],
   "fixed-income": ["inflation", "mortgage", "rent-or-buy", "salary"],
   "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
-  salary: ["clt-vs-pj", "fixed-income", "mortgage", "inflation"],
-  "clt-vs-pj": ["salary", "fixed-income", "inflation"],
+  salary: ["clt-vs-pj", "pj-tax-regime", "fixed-income", "mortgage"],
+  "clt-vs-pj": ["pj-tax-regime", "salary", "fixed-income"],
+  "pj-tax-regime": ["clt-vs-pj", "salary", "fixed-income"],
   converters: ["hash", "uuid", "cron"],
   cron: ["date-time", "subnets", "converters"],
   hash: ["uuid", "converters", "cpf-cnpj"],

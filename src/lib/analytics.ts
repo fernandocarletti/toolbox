@@ -35,6 +35,7 @@ export const TOOLS = [
   "rent-or-buy",
   "salary",
   "clt-vs-pj",
+  "pj-tax-regime",
   "converters",
   "cron",
   "hash",

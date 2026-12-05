@@ -70,6 +70,7 @@ export function pagePaths(): string[] {
     "/rent-or-buy/",
     "/salary/",
     "/clt-vs-pj/",
+    "/pj-tax-regime/",
     "/cron/",
     "/hash/",
     "/uuid/",

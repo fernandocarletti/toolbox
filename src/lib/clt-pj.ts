@@ -15,20 +15,29 @@
 //     a renda do ano for até R$ 600 mil, senão abate do IRPFM;
 //   - IRPFM (art. 16-A): renda total do ano acima de R$ 600 mil paga no mínimo
 //     (renda ÷ 60 mil − 10)% da renda, até 10% a partir de R$ 1,2 milhão, menos o IR já pago.
-//     O redutor do art. 16-B (soma com a alíquota da empresa acima de 34%) fica de fora: como
-//     ele se aplica ao Simples ainda não está regulamentado.
+//     A "renda" aqui é só pró-labore + lucros desta empresa (outras rendas do ano também contam
+//     na lei, §1º) e o crédito é o IRRF do ano (a lei usa o IR devido na declaração).
+//     O redutor do art. 16-B (alíquota da empresa + IRPFM acima de 34%) fica de fora: com o IRPJ e
+//     a CSLL de uma empresa de um sócio (perto de 8% a 14% do lucro) a soma raramente passa de 34%;
+//     pode pesar no Presumido com custos altos.
 // - Lucro Presumido (serviços): IRPJ 15% e CSLL 9% sobre a base presumida (32% da receita),
 //   adicional de 10% do IRPJ sobre a base acima de R$ 20 mil por mês; PIS 0,65% e COFINS 3%
 //   (cumulativos) e ISS (2% a 5%, da cidade) sobre a receita; INSS patronal de 20% sobre o
 //   pró-labore, à parte (sem o Fator R, o pró-labore mínimo é o que sobra mais). O adicional é
-//   apurado por trimestre (R$ 60 mil); com receita igual todo mês, dá o mesmo que R$ 240 mil no ano.
+//   apurado por trimestre (R$ 60 mil de base); com 10 ou 11 meses faturados (o mês sem nota no fim
+//   do ano) o último trimestre fica mais leve e não usa todo o limite (Lei 9.430 art. 4º).
+//   Receita anual até R$ 120 mil: presunção de 16% no IRPJ (Lei 9.250/1995 art. 40; não vale para
+//   profissões regulamentadas, hospitais e transporte); a CSLL segue em 32%.
 //   LC 224/2025 art. 4º §§4º-5º: presunção 10% maior (32% → 35,2%) só sobre a receita do ano acima
 //   de R$ 5 milhões; na CSLL vale a partir do 2º trimestre de 2026 (limite de R$ 3,75 milhões em
 //   abr–dez, ou seja 75% do excesso anual com receita igual todo mês; Receita, P&R v5, 11–13).
 //   A LC 239/2026 sobe o acréscimo para 20% a partir de 2027. CBS/IBS de 2026 (0,9% + 0,1%) são
 //   só informativos (LC 214 art. 348, Ato Conjunto RFB/CGIBS 1/2025): nenhum efeito em dinheiro.
 //   Lucros: supõe escrituração contábil, que permite distribuir isento todo o lucro apurado (sem
-//   ela, só a base presumida menos IRPJ, CSLL, PIS e COFINS; IN RFB 1.700/2017 art. 238).
+//   ela, só a base presumida menos IRPJ, CSLL, PIS e COFINS; IN RFB 1.700/2017 art. 238). No
+//   Simples é igual: sem ela, só 32% da receita menos a parte de IRPJ do DAS (LC 123 art. 14).
+// - Receita que não cobre impostos, pró-labore e custos: o que falta sai do bolso do sócio
+//   (`shortfall`, descontado do que sobra), em vez de virar lucro zero com o pró-labore inteiro.
 // - Exportação de serviço (pagamento do exterior com ingresso de divisas): no Simples, a parte de
 //   COFINS, PIS e ISS sai do DAS (LC 123 art. 18 §4º-A IV e §14, pela repartição do anexo, com o
 //   ISS limitado a 5% e o excesso repassado aos tributos federais, §1º-B); no Presumido, PIS e
@@ -71,6 +80,8 @@ export interface PjTables {
     cofins: number;
     /** INSS patronal sobre o pró-labore (sem teto). */
     cpp: number;
+    /** Lei 9.250/1995 art. 40: serviços em geral com receita anual até `upTo` usam `base` só no IRPJ (não vale para profissões regulamentadas). */
+    smallServices: { upTo: number; base: number } | null;
     /** LC 224/2025: acréscimo à presunção sobre a receita do ano acima de `from`; na CSLL, `csllShare` do excesso (2026: 0,75). */
     surcharge: { from: number; extra: number; csllShare: number } | null;
   };
@@ -116,6 +127,7 @@ export const PJ_TABLES: PjTables[] = [
       pis: 0.0065,
       cofins: 0.03,
       cpp: 0.2,
+      smallServices: { upTo: 120_000, base: 0.16 },
       surcharge: { from: 5_000_000, extra: 0.1, csllShare: 0.75 },
     },
   },
@@ -227,7 +239,9 @@ export interface PjYear {
   withheld: number;
   /** IRPFM devido no ano (já com o IR do pró-labore abatido): o custo real sobre os lucros. */
   dividendTax: number;
-  /** Sobra para a pessoa no ano: pró-labore líquido + lucros líquidos. */
+  /** Quanto falta no ano quando o faturamento não cobre impostos, pró-labore e custos (sai do bolso do sócio). */
+  shortfall: number;
+  /** Sobra para a pessoa no ano: pró-labore líquido + lucros líquidos − o que faltou. */
   net: number;
   /** A receita passou do teto do Simples (no Simples, a conta deixa de valer). */
   overLimit: boolean;
@@ -239,7 +253,8 @@ function pjWith(i: Resolved, monthlyPL: number, regime: Regime, t: Tables, s: Pj
   const revenue = r2(i.invoice * i.months);
   const plYear = r2(monthlyPL * 12);
   const fatorR = revenue > 0 ? plYear / revenue : 0;
-  const annex: Annex = i.activity === "iii" || fatorR >= s.fatorR ? "III" : "V";
+  // tolerância: 18.005,40 × 12 ÷ 771.660 dá 0,27999999999999997 em ponto flutuante
+  const annex: Annex = i.activity === "iii" || fatorR >= s.fatorR - 1e-9 ? "III" : "V";
   let dasRate = 0;
   let das = 0;
   let issOutside = 0;
@@ -252,10 +267,19 @@ function pjWith(i: Resolved, monthlyPL: number, regime: Regime, t: Tables, s: Pj
     const p = s.presumido;
     // acréscimo da LC 224 sobre a parte da receita acima do limite
     const extra = p.surcharge ? Math.max(0, revenue - p.surcharge.from) * p.base * p.surcharge.extra : 0;
-    const base = revenue * p.base + extra;
+    // serviços em geral até R$ 120 mil no ano: 16% no IRPJ (a CSLL segue em 32%)
+    const irpjRate = p.smallServices && revenue <= p.smallServices.upTo ? p.smallServices.base : p.base;
+    const base = revenue * irpjRate + extra;
     const csllBase = revenue * p.base + extra * (p.surcharge?.csllShare ?? 0);
+    // adicional por trimestre (R$ 20 mil × 3 meses de base), com os meses faturados do começo do ano
+    // (o mês sem nota no fim): 10 ou 11 meses deixam um trimestre mais leve, que não usa todo o limite
+    let additional = 0;
+    for (let q = 0; q < 4; q++) {
+      const share = revenue > 0 ? (Math.min(3, Math.max(0, i.months - 3 * q)) * i.invoice) / revenue : 0;
+      additional += Math.max(0, base * share - p.additionalFrom / 4) * p.additional;
+    }
     presumido = {
-      irpj: r2(base * p.irpj + Math.max(0, base - p.additionalFrom) * p.additional),
+      irpj: r2(base * p.irpj + additional),
       csll: r2(csllBase * p.csll),
       pis: i.export ? 0 : r2(revenue * p.pis),
       cofins: i.export ? 0 : r2(revenue * p.cofins),
@@ -273,7 +297,10 @@ function pjWith(i: Resolved, monthlyPL: number, regime: Regime, t: Tables, s: Pj
   const irrfM = r2(tax - irrfReduction(monthlyPL, tax, t));
   const accountant = r2(i.accountant * 12);
   const other = r2(i.other * 12);
-  const dividends = Math.max(0, r2(revenue - companyTax - plYear - accountant - other));
+  const left = r2(revenue - companyTax - plYear - accountant - other);
+  // sem lucro, o pró-labore e os custos que passam da receita saem do bolso do sócio (aporte)
+  const dividends = Math.max(0, left);
+  const shortfall = Math.max(0, -left);
   // retenção mês a mês: lucro distribuído em parcelas iguais nos meses faturados; vale o total do mês
   const perMonth = i.months > 0 ? dividends / i.months : 0;
   const withheld = s.dividends && perMonth > s.dividends.monthlyLimit ? r2(dividends * s.dividends.rate) : 0;
@@ -305,7 +332,8 @@ function pjWith(i: Resolved, monthlyPL: number, regime: Regime, t: Tables, s: Pj
     dividends,
     withheld,
     dividendTax,
-    net: r2(plYear - inss - irrf + dividends - dividendTax),
+    shortfall,
+    net: r2(plYear - inss - irrf + dividends - shortfall - dividendTax),
     overLimit: revenue > SIMPLES_LIMIT,
   };
 }

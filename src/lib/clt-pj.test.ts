@@ -34,6 +34,11 @@ describe("PJ no ano", () => {
     expect(p.irrf).toBe(0);
     expect(p.net).toBe(160_056);
   });
+  it("Fator R de exatamente 28% fica no Anexo III, mesmo com erro de ponto flutuante", () => {
+    const p = pjYear({ invoice: 64_305, regime: "simples", proLabore: "fator-r" });
+    expect(p.proLabore).toBe(18_005.4);
+    expect(p.annex).toBe("III");
+  });
   it("\"o melhor\" fica com o que sobra mais", () => {
     expect(pjYear(base).net).toBe(160_056);
     expect(pjYear({ ...base, activity: "iii" }).annex).toBe("III"); // fora do Fator R: sempre III, pró-labore mínimo
@@ -67,6 +72,13 @@ describe("PJ no ano", () => {
     expect(pjYear({ invoice: 300_000, regime: "simples" }).issOutside).toBe(0); // 3,6 milhões: ainda no DAS
     expect(pjYear({ invoice: 350_000, regime: "simples", export: true }).issOutside).toBe(0);
   });
+  it("receita que não cobre pró-labore e custos: o que falta sai do bolso, não vira lucro zero", () => {
+    expect(pjYear({ invoice: 0 }).net).toBe(-2_139.72); // só o INSS do pró-labore pago com dinheiro próprio
+    const p = pjYear({ invoice: 1_500, accountant: 300, regime: "simples" });
+    expect(p.shortfall).toBe(6_132); // 18.000 − 1.080 de DAS − 19.452 − 3.600
+    expect(p.dividends).toBe(0);
+    expect(p.net).toBe(11_180.28); // 19.452 − 2.139,72 − 6.132
+  });
   it("acima de R$ 4,8 milhões o Simples não vale", () => {
     expect(pjYear({ invoice: 500_000, regime: "simples" }).overLimit).toBe(true);
     expect(pjYear({ invoice: 500_000 }).regime).toBe("presumido"); // "auto" não escolhe o Simples acima do teto
@@ -90,6 +102,17 @@ describe("Lucro Presumido (serviços)", () => {
   it("adicional de 10% do IRPJ sobre a base presumida acima de R$ 240 mil no ano", () => {
     const p = pjYear({ invoice: 100_000, regime: "presumido" }); // base 384 mil
     expect(p.presumido!.irpj).toBe(384_000 * 0.15 + 144_000 * 0.1);
+  });
+  it("serviços com receita anual até R$ 120 mil: IRPJ sobre 16% (Lei 9.250 art. 40), CSLL segue em 32%", () => {
+    const p = pjYear({ invoice: 10_000, regime: "presumido" }); // 120 mil
+    expect(p.presumido!.irpj).toBe(2_880);
+    expect(p.presumido!.csll).toBe(3_456);
+    expect(pjYear({ invoice: 10_001, regime: "presumido" }).presumido!.irpj).toBeCloseTo(120_012 * 0.32 * 0.15, 2);
+  });
+  it("adicional do IRPJ por trimestre: 11 meses deixam o último trimestre abaixo do limite", () => {
+    // trimestres de 210, 210, 210 e 140 mil: bases de 67,2 mil (7,2 mil acima de 60 mil) e 44,8 mil
+    const p = pjYear({ invoice: 70_000, months: 11, regime: "presumido" });
+    expect(p.presumido!.irpj).toBe(770_000 * 0.32 * 0.15 + 3 * 7_200 * 0.1); // 39.120
   });
   it("LC 224/2025: presunção 10% maior só sobre a receita acima de R$ 5 milhões (CSLL: 75% do excesso em 2026)", () => {
     expect(pjYear({ invoice: 400_000, regime: "presumido" }).presumido!.csll).toBe(4_800_000 * 0.32 * 0.09);
