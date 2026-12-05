@@ -5,6 +5,8 @@
 //   7811  TR mensal (período que começa no dia 1º), % a.m.
 //   1     dólar (PTAX venda), R$
 //   21619 euro (PTAX venda), R$
+//   25471 taxa média de juros PF, aquisição de veículos (recursos livres), % a.m.
+//   25464 taxa média de juros PF, crédito pessoal não consignado (recursos livres), % a.m.
 // e o IPCA acumulado em 12 meses e a média anual dos últimos 10 anos, calculados de
 // data/indices/ipca.json (rode update:indices antes).
 // São só valores padrão da calculadora: a pessoa pode trocar qualquer um.
@@ -59,7 +61,16 @@ const latest = async (code: number) => {
   return r;
 };
 
-const [cdi, selicOver, selicTarget, trRows, usd, eur] = await Promise.all([latest(4389), latest(1178), latest(432), last(7811, 12), latest(1), latest(21619)]);
+const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal] = await Promise.all([
+  latest(4389),
+  latest(1178),
+  latest(432),
+  last(7811, 12),
+  latest(1),
+  latest(21619),
+  latest(25471),
+  latest(25464),
+]);
 if (trRows.length < 12) throw new Error("TR: menos de 12 meses");
 
 const ipca = JSON.parse(await readFile("data/indices/ipca.json", "utf8")) as { months: [string, number][] };
@@ -70,7 +81,7 @@ const last120 = ipca.months.slice(-120);
 const ipca10 = (Math.pow(last120.reduce((f, [, p]) => f * (1 + p / 100), 1), 1 / 10) - 1) * 100;
 
 const out = {
-  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX); IPCA from data/indices/ipca.json",
+  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX), 25471 (PF vehicle loans, % a.m.), 25464 (PF non-payroll personal loans, % a.m.); IPCA from data/indices/ipca.json",
   cdi: { date: cdi.date, rate: cdi.value },
   selicOver: { date: selicOver.date, rate: selicOver.value },
   selicTarget: { date: selicTarget.date, rate: selicTarget.value },
@@ -78,6 +89,8 @@ const out = {
   ipca12: { until: last12.at(-1)![0], rate: Math.round(ipca12 * 100) / 100 },
   usd: { date: usd.date, rate: usd.value },
   eur: { date: eur.date, rate: eur.value },
+  // taxas médias mensais de novas operações com recursos livres, pessoa física (% a.m.; o mês sai com 1–2 meses de atraso)
+  loans: { vehicle: { date: vehicle.date, rate: vehicle.value }, personal: { date: personal.date, rate: personal.value } },
   ipcaAvg10: { from: last120[0][0], until: last120.at(-1)![0], rate: Math.round(ipca10 * 100) / 100 },
 };
 await writeFile("data/rates.json", `${JSON.stringify(out, null, 2)}\n`);

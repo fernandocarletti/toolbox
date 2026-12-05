@@ -73,6 +73,7 @@ export function pagePaths(): string[] {
     "/salary/",
     "/clt-vs-pj/",
     "/pj-tax-regime/",
+    "/loan/",
     ...LABOR_MODES.map((m) => `/labor/${m}/`),
     "/cron/",
     "/hash/",

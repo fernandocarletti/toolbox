@@ -34,6 +34,7 @@ const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: s
   { name: "salary", icon: "cash", color: "fin", title: "Salário líquido CLT", sub: "INSS e IR 2026 · 13º · férias · FGTS" },
   { name: "clt-vs-pj", icon: "scale", color: "fin", title: "CLT ou PJ?", sub: "Simples Nacional · Lucro Presumido · Fator R · 2026" },
   { name: "pj-tax-regime", icon: "receipt-tax", color: "fin", title: "Simples ou Presumido?", sub: "Regime tributário para PJ · Fator R · 2026" },
+  { name: "loan", icon: "car", color: "fin", title: "Financiamento de veículo", sub: "Empréstimo pessoal · parcela · IOF · CET" },
   { name: "labor", icon: "briefcase", color: "fin", title: "Rescisão, férias e 13º", sub: "CLT · aviso prévio · FGTS · 2026" },
   { name: "cron", icon: "clock-cog", color: "dev", title: "Cron expressions", sub: "crontab · systemd OnCalendar · next runs" },
   { name: "hash", icon: "fingerprint", color: "dev", title: "Hash generator", sub: "MD5 · SHA-256 · SHA-512 · BLAKE3 · HMAC" },

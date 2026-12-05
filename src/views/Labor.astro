@@ -435,7 +435,7 @@ const ICONS: Record<LaborMode, string> = { termination: "door-exit", vacation: "
   .warn-hint { color: var(--warn); }
   :global(.invalid) { border-color: var(--danger) !important; }
 
-  .result { display: grid; gap: 14px; }
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .hero { display: grid; gap: 10px; transition: opacity 0.2s; }
   .hero.stale { opacity: 0.45; }
   .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }

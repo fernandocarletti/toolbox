@@ -1,0 +1,455 @@
+---
+// Financiamento de veículo e empréstimo pessoal (/loan/): parcela, IOF, tarifas e CET; ou a taxa
+// real a partir da parcela oferecida. Contas em src/lib/loan.ts; taxas médias do BCB em
+// data/rates.json (`loans`).
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/loan";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+---
+
+<Base titleKey="ln.title" descriptionKey="ln.description" category="fin" wide sharePt>
+  <ToolHeader icon="car" titleKey="ln.title" summaryKey="ln.summary" />
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("ln.kind")}>{t("ln.kind")}</legend>
+        <div class="tabs tabs-line" role="tablist" aria-label={t("ln.kind")} data-t-attr="aria-label:ln.kind">
+          <button type="button" role="tab" data-kind="vehicle" aria-selected="true" {...T("ln.kind.vehicle")}>{t("ln.kind.vehicle")}</button>
+          <button type="button" role="tab" data-kind="personal" aria-selected="false" {...T("ln.kind.personal")}>{t("ln.kind.personal")}</button>
+        </div>
+        <div class="grid2" id="vehicle-box">
+          <div class="field">
+            <label for="p" {...T("ln.price")}>{t("ln.price")}</label>
+            <input id="p" inputmode="decimal" autocomplete="off" class="num money big" />
+          </div>
+          <div class="field">
+            <label for="e" {...T("ln.down")}>{t("ln.down")}</label>
+            <input id="e" inputmode="decimal" autocomplete="off" class="num money big" aria-describedby="e-share" />
+            <span class="hint" id="e-share"></span>
+          </div>
+        </div>
+        <div class="field" id="iof-box">
+          <label for="io" {...T("ln.iofKind")}>{t("ln.iofKind")}</label>
+          <select id="io" aria-describedby="io-hint">
+            {(["normal", "motorcycle", "exempt"] as const).map((x) => <option value={x} {...T(`ln.iofKind.${x}`)}>{t(`ln.iofKind.${x}`)}</option>)}
+          </select>
+          <span class="hint" id="io-hint" {...T("ln.iofKind.hint")}>{t("ln.iofKind.hint")}</span>
+        </div>
+        <div class="field" id="personal-box" hidden>
+          <label for="v" {...T("ln.amount")}>{t("ln.amount")}</label>
+          <input id="v" inputmode="decimal" autocomplete="off" class="num money big" />
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("ln.know")}>{t("ln.know")}</legend>
+        <div class="tabs tabs-line" role="tablist" aria-label={t("ln.know")} data-t-attr="aria-label:ln.know">
+          <button type="button" role="tab" data-know="rate" aria-selected="true" {...T("ln.know.rate")}>{t("ln.know.rate")}</button>
+          <button type="button" role="tab" data-know="payment" aria-selected="false" {...T("ln.know.payment")}>{t("ln.know.payment")}</button>
+        </div>
+        <div class="grid2">
+          <div class="field" id="rate-box">
+            <label for="r" {...T("ln.rate")}>{t("ln.rate")}</label>
+            <div class="inline">
+              <input id="r" inputmode="decimal" autocomplete="off" class="num" />
+              <select id="ru" aria-label={t("ln.rate")}>
+                <option value="m" {...T("ln.rate.monthly")}>{t("ln.rate.monthly")}</option>
+                <option value="a" {...T("ln.rate.annual")}>{t("ln.rate.annual")}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" id="payment-box" hidden>
+            <label for="y" {...T("ln.payment")}>{t("ln.payment")}</label>
+            <input id="y" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="n" {...T("ln.months")}>{t("ln.months")}</label>
+            <input id="n" inputmode="numeric" autocomplete="off" class="num" />
+          </div>
+          <div class="field">
+            <label for="f" {...T("ln.firstDue")}>{t("ln.firstDue")}</label>
+            <select id="f">
+              {[1, 2, 3].map((m) => <option value={m} {...T(`ln.firstDue.${m}`)}>{t(`ln.firstDue.${m}`)}</option>)}
+            </select>
+          </div>
+          <div class="field">
+            <label for="d" {...T("ln.start")}>{t("ln.start")}</label>
+            <input id="d" type="date" />
+          </div>
+          <div class="field">
+            <label for="tf" {...T("ln.fees")}>{t("ln.fees")}</label>
+            <input id="tf" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="tf-hint" />
+          </div>
+          <span class="hint full" id="tf-hint" {...T("ln.fees.hint")}>{t("ln.fees.hint")}</span>
+          <div class="field">
+            <label for="s" {...T("ln.insurance")}>{t("ln.insurance")}</label>
+            <input id="s" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="s-hint" />
+          </div>
+          <span class="hint full" id="s-hint" {...T("ln.insurance.hint")}>{t("ln.insurance.hint")}</span>
+          <label class="check full"><input type="checkbox" id="c" checked /> <span {...T("ln.financeCosts")}>{t("ln.financeCosts")}</span></label>
+        </div>
+      </fieldset>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" id="hero-label"></p>
+            <p id="hero-value" class="hero-value">—</p>
+            <p id="hero-sub" class="hero-sub"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+        <p class="market" id="market"></p>
+      </div>
+      <p class="note note-error" id="error" hidden></p>
+      <div class="card breakdown">
+        <h2 {...T("ln.breakdown")}>{t("ln.breakdown")}</h2>
+        <table id="table"></table>
+      </div>
+      <details class="card schedule">
+        <summary><span {...T("ln.schedule")}>{t("ln.schedule")}</span></summary>
+        <button type="button" class="btn btn-sm copy" id="copy"><Icon name="copy" /> <span {...T("ln.copy")}>{t("ln.copy")}</span></button>
+        <div class="scroll"><table id="rows"></table></div>
+      </details>
+    </section>
+  </div>
+
+  <section class="card missing">
+    <h2 {...T("ln.missing.title")}>{t("ln.missing.title")}</h2>
+    <ul data-list="ln.missing.items">
+      {tList("ln.missing.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </section>
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("ln.about.title")}>{t("ln.about.title")}</span></summary>
+    <ul data-list="ln.about.items">
+      {tList("ln.about.items", getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+
+  <ResultBar goKey="ln.bar.go" />
+
+  <Fragment slot="footer">
+    <p {...T("ln.footer")}>{t("ln.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { annualOf, iofRates, loan, localToday, monthlyOf, rateFor, type IofKind, type LoanResult } from "../lib/loan";
+  import { formatTable } from "../lib/table-format";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/loan";
+
+  type Kind = "vehicle" | "personal";
+  type Know = "rate" | "payment";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  /** Taxas médias do BCB (% a.m.), se o arquivo de taxas as tiver. */
+  const market = (rates as { loans?: Record<Kind, { date: string; rate: number }> }).loans;
+  const DEF = {
+    p: 80_000,
+    e: 20_000,
+    v: 10_000,
+    tf: 0,
+    s: 0,
+    y: 0,
+    n: { vehicle: 48, personal: 24 } as Record<Kind, number>,
+    r: { vehicle: market?.vehicle.rate ?? 2, personal: market?.personal.rate ?? 6 } as Record<Kind, number>,
+  };
+  let kind: Kind = "vehicle";
+  let know: Know = "rate";
+  let sep = decimalSep();
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol" }),
+      brl0: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      pct: nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      pct1: nf({ style: "percent", maximumFractionDigits: 1 }),
+      rate: nf({ maximumFractionDigits: 4 }),
+      times: nf({ maximumFractionDigits: 1 }),
+    };
+  }
+  const num = (id: string, def: number) => {
+    const v = inp(id).value.trim();
+    if (v === "") return def;
+    const x = parseAmount(v, sep);
+    return Number.isNaN(x) || x < 0 ? NaN : x;
+  };
+  const dateFmt = (iso: string) => new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "short", timeZone: "UTC" }).format(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
+  const row = (label: string, value: number, cls = "") => `<tr class="${cls}"><td>${esc(label)}</td><td class="num">${esc(fmt.brl.format(value))}</td></tr>`;
+
+  function setKind(k: Kind, user = false) {
+    if (user && k !== kind) {
+      // ao trocar, o prazo e a taxa padrão acompanham (se a pessoa não mexeu neles)
+      if (num("n", NaN) === DEF.n[kind]) inp("n").value = String(DEF.n[k]);
+      if (sel("ru").value === "m" && num("r", NaN) === DEF.r[kind]) inp("r").value = fmt.rate.format(DEF.r[k]);
+    }
+    kind = k;
+    for (const b of document.querySelectorAll<HTMLButtonElement>("[data-kind]")) b.setAttribute("aria-selected", String(b.dataset.kind === k));
+    $("vehicle-box").hidden = k !== "vehicle";
+    $("personal-box").hidden = k !== "personal";
+    $("iof-box").hidden = k !== "vehicle";
+  }
+  function setKnow(k: Know) {
+    know = k;
+    for (const b of document.querySelectorAll<HTMLButtonElement>("[data-know]")) b.setAttribute("aria-selected", String(b.dataset.know === k));
+    $("rate-box").hidden = k !== "rate";
+    $("payment-box").hidden = k !== "payment";
+  }
+
+  let last: LoanResult | null = null;
+  const parseStart = () => (/^\d{4}-\d{2}-\d{2}$/.test(inp("d").value) ? inp("d").value : null);
+
+  function render() {
+    syncUrl();
+    // só os campos visíveis contam; em branco: entrada, tarifas e seguro = 0; preço e valor são obrigatórios
+    const money = (id: string, required: boolean) => (required ? num(id, NaN) : num(id, 0));
+    const vals: Record<string, number> =
+      kind === "vehicle" ? { p: money("p", true), e: money("e", false) } : { v: money("v", true) };
+    Object.assign(vals, { tf: money("tf", false), s: money("s", false), n: Math.floor(num("n", NaN)) });
+    for (const id of ["p", "e", "v"]) if (!(id in vals)) inp(id).classList.remove("invalid");
+    for (const [id, x] of Object.entries(vals)) inp(id).classList.toggle("invalid", Number.isNaN(x));
+    const amount = kind === "vehicle" ? vals.p - vals.e : vals.v;
+    if (kind === "vehicle" && !Number.isNaN(amount)) inp("e").classList.toggle("invalid", !(amount > 0));
+    $("e-share").textContent = kind === "vehicle" && vals.p > 0 && vals.e >= 0 ? t("ln.downShare", { pct: fmt.pct1.format(vals.e / vals.p) }) : "";
+    const months = vals.n;
+    inp("n").classList.toggle("invalid", !(months >= 1 && months <= 420));
+    const startDate = parseStart();
+    inp("d").classList.toggle("invalid", !startDate);
+    const bad = Object.values(vals).some(Number.isNaN) || !(amount > 0) || !(months >= 1 && months <= 420) || !startDate;
+    const base = {
+      amount,
+      months,
+      fees: vals.tf,
+      insurance: vals.s,
+      financeCosts: inp("c").checked,
+      firstMonth: Number(sel("f").value),
+      start: startDate ?? undefined,
+      iof: iofRates(kind === "vehicle" ? (sel("io").value as IofKind) : "normal"),
+    };
+    let monthly = NaN;
+    $("error").hidden = true;
+    if (!bad && know === "rate") {
+      const r = num("r", NaN);
+      inp("r").classList.toggle("invalid", Number.isNaN(r));
+      monthly = sel("ru").value === "a" ? monthlyOf(r / 100) : r / 100;
+    } else if (!bad) {
+      const y = num("y", NaN);
+      inp("y").classList.toggle("invalid", !(y > 0));
+      if (y > 0) monthly = rateFor(y, base);
+      $("error").hidden = !(y > 0) || !Number.isNaN(monthly);
+      $("error").textContent = t("ln.noRate");
+    }
+    if (bad || Number.isNaN(monthly)) {
+      $("hero").classList.add("stale");
+      last = null;
+      return;
+    }
+    $("hero").classList.remove("stale");
+    const r = loan({ ...base, rate: monthly });
+    last = r;
+    if (know === "rate") {
+      $("hero-label").textContent = t("ln.hero.payment");
+      $("hero-value").textContent = t("ln.hero.times", { n: String(months), value: fmt.brl.format(r.payment) });
+      $("hero-sub").textContent = "";
+    } else {
+      $("hero-label").textContent = t("ln.hero.rate");
+      $("hero-value").textContent = t("ln.hero.rateValue", { monthly: fmt.pct.format(monthly) });
+      $("hero-sub").textContent = t("ln.stat.annual", { annual: fmt.pct.format(annualOf(monthly)) });
+    }
+    const stat = (k: string, v: string) => `<div><dt>${esc(t(k))}</dt><dd>${esc(v)}</dd></div>`;
+    $("stats").innerHTML = [
+      stat("ln.stat.total", fmt.brl0.format(r.totalPaid)),
+      stat("ln.stat.cost", fmt.brl0.format(r.cost)),
+      stat("ln.stat.cet", t("ln.stat.cetValue", { annual: fmt.pct.format(r.cetAnnual), monthly: fmt.pct.format(r.cetMonthly) })),
+    ].join("");
+    // comparação com a média do mercado (BCB), quando há a série
+    const m = market?.[kind];
+    if (m) {
+      // as médias do BCB se aproximam do custo total (incluem encargos): compara com o CET ao mês
+      const times = r.cetMonthly / (m.rate / 100);
+      $("market").textContent =
+        t("ln.market", { month: formatMonth(m.date.slice(0, 7)), rate: fmt.pct.format(m.rate / 100), kind: t(`ln.market.kind.${kind}`), cet: fmt.pct.format(r.cetMonthly) }) +
+        (times > 1.1 ? t("ln.market.above", { times: `${fmt.times.format(times)}×` }) : times >= 0.95 ? t("ln.market.near") : t("ln.market.below"));
+    } else $("market").textContent = "";
+    $("table").innerHTML = [
+      row(t("ln.row.amount"), amount),
+      r.iof ? row(t("ln.row.iof"), r.iof) : "",
+      r.fees ? row(t("ln.row.fees"), r.fees) : "",
+      r.insurance ? row(t("ln.row.insurance"), r.insurance) : "",
+      base.financeCosts ? row(t("ln.row.financed"), r.financed, "sub") : row(t("ln.row.upfront"), r.upfront, "sub"),
+      row(t("ln.row.interest"), r.interest),
+      row(t("ln.row.total"), r.totalPaid, "total"),
+    ].join("");
+    const cols = ["n", "date", "payment", "interest", "amortization", "balance"] as const;
+    $("rows").innerHTML =
+      `<thead><tr>${cols.map((c) => `<th>${esc(t(`ln.col.${c}`))}</th>`).join("")}</tr></thead><tbody>` +
+      r.rows.map((x) => `<tr><td>${x.n}</td><td>${esc(dateFmt(x.date))}</td>${(["payment", "interest", "amortization", "balance"] as const).map((c) => `<td>${esc(fmt.money.format(x[c]))}</td>`).join("")}</tr>`).join("") +
+      "</tbody>";
+    $("mbar-label").textContent = know === "rate" ? t("ln.hero.payment") : t("ln.hero.rate");
+    $("mbar-value").textContent = $("hero-value").textContent ?? "";
+    $("mbar-extra").textContent = `CET ${fmt.pct.format(r.cetAnnual)}`;
+  }
+
+  // ---------------------------------------------------------------- URL (só o que difere do padrão)
+  const MONEY = ["p", "e", "v", "tf", "s", "y"] as const;
+  function syncUrl() {
+    const q = new URLSearchParams();
+    if (kind !== "vehicle") q.set("k", kind);
+    if (know !== "rate") q.set("q", know);
+    // só os campos que valem para a escolha atual; em branco, entrada/tarifas/seguro valem 0
+    const used = new Set<string>([...(kind === "vehicle" ? ["p", "e"] : ["v"]), "tf", "s", ...(know === "payment" ? ["y"] : [])]);
+    for (const id of MONEY) {
+      if (!used.has(id)) continue;
+      const v = inp(id).value.trim();
+      const x = v ? parseAmount(v, sep) : ["e", "tf", "s"].includes(id) ? 0 : NaN;
+      if (!Number.isNaN(x) && x !== (DEF as unknown as Record<string, number>)[id]) q.set(id, String(x));
+    }
+    const n = inp("n").value.trim();
+    if (n && Number(n) !== DEF.n[kind]) q.set("n", n);
+    const rv = inp("r").value.trim() ? parseAmount(inp("r").value, sep) : NaN;
+    // a taxa e a data vão sempre no link: a taxa padrão (média do BCB) e "hoje" mudam com o tempo
+    if (!Number.isNaN(rv)) q.set("r", String(rv));
+    if (inp("d").value) q.set("d", inp("d").value);
+    if (sel("ru").value !== "m") q.set("ru", "a");
+    if (sel("f").value !== "1") q.set("f", sel("f").value);
+    if (kind === "vehicle" && sel("io").value !== "normal") q.set("io", sel("io").value);
+    if (!inp("c").checked) q.set("c", "0");
+    const s = q.toString();
+    history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  }
+  function load() {
+    const q = new URLSearchParams(location.search);
+    setKind(q.get("k") === "personal" ? "personal" : "vehicle");
+    setKnow(q.get("q") === "payment" ? "payment" : "rate");
+    for (const id of MONEY) {
+      const raw = q.get(id);
+      const v = raw !== null && Number.isFinite(Number(raw)) ? Number(raw) : (DEF as unknown as Record<string, number>)[id];
+      inp(id).value = id === "y" && !v ? "" : fmt.money.format(v);
+    }
+    const n = Number(q.get("n"));
+    inp("n").value = String(q.get("n") && Number.isFinite(n) ? n : DEF.n[kind]);
+    if (q.get("ru") === "a") sel("ru").value = "a";
+    const r = Number(q.get("r"));
+    inp("r").value = fmt.rate.format(q.get("r") && Number.isFinite(r) ? r : DEF.r[kind]);
+    inp("d").value = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") ?? "") ? q.get("d")! : localToday();
+    if (["2", "3"].includes(q.get("f") ?? "")) sel("f").value = q.get("f")!;
+    if (["motorcycle", "exempt"].includes(q.get("io") ?? "")) sel("io").value = q.get("io")!;
+    inp("c").checked = q.get("c") !== "0";
+  }
+
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-kind]"))
+    b.addEventListener("click", () => {
+      setKind(b.dataset.kind as Kind, true);
+      render();
+    });
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-know]"))
+    b.addEventListener("click", () => {
+      // passando a "sei a parcela", começa com a parcela da taxa atual
+      if (b.dataset.know === "payment" && !inp("y").value.trim() && last) inp("y").value = fmt.money.format(last.payment);
+      setKnow(b.dataset.know as Know);
+      render();
+    });
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList.contains("money") || !el.value.trim()) return;
+    const x = parseAmount(el.value, sep);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  $("copy").addEventListener("click", () => {
+    if (!last) return;
+    const head = (["n", "date", "payment", "interest", "amortization", "balance"] as const).map((c) => t(`ln.col.${c}`));
+    const rows = last.rows.map((x) => [String(x.n), dateFmt(x.date), fmt.money.format(x.payment), fmt.money.format(x.interest), fmt.money.format(x.amortization), fmt.money.format(x.balance)]);
+    void copyText(formatTable({ head, rows }, "tsv"));
+  });
+  onLocaleChange(() => {
+    const vals = Object.fromEntries([...MONEY, "r"].map((id) => [id, inp(id).value.trim() ? parseAmount(inp(id).value, sep) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = id === "r" ? fmt.rate.format(x) : fmt.money.format(x);
+    render();
+  });
+
+  load();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .form { display: grid; gap: 18px; }
+  fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+  fieldset + fieldset { padding-top: 16px; border-top: 1px solid var(--border); }
+  legend { float: left; width: 100%; padding: 0; margin: 0 0 2px; font-weight: 650; font-size: 1rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+  @media (max-width: 420px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .grid2 .full { grid-column: 1 / -1; }
+  .grid2 > .hint.full { margin-top: -6px; }
+  .big { font-size: 1.125rem; min-height: 48px; }
+  .inline { display: flex; gap: 8px; }
+  .inline input { flex: 1; min-width: 0; }
+  .inline select { width: auto; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
+  .check input { width: auto; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .hero { display: grid; gap: 12px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-sub { margin: 2px 0 0; font-size: 0.9375rem; }
+  .hero-sub:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 24px; margin: 0; padding-top: 12px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.125rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .market { margin: 0; font-size: 0.9375rem; }
+  .market:empty { display: none; }
+  .breakdown h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .breakdown table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .breakdown :global(td) { padding: 6px 0; border-top: 1px solid var(--border); }
+  .breakdown :global(tr:first-child td) { border-top: 0; }
+  .breakdown :global(td.num) { text-align: right; white-space: nowrap; padding-left: 12px; }
+  .breakdown :global(tr.minus td) { color: var(--muted); }
+  .breakdown :global(tr.sub td) { font-weight: 600; }
+  .breakdown :global(tr.total td) { font-weight: 700; border-top: 2px solid var(--border-strong); }
+  .schedule summary { cursor: pointer; font-weight: 600; }
+  .schedule .copy { margin: 12px 0 8px; }
+  .scroll { position: relative; overflow-x: auto; max-height: 420px; overflow-y: auto; }
+  .scroll table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .scroll :global(th) { position: sticky; top: 0; background: var(--surface); text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 6px 8px; white-space: nowrap; }
+  .scroll :global(td) { text-align: right; padding: 5px 8px; border-top: 1px solid var(--border); white-space: nowrap; }
+  .missing, .about { margin-top: 16px; }
+  .missing h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .missing ul, .about ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .about ul { margin-top: 12px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+</style>

@@ -38,6 +38,7 @@ export const TOOLS = [
   "clt-vs-pj",
   "pj-tax-regime",
   "labor",
+  "loan",
   "converters",
   "cron",
   "hash",

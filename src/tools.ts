@@ -15,6 +15,7 @@ import "./i18n/salary";
 import "./i18n/clt-pj";
 import "./i18n/pj-regime";
 import "./i18n/labor";
+import "./i18n/loan";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
@@ -199,6 +200,19 @@ export const tools: Tool[] = [
     })),
   },
   {
+    slug: "loan",
+    category: "fin",
+    icon: "car",
+    shortcuts: [
+      {
+        labelKey: "ln.shortcut",
+        href: "/loan/",
+        keywords: `${allLangs("tool.loan.name")} ${allLangs("ln.shortcut")} financiamento de veículo carro moto automóvel empréstimo pessoal crédito pessoal cdc parcela juros taxa cet iof tabela price entrada simulador car loan auto loan personal loan crédito automotriz préstamo`,
+        featured: true,
+      },
+    ],
+  },
+  {
     slug: "converters",
     category: "dev",
     icon: "arrows-exchange",
@@ -296,9 +310,10 @@ export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;
 /** Ferramentas relacionadas (fim de cada página de ferramenta): links que ligam quem usa uma à outra. */
 export const RELATED: Record<string, string[]> = {
   inflation: ["mortgage", "fixed-income", "rent-or-buy", "salary"],
-  mortgage: ["rent-or-buy", "fixed-income", "inflation", "salary"],
+  mortgage: ["rent-or-buy", "loan", "fixed-income", "inflation"],
   "fixed-income": ["inflation", "mortgage", "rent-or-buy", "salary"],
   "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
+  loan: ["mortgage", "fixed-income", "inflation"],
   salary: ["labor", "clt-vs-pj", "pj-tax-regime", "fixed-income"],
   labor: ["salary", "clt-vs-pj", "fixed-income"],
   "clt-vs-pj": ["pj-tax-regime", "salary", "fixed-income"],
