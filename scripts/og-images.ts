@@ -40,6 +40,7 @@ const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: s
   { name: "chmod", icon: "lock-cog", color: "dev", title: "chmod calculator", sub: "755 · rwxr-xr-x · u+x · setuid · sticky" },
   { name: "cron", icon: "clock-cog", color: "dev", title: "Cron expressions", sub: "crontab · systemd OnCalendar · next runs" },
   { name: "hash", icon: "fingerprint", color: "dev", title: "Hash generator", sub: "MD5 · SHA-256 · SHA-512 · BLAKE3 · HMAC" },
+  { name: "password", icon: "password", color: "dev", title: "Password generator", sub: "Strong passwords · passphrases · entropy" },
   { name: "uuid", icon: "id", color: "dev", title: "UUID generator", sub: "v4 · v7 · every version · decoder" },
   { name: "cpf-cnpj", icon: "id-badge-2", color: "dev", title: "CPF e CNPJ", sub: "Validar e gerar · CNPJ alfanumérico" },
   { name: "subnets", icon: "network", color: "dev", title: "Subnet calculator", sub: "VPC · CIDR · AWS · Azure · GCP" },

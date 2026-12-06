@@ -21,6 +21,7 @@ import "./i18n/http-status";
 import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
+import "./i18n/password";
 import "./i18n/br-docs";
 import "./i18n/subnets";
 import { converters, DEFAULT_CONVERTER } from "./lib/converters/registry";
@@ -294,6 +295,20 @@ export const tools: Tool[] = [
     })),
   },
   {
+    slug: "password",
+    category: "dev",
+    icon: "password",
+    shortcuts: [
+      { key: "password", href: "/password/" },
+      { key: "passphrase", href: "/password/?m=phrase" },
+    ].map((s) => ({
+      labelKey: `pw.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.password.name")} ${allLangs(`pw.shortcut.${s.key}`)} password senha contraseña passphrase frase-senha diceware eff random aleatória aleatoria strong forte segura gerador generador generator pin entropy entropia`,
+      featured: true,
+    })),
+  },
+  {
     slug: "cpf-cnpj",
     category: "dev",
     icon: "id-badge-2",
@@ -350,8 +365,9 @@ export const RELATED: Record<string, string[]> = {
   cron: ["date-time", "chmod", "subnets", "converters"],
   chmod: ["cron", "http-status", "subnets"],
   "http-status": ["converters", "chmod", "hash"],
-  hash: ["uuid", "converters", "cpf-cnpj"],
-  uuid: ["hash", "converters", "date-time"],
+  hash: ["uuid", "password", "converters", "cpf-cnpj"],
+  uuid: ["hash", "password", "converters", "date-time"],
+  password: ["hash", "uuid", "chmod"],
   "cpf-cnpj": ["uuid", "hash", "salary"],
   subnets: ["cron", "converters", "hash"],
   "date-time": ["cron", "uuid", "converters"],

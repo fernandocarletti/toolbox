@@ -45,6 +45,7 @@ export const TOOLS = [
   "http-status",
   "hash",
   "uuid",
+  "password",
   "cpf-cnpj",
   "subnets",
   "date-time",

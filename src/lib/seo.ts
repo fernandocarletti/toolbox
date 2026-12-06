@@ -80,6 +80,7 @@ export function pagePaths(): string[] {
     "/http-status/",
     "/hash/",
     "/uuid/",
+    "/password/",
     "/cpf-cnpj/validate/",
     "/cpf-cnpj/generate/",
     "/subnets/",

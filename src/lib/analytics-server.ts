@@ -8,6 +8,7 @@ import { PROVIDERS } from "./net/plan";
 /** Opções por ferramenta e os valores aceitos de cada uma. Nunca um valor digitado. */
 export const OPTIONS: Record<string, Record<string, readonly string[]>> = {
   inflation: { index: indices.map((i) => i.slug) },
+  password: { mode: ["password", "passphrase"], wordlist: ["en", "pt", "es"] },
   subnets: { provider: PROVIDERS, edit: ["divide", "join", "rename"] },
 };
 

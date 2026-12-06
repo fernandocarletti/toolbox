@@ -32,6 +32,7 @@ src/lib/net/           IPv4/CIDR maths, the VPC subnet allocator (per tier and z
 src/lib/cron/          cron and systemd OnCalendar: parse, describe, next runs, convert
 src/lib/hash/          hashes (via @noble/hashes) and CRC32, HMAC, checksum matching
 src/lib/uuid/          UUID v1–v8, nil, max (RFC 9562): generate, parse, inspect, format
+src/lib/password/      passwords and passphrases (crypto.getRandomValues, exact entropy); word lists in data/wordlists/
 src/lib/br-docs/       CPF and CNPJ (incl. alphanumeric): validate, format, generate test numbers
 src/components/datetime/  the three date tools (timestamp, difference, time zones)
 src/components/        shared UI: ToolHeader, Tabs, Picker (dropdown with descriptions), Icon (Tabler, inlined), Guide (how-it-works list)
