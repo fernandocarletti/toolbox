@@ -22,6 +22,7 @@ import "./i18n/cron";
 import "./i18n/hash";
 import "./i18n/uuid";
 import "./i18n/password";
+import "./i18n/compound";
 import "./i18n/br-docs";
 import "./i18n/subnets";
 import { converters, DEFAULT_CONVERTER } from "./lib/converters/registry";
@@ -149,6 +150,21 @@ export const tools: Tool[] = [
         featured: true,
       },
     ],
+  },
+  {
+    slug: "compound-interest",
+    category: "fin",
+    icon: "coins",
+    shortcuts: [
+      { key: "fv", href: "/compound-interest/" },
+      { key: "goal", href: "/compound-interest/?m=goal" },
+      { key: "income", href: "/compound-interest/?m=income" },
+    ].map((s) => ({
+      labelKey: `ci.shortcut.${s.key}`,
+      href: s.href,
+      keywords: `${allLangs("tool.compound-interest.name")} ${allLangs(`ci.shortcut.${s.key}`)} juros compostos interés compuesto compound interest aporte mensal aporte mensual monthly contribution meta goal objetivo 1 milhão milhão million millón investir invest invertir poupar ahorrar save savings poupança cdi rendimento independência financeira aposentadoria retirement jubilación renda passiva passive income ingreso pasivo viver de renda live off interest vivir de rentas independência financeira financial independence fire`,
+      featured: true,
+    })),
   },
   {
     slug: "salary",
@@ -353,9 +369,10 @@ export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;
 
 /** Ferramentas relacionadas (fim de cada página de ferramenta): links que ligam quem usa uma à outra. */
 export const RELATED: Record<string, string[]> = {
-  inflation: ["mortgage", "fixed-income", "rent-or-buy", "salary"],
+  inflation: ["mortgage", "fixed-income", "compound-interest", "rent-or-buy"],
   mortgage: ["rent-or-buy", "loan", "fixed-income", "inflation"],
-  "fixed-income": ["inflation", "mortgage", "rent-or-buy", "salary"],
+  "fixed-income": ["compound-interest", "inflation", "mortgage", "rent-or-buy"],
+  "compound-interest": ["fixed-income", "inflation", "rent-or-buy"],
   "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
   loan: ["mortgage", "fixed-income", "inflation"],
   salary: ["labor", "clt-vs-pj", "pj-tax-regime", "fixed-income"],

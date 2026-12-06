@@ -7,6 +7,8 @@
 //   21619 euro (PTAX venda), R$
 //   25471 taxa média de juros PF, aquisição de veículos (recursos livres), % a.m.
 //   25464 taxa média de juros PF, crédito pessoal não consignado (recursos livres), % a.m.
+//   4391  CDI acumulado no mês, % a.m. — média dos últimos 10 anos (juros compostos)
+//   196   poupança, rentabilidade do mês (aniversário no dia 1º, regra desde 2012), % a.m. — idem
 // e o IPCA acumulado em 12 meses e a média anual dos últimos 10 anos, calculados de
 // data/indices/ipca.json (rode update:indices antes).
 // São só valores padrão da calculadora: a pessoa pode trocar qualquer um.
@@ -61,7 +63,28 @@ const latest = async (code: number) => {
   return r;
 };
 
-const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal] = await Promise.all([
+/**
+ * Média anual composta dos últimos 120 meses completos de uma série mensal em % a.m. (o mês
+ * corrente fica de fora: o CDI dele ainda está acumulando).
+ */
+async function avg10(code: number) {
+  const now = new Date();
+  const thisMonth = now.toISOString().slice(0, 7);
+  // "últimos N" só aceita até 20 valores: pede os últimos 11 anos por data
+  const from = `01/01/${now.getFullYear() - 11}`;
+  const to = `31/12/${now.getFullYear()}`;
+  const raw = await getJson<Point[]>(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json&dataInicial=${from}&dataFinal=${to}`);
+  const rows = raw
+    .map((r) => ({ date: iso(r.data), value: Number(r.valor) }))
+    .filter((r) => Number.isFinite(r.value) && r.date.slice(0, 7) < thisMonth)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-120);
+  if (rows.length < 120) throw new Error(`série ${code}: menos de 120 meses`);
+  const factor = rows.reduce((f, r) => f * (1 + r.value / 100), 1);
+  return { from: rows[0].date.slice(0, 7), until: rows.at(-1)!.date.slice(0, 7), rate: Math.round((Math.pow(factor, 1 / 10) - 1) * 10000) / 100 };
+}
+
+const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal, cdiAvg10, savingsAvg10] = await Promise.all([
   latest(4389),
   latest(1178),
   latest(432),
@@ -70,6 +93,8 @@ const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal] = await
   latest(21619),
   latest(25471),
   latest(25464),
+  avg10(4391),
+  avg10(196),
 ]);
 if (trRows.length < 12) throw new Error("TR: menos de 12 meses");
 
@@ -81,7 +106,7 @@ const last120 = ipca.months.slice(-120);
 const ipca10 = (Math.pow(last120.reduce((f, [, p]) => f * (1 + p / 100), 1), 1 / 10) - 1) * 100;
 
 const out = {
-  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX), 25471 (PF vehicle loans, % a.m.), 25464 (PF non-payroll personal loans, % a.m.); IPCA from data/indices/ipca.json",
+  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX), 25471 (PF vehicle loans, % a.m.), 25464 (PF non-payroll personal loans, % a.m.), 4391 (CDI per month, 10-year average), 196 (poupança per month, 10-year average); IPCA from data/indices/ipca.json",
   cdi: { date: cdi.date, rate: cdi.value },
   selicOver: { date: selicOver.date, rate: selicOver.value },
   selicTarget: { date: selicTarget.date, rate: selicTarget.value },
@@ -92,6 +117,9 @@ const out = {
   // taxas médias mensais de novas operações com recursos livres, pessoa física (% a.m.; o mês sai com 1–2 meses de atraso)
   loans: { vehicle: { date: vehicle.date, rate: vehicle.value }, personal: { date: personal.date, rate: personal.value } },
   ipcaAvg10: { from: last120[0][0], until: last120.at(-1)![0], rate: Math.round(ipca10 * 100) / 100 },
+  // médias anuais compostas dos últimos 10 anos (padrão dos juros compostos, como o IPCA médio)
+  cdiAvg10,
+  savingsAvg10,
 };
 await writeFile("data/rates.json", `${JSON.stringify(out, null, 2)}\n`);
 console.log(`rates: CDI ${cdi.value}% (${cdi.date}), Selic meta ${selicTarget.value}%, IPCA 12m ${out.ipca12.rate}%, média 10 anos ${out.ipcaAvg10.rate}% até ${out.ipca12.until}`);

@@ -33,6 +33,7 @@ export const TOOLS = [
   "inflation",
   "mortgage",
   "fixed-income",
+  "compound-interest",
   "rent-or-buy",
   "salary",
   "clt-vs-pj",

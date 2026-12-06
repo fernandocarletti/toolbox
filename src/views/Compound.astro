@@ -1,0 +1,835 @@
+---
+// Juros compostos e metas (/compound-interest/). Lógica em src/lib/compound.ts; taxas de
+// referência (CDI, poupança, IPCA médio) de data/rates.json, renderizadas no build.
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/compound";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+// símbolo da moeda do idioma (o script troca quando o idioma muda)
+const sym = lang === "pt" ? "R$" : "$";
+const MODES = [
+  { id: "fv", icon: "chart-line" },
+  { id: "goal", icon: "target-arrow" },
+  { id: "time", icon: "clock-dollar" },
+  { id: "income", icon: "beach" },
+];
+---
+
+<Base titleKey="ci.title" descriptionKey="ci.description" category="fin" wide>
+  <ToolHeader icon="coins" titleKey="ci.title" summaryKey="ci.summary">
+    <div class="tabs" role="tablist" id="mode-tabs" aria-label={t("ci.mode")} data-t-attr="aria-label:ci.mode">
+      {
+        MODES.map((m, i) => (
+          <button type="button" role="tab" data-mode={m.id} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? undefined : "-1"} aria-controls="form">
+            <Icon name={m.icon} /> <span {...T(`ci.mode.${m.id}`)}>{t(`ci.mode.${m.id}`)}</span>
+          </button>
+        ))
+      }
+    </div>
+  </ToolHeader>
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate role="tabpanel">
+      <div class="fields">
+        <div class="field" data-modes="goal time">
+          <label for="t" {...T("ci.target")}>{t("ci.target")}</label>
+          <div class="ctl"><span class="affix cur" aria-hidden="true">{sym}</span><input id="t" inputmode="decimal" autocomplete="off" class="num money" /></div>
+        </div>
+        <div class="field" data-modes="income">
+          <label for="i" {...T("ci.income")}>{t("ci.income")}</label>
+          <div class="ctl"><span class="affix cur" aria-hidden="true">{sym}</span><input id="i" inputmode="decimal" autocomplete="off" class="num money" aria-describedby="i-hint" /></div>
+          <span class="hint" id="i-hint" {...T("ci.income.hint")}>{t("ci.income.hint")}</span>
+        </div>
+        <div class="field">
+          <label for="p" {...T("ci.initial")}>{t("ci.initial")}</label>
+          <div class="ctl"><span class="affix cur" aria-hidden="true">{sym}</span><input id="p" inputmode="decimal" autocomplete="off" class="num money" /></div>
+        </div>
+        <div class="field" data-modes="fv time">
+          <label for="c" {...T("ci.monthly")}>{t("ci.monthly")}</label>
+          <div class="ctl"><span class="affix cur" aria-hidden="true">{sym}</span><input id="c" inputmode="decimal" autocomplete="off" class="num money" /></div>
+        </div>
+        <div class="field">
+          <label for="r" {...T("ci.rate")}>{t("ci.rate")}</label>
+          <div class="ctl">
+            <input id="r" inputmode="decimal" autocomplete="off" class="num" aria-describedby="r-hint" />
+            <span class="affix" aria-hidden="true">%</span>
+            <div class="unit" role="radiogroup" aria-label={t("ci.rate.unit")} data-t-attr="aria-label:ci.rate.unit">
+              <label><input type="radio" name="ru" value="y" checked /><span {...T("ci.u.year")}>{t("ci.u.year")}</span></label>
+              <label><input type="radio" name="ru" value="m" /><span {...T("ci.u.month")}>{t("ci.u.month")}</span></label>
+            </div>
+          </div>
+          <span class="hint" id="r-hint"></span>
+        </div>
+        <div class="field" data-modes="fv goal income">
+          <label for="n" {...T("ci.period")}>{t("ci.period")}</label>
+          <div class="ctl">
+            <input id="n" inputmode="numeric" autocomplete="off" class="num" />
+            <div class="unit" role="radiogroup" aria-label={t("ci.period.unit")} data-t-attr="aria-label:ci.period.unit">
+              <label><input type="radio" name="nu" value="y" checked /><span {...T("ci.period.years")}>{t("ci.period.years")}</span></label>
+              <label><input type="radio" name="nu" value="m" /><span {...T("ci.period.months")}>{t("ci.period.months")}</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="presets">
+        <span class="label-inline" {...T("ci.presets")}>{t("ci.presets")}</span>
+        <button type="button" class="pill" data-preset="cdi" id="pre-cdi"></button>
+        <button type="button" class="pill" data-preset="savings" id="pre-savings"></button>
+        <span class="hint" id="presets-hint"></span>
+      </div>
+
+      <details class="section" id="more">
+        <summary><span class="sec-title" {...T("ci.more")}>{t("ci.more")}</span><span class="sec-sum" id="more-sum"></span></summary>
+        <div class="section-body opts">
+          <div class="field opt-inf">
+            <label for="inf" {...T("ci.inflation")}>{t("ci.inflation")}</label>
+            <div class="ctl short"><input id="inf" inputmode="decimal" autocomplete="off" class="num" aria-describedby="inf-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="inf-hint"></span>
+          </div>
+          <label class="sw">
+            <span class="sw-text"><span {...T("ci.index")}>{t("ci.index")}</span><small {...T("ci.index.hint")}>{t("ci.index.hint")}</small></span>
+            <input type="checkbox" role="switch" id="idx" />
+          </label>
+          <label class="sw" data-modes="goal time">
+            <span class="sw-text"><span {...T("ci.real")}>{t("ci.real")}</span><small {...T("ci.real.hint")}>{t("ci.real.hint")}</small></span>
+            <input type="checkbox" role="switch" id="real" />
+          </label>
+          <label class="sw">
+            <span class="sw-text"><span {...T("ci.tax")}>{t("ci.tax")}</span><small {...T("ci.tax.hint")}>{t("ci.tax.hint")}</small></span>
+            <input type="checkbox" role="switch" id="ir" />
+          </label>
+        </div>
+      </details>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="res-main">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" id="h-label">—</p>
+            <p class="hero-value" id="h-value">—</p>
+            <p class="lead-line" id="h-line"></p>
+            <p class="lead-line soft" id="h-line2"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+        <p class="cross" id="cross" hidden></p>
+      </div>
+      <p id="error" class="note note-error" role="alert" hidden></p>
+      </div>
+
+      <div class="card chart-card">
+        <h2 {...T("ci.chart")}>{t("ci.chart")}</h2>
+        <ul class="legend">
+          <li style="--s: var(--s-invested)"><span class="dot" aria-hidden="true"></span><span {...T("ci.l.invested")}>{t("ci.l.invested")}</span></li>
+          <li style="--s: var(--s-interest)"><span class="dot" aria-hidden="true"></span><span {...T("ci.l.interest")}>{t("ci.l.interest")}</span></li>
+        </ul>
+        <div class="chart-wrap">
+          <div class="chart" id="chart"></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+      </div>
+
+      <details class="card about">
+        <summary><Icon name="info-circle" size={18} /> <span {...T("ci.about.title")}>{t("ci.about.title")}</span></summary>
+        <ul data-list="ci.about.items">
+          {tList("ci.about.items", getLocale()).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
+    </section>
+  </div>
+
+  <section class="years-sec">
+    <div class="years-head">
+      <h2 {...T("ci.byYear")}>{t("ci.byYear")}</h2>
+      <button type="button" id="copy-table" class="btn btn-sm"><Icon name="copy" /> <span {...T("ci.copyTable")}>{t("ci.copyTable")}</span></button>
+    </div>
+    <div class="card"><div class="scroll"><table id="years"></table></div></div>
+    <p class="hint table-note" id="table-note" hidden {...T("ci.table.gross")}>{t("ci.table.gross")}</p>
+  </section>
+
+  <ResultBar goKey="ci.bar.go" />
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { annualFromMonthly, MAX_MONTHS, monthlyFromAnnual, monthsToTarget, passiveCapital, project, requiredMonthly, type Plan, type Projection } from "../lib/compound";
+  import { parseAmount } from "../lib/inflation";
+  import { formatTable } from "../lib/table-format";
+  import { copyText } from "../scripts/ui";
+  import { track } from "../scripts/track";
+  import { getLocale, onLocaleChange, t, tag } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/compound";
+
+  type Mode = "fv" | "goal" | "time" | "income";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>("[data-mode]")];
+  // unidades (taxa ao ano/mês, prazo em anos/meses) são rádios em segmentos
+  const unit = (name: "ru" | "nu") => document.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value ?? "y";
+  const setUnit = (name: "ru" | "nu", v: string) => {
+    const r = document.querySelector<HTMLInputElement>(`input[name="${name}"][value="${v === "m" ? "m" : "y"}"]`);
+    if (r) r.checked = true;
+  };
+
+  // referências do Brasil, todas médias compostas dos últimos 10 anos (data/rates.json, atualizado
+  // todo dia): para prazos longos, a média de uma década diz mais que a taxa de hoje
+  const CDI = rates.cdiAvg10.rate;
+  const SAVINGS = rates.savingsAvg10.rate;
+  const IPCA = rates.ipcaAvg10.rate;
+  const DEF = { t: 1_000_000, i: 10_000, p: 10_000, c: 1_000, r: CDI, n: 10, inf: IPCA };
+  const DEF_N: Record<Mode, number> = { fv: 10, goal: 20, time: 10, income: 20 };
+  const MONEY = ["t", "i", "p", "c"];
+  const NUMS = ["t", "i", "p", "c", "r", "n", "inf"] as const;
+
+  let mode: Mode = "fv";
+  /** Taxa anual exata depois de trocar a unidade (o campo mostra 4 casas): vale enquanto o texto não muda. */
+  let rateMemo: { text: string; annual: number } | null = null;
+  const annualRate = (v: number) =>
+    rateMemo && inp("r").value === rateMemo.text ? rateMemo.annual : unit("ru") === "m" ? annualFromMonthly(v / 100) : v / 100;
+  let sep = decimalSep();
+  let fmt = makeFormats();
+  function makeFormats() {
+    const currency = getLocale() === "pt" ? "BRL" : getLocale() === "es" ? "MXN" : "USD";
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      cur: nf({ style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      cur2: nf({ style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      curK: nf({ style: "currency", currency, currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 1 }),
+      pct: nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      pct4: nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 4 }),
+      rate: nf({ maximumFractionDigits: 4 }),
+      int: nf({ maximumFractionDigits: 0 }),
+    };
+  }
+  const cur = (v: number) => fmt.cur.format(v);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  // percentuais aceitam "13.65" mesmo em português (um separador só, sem milhar)
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : parseAmount(x, sep);
+  };
+  const read = (id: string) => (MONEY.includes(id) ? parseAmount(inp(id).value, sep) : pnum(inp(id).value));
+  const write = (id: string, x: number) => (inp(id).value = MONEY.includes(id) ? fmt.money.format(x) : id === "n" ? String(x) : fmt.rate.format(x));
+
+  function plural(key: "y" | "m", n: number) {
+    const form = new Intl.PluralRules(tag()).select(n) === "one" ? "one" : "other";
+    return t(`ci.${key}.${form}`, { n: fmt.int.format(n) });
+  }
+  /** 30 meses → "2 anos e 6 meses". */
+  function duration(months: number) {
+    const y = Math.floor(months / 12);
+    const m = months % 12;
+    if (!y) return plural("m", m);
+    if (!m) return plural("y", y);
+    return t("ci.ym", { y: plural("y", y), m: plural("m", m) });
+  }
+
+  // ---------------------------------------------------------------- modo e campos visíveis
+  function setMode(m: Mode, user = false) {
+    if (user && m !== mode) {
+      // o prazo padrão muda com o modo (uma meta de R$ 1 mi pede mais tempo), se não foi mexido
+      if (read("n") === DEF_N[mode] && unit("nu") === "y") write("n", DEF_N[m]);
+      track("option", { key: "mode", value: m });
+    }
+    mode = m;
+    for (const b of tabs) {
+      b.setAttribute("aria-selected", String(b.dataset.mode === m));
+      b.tabIndex = b.dataset.mode === m ? 0 : -1;
+    }
+    for (const el of document.querySelectorAll<HTMLElement>("[data-modes]")) el.hidden = !el.dataset.modes!.split(" ").includes(m);
+    render();
+  }
+
+  // ---------------------------------------------------------------- URL
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    const m = q.get("m");
+    mode = m === "goal" || m === "time" || m === "income" ? m : "fv";
+    for (const id of NUMS) {
+      const x = Number(q.get(id));
+      write(id, q.has(id) && Number.isFinite(x) ? x : id === "n" ? DEF_N[mode] : DEF[id]);
+    }
+    setUnit("ru", q.get("ru") ?? "y");
+    setUnit("nu", q.get("nu") ?? "y");
+    inp("idx").checked = q.get("idx") === "1";
+    inp("real").checked = q.get("real") === "1";
+    inp("ir").checked = q.get("ir") === "1";
+    ($("more") as HTMLDetailsElement).open = ["inf", "idx", "real", "ir"].some((k) => q.has(k));
+  }
+  function syncUrl() {
+    const q = new URLSearchParams();
+    if (mode !== "fv") q.set("m", mode);
+    for (const id of NUMS) {
+      if (document.getElementById(id)!.closest<HTMLElement>("[data-modes]")?.hidden) continue;
+      const x = read(id);
+      const def = id === "n" ? DEF_N[mode] : DEF[id];
+      // a taxa e a inflação padrão são médias que mudam todo mês: o link sempre as leva, para
+      // quem abrir depois ver o mesmo resultado
+      if (Number.isFinite(x) && (x !== def || id === "r" || id === "inf")) q.set(id, String(x));
+    }
+    if (unit("ru") === "m") q.set("ru", "m");
+    if (unit("nu") === "m" && mode !== "time") q.set("nu", "m");
+    if (inp("idx").checked) q.set("idx", "1");
+    if (inp("real").checked && (mode === "goal" || mode === "time")) q.set("real", "1");
+    if (inp("ir").checked) q.set("ir", "1");
+    const s = q.toString();
+    history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function fail(msg: string, id?: string) {
+    $("error").textContent = msg;
+    $("error").hidden = false;
+    $("hero").classList.add("stale");
+    $("mbar-value").textContent = "—";
+    $("mbar-extra").textContent = "";
+    if (id) (inp(id).closest<HTMLElement>(".ctl") ?? inp(id)).classList.add("invalid");
+  }
+
+  let last: Projection | null = null;
+  let lastTarget: number | null = null;
+
+  function render() {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+    renderHints();
+    const visible = (id: string) => !document.getElementById(id)!.closest<HTMLElement>("[data-modes]")?.hidden;
+    const v: Record<string, number> = {};
+    for (const id of NUMS) {
+      if (!visible(id)) continue;
+      const raw = inp(id).value.trim();
+      v[id] = raw === "" && (id === "p" || id === "c") ? 0 : read(id);
+      if (!Number.isFinite(v[id]) || (id !== "r" && v[id] < 0)) return fail(t("ci.err.number"), id);
+    }
+    if ((mode === "goal" || mode === "time") && !(v.t > 0)) return fail(t("ci.err.target"), "t");
+    if (mode === "income" && !(v.i > 0)) return fail(t("ci.err.income"), "i");
+    const annual = annualRate(v.r);
+    if (!(annual > -0.99 && annual <= 10)) return fail(t("ci.err.rate"), "r");
+    let months = 0;
+    if (mode !== "time") {
+      months = unit("nu") === "m" ? v.n : v.n * 12;
+      if (!Number.isInteger(months) || months < 1 || months > MAX_MONTHS) return fail(t("ci.err.period"), "n");
+    }
+    const plan: Plan = {
+      initial: v.p,
+      monthly: mode === "goal" || mode === "income" ? 0 : v.c,
+      annualRate: annual,
+      months,
+      inflation: v.inf / 100,
+      indexContributions: inp("idx").checked,
+      tax: inp("ir").checked ? 0.15 : 0,
+    };
+    const real = inp("real").checked;
+    const label = $("h-label");
+    const value = $("h-value");
+    const line = $("h-line");
+    const line2 = $("h-line2");
+    line2.textContent = "";
+    let r: Projection;
+    // na renda passiva o patrimônio não é resgatado: sem IR no fim da acumulação (o IR entra no
+    // rendimento mensal que paga a renda)
+    let taxed = !!plan.tax;
+    let incomeStats: [string, string][] | null = null;
+    /** Meta em valores da época, para a linha tracejada do gráfico (só meta e renda passiva). */
+    let target: number | null = null;
+    if (mode === "income") {
+      const cap = passiveCapital(v.i, plan);
+      if (!cap) return fail(t("ci.err.passive"), "r");
+      const acc: Plan = { ...plan, tax: 0 };
+      taxed = false;
+      const c = requiredMonthly(cap.capital, acc);
+      r = project({ ...acc, monthly: c });
+      label.textContent = t("ci.hero.goal");
+      value.textContent = fmt.cur2.format(c);
+      line.textContent = c === 0 ? t("ci.line.goalZero") : t("ci.line.income", { income: cur(v.i), period: duration(months) });
+      line2.textContent = t(plan.tax ? "ci.line.incomeHowTax" : "ci.line.incomeHow", { rate: fmt.pct4.format(cap.realMonthly) });
+      incomeStats = [
+        ["ci.s.capital", cur(cap.capital)],
+        ["ci.s.real", cur(cap.capitalReal)],
+        ["ci.s.income", cur(v.i * Math.pow(1 + plan.inflation, months / 12))],
+        ["ci.s.invested", cur(r.invested)],
+        ["ci.s.interest", cur(r.interest)],
+      ];
+      target = cap.capital;
+    } else if (mode === "fv") {
+      r = project(plan);
+      label.textContent = t(plan.tax ? "ci.hero.fvNet" : "ci.hero.fv", { period: duration(months) });
+      value.textContent = cur(r.net);
+      line.textContent = t("ci.line.real", { value: cur(r.netReal), rate: fmt.pct.format(plan.inflation) });
+    } else if (mode === "goal") {
+      const c = requiredMonthly(v.t, plan, real);
+      r = project({ ...plan, monthly: c });
+      // meta em dinheiro de hoje: na época vale a inflação acumulada a mais
+      target = real ? v.t * Math.pow(1 + plan.inflation, months / 12) : v.t;
+      label.textContent = t("ci.hero.goal");
+      value.textContent = fmt.cur2.format(c);
+      if (c === 0) line.textContent = t("ci.line.goalZero");
+      else line.textContent = t(real ? "ci.line.goalReal" : "ci.line.goal", { target: cur(v.t), period: duration(months) });
+      if (c > 0 && plan.indexContributions && months > 12) line2.textContent = t("ci.line.goalIndex", { last: fmt.cur2.format(r.lastContribution) });
+    } else {
+      const m = monthsToTarget(v.t, plan, real);
+      label.textContent = t("ci.hero.time");
+      if (m === null) {
+        r = project({ ...plan, months: MAX_MONTHS });
+        value.textContent = t("ci.never");
+        line.textContent = t("ci.line.never");
+      } else {
+        r = project({ ...plan, months: m });
+        value.textContent = m === 0 ? duration(0) : duration(m);
+        const d = new Date();
+        d.setMonth(d.getMonth() + m);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        line.textContent = t("ci.line.when", { date: formatMonth(ym), monthly: fmt.cur2.format(plan.monthly) });
+      }
+    }
+    last = r;
+    // números do resumo
+    const stats: [string, string][] = [
+      ["ci.s.invested", cur(r.invested)],
+      [taxed ? "ci.s.interestGross" : "ci.s.interest", cur(r.interest)],
+    ];
+    if (taxed) stats.push(["ci.s.tax", cur(r.tax)]);
+    stats.push([taxed ? "ci.s.finalNet" : "ci.s.final", cur(r.net)], ["ci.s.real", cur(r.netReal)]);
+    if (incomeStats) stats.splice(0, stats.length, ...incomeStats);
+    $("table-note").hidden = !taxed;
+    $("stats").innerHTML = stats.map(([k, x]) => `<div><dt>${esc(t(k, { period: duration(r.months) }))}</dt><dd>${esc(x)}</dd></div>`).join("");
+    const cross = $("cross");
+    cross.hidden = r.crossoverMonth === null;
+    if (r.crossoverMonth !== null) cross.textContent = t("ci.crossover", { year: fmt.int.format(Math.ceil(r.crossoverMonth / 12)) });
+    $("mbar-label").textContent = label.textContent;
+    $("mbar-value").textContent = value.textContent;
+    $("mbar-extra").textContent = mode === "fv" ? t("ci.s.real") + ": " + cur(r.netReal) : "";
+    lastTarget = target;
+    drawChart(r);
+    renderTable(r);
+    syncUrl();
+  }
+
+  /** Símbolo da moeda do idioma dentro dos campos de dinheiro. */
+  function currencySymbol() {
+    const s = fmt.cur.formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
+    for (const el of document.querySelectorAll<HTMLElement>(".affix.cur")) el.textContent = s;
+  }
+
+  function renderHints() {
+    const r = pnum(inp("r").value);
+    const hint = $("r-hint");
+    if (Number.isFinite(r)) {
+      hint.textContent =
+        unit("ru") === "y"
+          ? t("ci.rate.equiv", { rate: fmt.pct4.format(monthlyFromAnnual(r / 100)) })
+          : t("ci.rate.equivYear", { rate: fmt.pct.format(annualFromMonthly(r / 100)) });
+    } else hint.textContent = "";
+    const yearly = (x: number) => `${fmt.rate.format(x)}%`;
+    $("pre-cdi").textContent = t("ci.preset.cdi", { rate: yearly(CDI) });
+    $("pre-savings").textContent = t("ci.preset.savings", { rate: yearly(SAVINGS) });
+    const unitY = unit("ru") === "y";
+    for (const [id, x] of [["pre-cdi", CDI], ["pre-savings", SAVINGS]] as const) $(id).setAttribute("aria-pressed", String(unitY && Math.abs(r - x) < 1e-9));
+    $("presets-hint").textContent = t("ci.presets.hint", {
+      from: formatMonth(rates.cdiAvg10.from),
+      until: formatMonth(rates.cdiAvg10.until),
+      today: `${fmt.rate.format(rates.cdi.rate)}%`,
+    });
+    $("inf-hint").textContent = t("ci.inflation.hint", { rate: `${fmt.rate.format(IPCA)}%` });
+    const parts = [t("ci.more.sum.none", { rate: `${fmt.rate.format(pnum(inp("inf").value))}%` })];
+    if (inp("idx").checked) parts.push(t("ci.more.sum.index"));
+    if (inp("real").checked && (mode === "goal" || mode === "time")) parts.push(t("ci.more.sum.real"));
+    if (inp("ir").checked) parts.push(t("ci.more.sum.tax"));
+    $("more-sum").textContent = parts.join(" · ");
+  }
+
+  // ---------------------------------------------------------------- gráfico (colunas empilhadas por ano)
+  const SVG = "http://www.w3.org/2000/svg";
+  function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, text?: string) {
+    const e = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  interface Bar {
+    label: string;
+    invested: number;
+    balance: number;
+  }
+  function bars(r: Projection): Bar[] {
+    // até 2 anos, uma coluna por mês; depois, uma por ano
+    if (r.months <= 24) return r.points.slice(1).map((p) => ({ label: t("ci.l.month", { n: p.month }), invested: p.invested, balance: p.balance }));
+    return r.years.map((y) => ({ label: t("ci.l.year", { n: y.year }), invested: y.invested, balance: y.balance }));
+  }
+
+  function drawChart(r: Projection) {
+    const box = $("chart");
+    const data = bars(r);
+    const w = Math.max(280, box.clientWidth);
+    // a altura acompanha a do cartão (que divide a linha com o resultado), com um mínimo
+    const h = Math.max(w < 520 ? 220 : 260, box.clientHeight);
+    const target = lastTarget;
+    const max = Math.max(1, target ?? 0, ...data.map((d) => Math.max(d.balance, d.invested)));
+    // eixo y: 4 marcas redondas
+    const raw = max / 4;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const tick = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw)!;
+    const top = Math.ceil(max / tick) * tick;
+    // margem esquerda do tamanho do maior rótulo (R$ 1,2 mi, US$ 300K…)
+    const longest = Math.max(...Array.from({ length: Math.round(top / tick) + 1 }, (_, k) => fmt.curK.format(k * tick).length));
+    const m = { l: Math.ceil(longest * 6.6) + 10, r: 8, t: 10, b: 26 };
+    const sy = (v: number) => m.t + (1 - v / top) * (h - m.t - m.b);
+    const plotW = w - m.l - m.r;
+    const slot = plotW / data.length;
+    const gap = Math.min(2, slot * 0.25);
+    const bw = Math.max(1, slot - gap);
+    const svg = el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${t("ci.chart")}. ${t("ci.chart.desc")}` });
+    for (let v = 0; v <= top + 1e-9; v += tick) {
+      svg.append(el("line", { x1: m.l, x2: w - m.r, y1: sy(v), y2: sy(v), class: "grid" }));
+      svg.append(el("text", { x: m.l - 6, y: sy(v) + 4, class: "ax", "text-anchor": "end" }, fmt.curK.format(v)));
+    }
+    // rótulos do eixo x: no máximo ~8, em passos redondos
+    // rótulos do eixo x: todos quando cabem (≥ 28 px entre eles), senão em passos redondos;
+    // o último leva a unidade ("9 anos", "18 meses"), alinhado à direita se não couber centrado
+    const every = [1, 2, 5, 10, 20, 25, 50, 100].find((k) => slot * k >= 28) ?? 100;
+    const labelled = (n: number) => n % every === 0 || (n === data.length && n % every >= every / 2);
+    let lastLabel = 0;
+    for (let n = 1; n <= data.length; n++) if (labelled(n)) lastLabel = n;
+    const perMonth = r.months <= 24;
+    const labels: { n: number; x: number; text: string; anchor: string; left: number; right: number }[] = [];
+    const radius = Math.min(4, bw / 2);
+    data.forEach((d, k) => {
+      const x = m.l + k * slot + gap / 2;
+      const interest = Math.max(0, d.balance - d.invested);
+      const yInv = sy(Math.min(d.invested, d.balance));
+      const yTop = sy(d.balance);
+      // investido (de baixo), juros por cima com 2 px da cor do fundo entre eles; ponta arredondada no topo
+      svg.append(el("rect", { x, y: yInv, width: bw, height: Math.max(0, sy(0) - yInv), class: "bar", style: "fill: var(--s-invested)" }));
+      if (interest > 0 && yInv - yTop > 2) {
+        const y0 = yTop;
+        const hh = yInv - yTop - 2;
+        const rr = Math.min(radius, hh);
+        svg.append(el("path", { d: `M${x},${y0 + hh}V${y0 + rr}Q${x},${y0} ${x + rr},${y0}H${x + bw - rr}Q${x + bw},${y0} ${x + bw},${y0 + rr}V${y0 + hh}Z`, style: "fill: var(--s-interest)" }));
+      }
+      const n = k + 1;
+      if (labelled(n)) {
+        const text = n === lastLabel ? plural(perMonth ? "m" : "y", n) : fmt.int.format(n);
+        const cx = x + bw / 2;
+        const half = text.length * 3.2;
+        const end = n === lastLabel && cx + half > w - m.r;
+        labels.push({ n, x: end ? w - m.r : cx, text, anchor: end ? "end" : "middle", left: end ? w - m.r - 2 * half : cx - half, right: end ? w - m.r : cx + half });
+      }
+    });
+    // meta: linha tracejada com o rótulo à esquerda, por cima das colunas
+    if (target !== null) {
+      const ty = sy(target);
+      svg.append(el("line", { x1: m.l, x2: w - m.r, y1: ty, y2: ty, class: "target" }));
+      svg.append(el("text", { x: m.l + 6, y: ty - 6, class: "target-label" }, `${t(mode === "income" ? "ci.s.capital" : "ci.target")}: ${fmt.curK.format(target)}`));
+    }
+    // o último rótulo (mais largo, com a unidade) ganha: os anteriores que encostariam nele saem
+    const lastL = labels.at(-1);
+    for (const l of labels) {
+      if (l !== lastL && lastL && l.right > lastL.left - 6) continue;
+      svg.append(el("text", { x: l.x, y: h - 8, class: "ax", "text-anchor": l.anchor }, l.text));
+    }
+    // hover: uma faixa por coluna
+    const hl = el("rect", { x: 0, y: m.t, width: slot, height: h - m.t - m.b, class: "hl", visibility: "hidden" });
+    svg.insertBefore(hl, svg.firstChild);
+    const hit = el("rect", { x: m.l, y: 0, width: plotW, height: h, fill: "transparent" });
+    svg.append(hit);
+    box.replaceChildren(svg);
+    const tip = $("tip");
+    const move = (ev: PointerEvent) => {
+      const rect = svg.getBoundingClientRect();
+      const k = Math.min(data.length - 1, Math.max(0, Math.floor((ev.clientX - rect.left - m.l) / slot)));
+      const d = data[k];
+      hl.setAttribute("x", String(m.l + k * slot));
+      hl.setAttribute("visibility", "visible");
+      const row = (label: string, v: number, s?: string) =>
+        `<div class="tip-row"${s ? ` style="--s: var(--s-${s})"` : ""}>${s ? '<span class="dot"></span>' : "<span></span>"}<span>${esc(label)}</span><b class="num">${esc(cur(v))}</b></div>`;
+      tip.innerHTML = `<div class="tip-head">${esc(d.label)}</div>${row(t("ci.l.balance"), d.balance)}${row(t("ci.l.invested"), d.invested, "invested")}${row(t("ci.l.interest"), d.balance - d.invested, "interest")}`;
+      tip.hidden = false;
+      const tw = 220;
+      const cx = m.l + k * slot + slot / 2;
+      tip.style.left = `${cx + 12 + tw > w ? Math.max(0, cx - tw - 12) : cx + 12}px`;
+      tip.style.top = `${m.t + 4}px`;
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerdown", move);
+    hit.addEventListener("pointerleave", () => {
+      hl.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+    });
+  }
+
+  // ---------------------------------------------------------------- tabela ano a ano
+  const COLS = ["year", "contributed", "interest", "invested", "interestTotal", "balance", "real"] as const;
+  /** Colunas escondidas no celular (a cópia leva todas). */
+  const WIDE_ONLY = new Set(["invested", "interestTotal", "real"]);
+  function tableData(r: Projection) {
+    // linha 0 com o valor inicial: o ano 1 mostra só os aportes do ano
+    const p0 = r.points[0].balance;
+    const start = [t("ci.col.start"), cur(p0), cur(0), cur(p0), cur(0), cur(p0), cur(p0)];
+    return [start, ...r.years.map((y) => [
+      y.months === 12 ? String(y.year) : `${y.year} (${plural("m", y.months)})`,
+      cur(y.contributed),
+      cur(y.interest),
+      cur(y.invested),
+      cur(y.interestTotal),
+      cur(y.balance),
+      cur(y.balanceReal),
+    ])];
+  }
+  function renderTable(r: Projection) {
+    const cls = (i: number) => (WIDE_ONLY.has(COLS[i]) ? ' class="wide-only"' : "");
+    const head = `<thead><tr>${COLS.map((c, i) => `<th scope="col"${cls(i)}>${esc(t(`ci.col.${c}`))}</th>`).join("")}</tr></thead>`;
+    const body = tableData(r)
+      .map((row) => `<tr>${row.map((c, i) => (i ? `<td${cls(i)}>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`)).join("")}</tr>`)
+      .join("");
+    $("years").innerHTML = `${head}<tbody>${body}</tbody>`;
+  }
+
+  // ---------------------------------------------------------------- eventos
+  for (const b of tabs) b.addEventListener("click", () => setMode(b.dataset.mode as Mode, true));
+  $("mode-tabs").addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const i = tabs.findIndex((b) => b.dataset.mode === mode);
+    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus();
+    setMode(next.dataset.mode as Mode, true);
+  });
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  // ao sair de um campo de dinheiro, mostra o número formatado
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList?.contains("money") || !el.value.trim()) return;
+    const x = parseAmount(el.value, sep);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-preset]"))
+    b.addEventListener("click", () => {
+      setUnit("ru", "y");
+      write("r", b.dataset.preset === "cdi" ? CDI : SAVINGS);
+      render();
+    });
+  // trocar a unidade converte a taxa (12% ao ano ↔ 0,9489% ao mês), em vez de reinterpretar o número
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="ru"]')) radio.addEventListener("change", () => {
+    const r = pnum(inp("r").value);
+    if (Number.isFinite(r)) {
+      // a taxa de antes, na unidade antiga (a exata, se o campo não mudou desde a última troca)
+      const annual = rateMemo && inp("r").value === rateMemo.text ? rateMemo.annual : unit("ru") === "m" ? r / 100 : annualFromMonthly(r / 100);
+      const shown = unit("ru") === "m" ? monthlyFromAnnual(annual) : annual;
+      write("r", Math.round(shown * 1e6) / 1e4);
+      rateMemo = { text: inp("r").value, annual };
+    }
+    render();
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  $("copy-table").addEventListener("click", () => {
+    if (!last) return;
+    void copyText(formatTable({ head: COLS.map((c) => t(`ci.col.${c}`)), rows: tableData(last) }, "tsv"));
+  });
+  // o gráfico acompanha a largura real do cartão
+  let lastW = 0;
+  let lastH = 0;
+  new ResizeObserver(() => {
+    const w = $("chart").clientWidth;
+    const hh = $("chart").clientHeight;
+    if (last && Math.abs(hh - lastH) > 2) {
+      lastH = hh;
+      lastW = w;
+      drawChart(last);
+      return;
+    }
+    if (last && Math.abs(w - lastW) > 2) {
+      lastW = w;
+      drawChart(last);
+    }
+  }).observe($("chart"));
+  onLocaleChange(() => {
+    // regrava os números no formato do novo idioma antes de recalcular
+    const vals = Object.fromEntries(NUMS.map((id) => [id, read(id)]));
+    sep = decimalSep();
+    fmt = makeFormats();
+    currencySymbol();
+    for (const id of NUMS) if (Number.isFinite(vals[id])) write(id, vals[id]);
+    render();
+  });
+
+  currencySymbol();
+  loadFromUrl();
+  setMode(mode);
+</script>
+
+<style>
+  /* quatro modos numa linha; no celular em 2 × 2, sem ícone, o texto pode quebrar */
+  #mode-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 560px) {
+    #mode-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #mode-tabs button { white-space: normal; text-align: center; justify-content: center; line-height: 1.25; padding: 8px 6px; }
+    #mode-tabs button :global(svg) { display: none; }
+  }
+  /* formulário em largura total no topo; embaixo, resultado e gráfico lado a lado */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .form { display: grid; gap: 16px; }
+  .form [hidden] { display: none !important; }
+  /* cada modo mostra 4 campos: uma linha no desktop, duas no tablet, uma coluna no celular */
+  .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 18px; align-items: start; }
+  @media (min-width: 640px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* campo com prefixo/sufixo e unidade dentro da mesma caixa (R$ 10.000,00 · 9,34 % ao ano) */
+  .ctl {
+    display: flex; align-items: center; min-height: 46px; padding: 0 4px 0 12px; gap: 6px;
+    background: var(--sunken); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .ctl:hover { border-color: var(--faint); }
+  .ctl:focus-within { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .ctl > input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 0; min-height: 0; box-shadow: none; font-size: 1.0625rem; }
+  .ctl > input:focus { box-shadow: none; background: transparent; }
+  .affix { color: var(--muted); font-size: 0.9375rem; flex: none; }
+  .affix:last-child { padding-right: 8px; }
+  .ctl.short { max-width: 180px; }
+  /* unidade em dois segmentos (rádios de verdade) no canto do campo */
+  .unit { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 9px; background: color-mix(in srgb, var(--border) 70%, transparent); }
+  .unit label { position: relative; margin: 0; }
+  .unit input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .unit span { display: block; padding: 5px 9px; border-radius: 7px; font-size: 0.8125rem; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .unit span:hover { color: var(--text); }
+  .unit input:checked + span { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .unit input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { margin: 0; }
+  .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: -4px; }
+  .presets .hint { margin-left: 4px; }
+  .label-inline { font-size: 0.8125rem; color: var(--muted); margin-right: 2px; }
+  .pill {
+    font: inherit; font-size: 0.8125rem; padding: 4px 10px; min-height: 30px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  .pill:hover { border-color: var(--accent-line); }
+  @media (pointer: coarse), (max-width: 560px) { .pill { min-height: 36px; padding-inline: 12px; } }
+  .pill[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
+  /* inflação e imposto: o campo e três cartões com interruptor, lado a lado no desktop */
+  .opts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
+  @media (min-width: 640px) { .opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .sw {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 0; padding: 12px 14px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 0.9375rem; font-weight: 400;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .sw:hover { border-color: var(--accent-line); }
+  .sw:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
+  .sw-text { display: grid; gap: 3px; }
+  .sw-text small { font-size: 0.8125rem; color: var(--muted); }
+  .sw input[role="switch"] {
+    appearance: none; flex: none; position: relative; width: 42px; height: 24px; margin: 0; cursor: pointer;
+    border-radius: 12px; background: color-mix(in srgb, var(--muted) 78%, transparent); transition: background 0.15s;
+  }
+  .sw input[role="switch"]::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
+    background: var(--surface); border: 1px solid color-mix(in srgb, var(--muted) 50%, transparent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); transition: transform 0.15s;
+  }
+  .sw input[role="switch"]:checked { background: var(--accent); }
+  .sw input[role="switch"]:checked::after { transform: translateX(18px); }
+  .sw input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .section { border-top: 1px solid var(--border); padding-top: 16px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+
+  /* cores das séries (validadas: daltonismo, contraste e croma, nos dois temas) */
+  .result, .years-sec { --s-invested: #534ab7; --s-interest: #08805c; }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-theme="light"])) .result { --s-invested: #958af0; --s-interest: #36ad84; }
+  }
+  :global(html[data-theme="dark"]) .result { --s-invested: #958af0; --s-interest: #36ad84; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  /* resultado e gráfico com a mesma altura: o cartão verde estica, o gráfico enche o seu */
+  .res-main { display: flex; flex-direction: column; gap: 12px; }
+  .res-main .hero { flex: 1; align-content: start; }
+  .result .about { grid-column: 1 / -1; }
+  @media (min-width: 1000px) { .result { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero p { margin: 0; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-top > div { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+  .lead-line { font-size: 0.9375rem; color: var(--accent-text); }
+  .lead-line.soft { font-size: 0.875rem; opacity: 0.85; }
+  .lead-line:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cross { font-size: 0.875rem; color: var(--accent-text); }
+  .note { margin: 0; }
+
+  .chart-card { display: flex; flex-direction: column; gap: 8px; }
+  .chart-card h2 { margin: 0; font-size: 1.0625rem; }
+  .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.875rem; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .legend .dot, .tip :global(.dot) { width: 10px; height: 10px; border-radius: 50%; background: var(--s); }
+  .chart-wrap { position: relative; flex: 1; display: flex; flex-direction: column; }
+  /* a largura vem do cartão (o SVG é redesenhado pelo ResizeObserver); o SVG antigo nunca a segura */
+  .chart { position: relative; flex: 1; min-height: 220px; min-width: 0; overflow: hidden; }
+  @media (min-width: 520px) { .chart { min-height: 260px; } }
+  /* o SVG fica fora do fluxo: a altura da linha vem do cartão verde, nunca do desenho anterior */
+  .chart :global(svg) { position: absolute; inset: 0; display: block; max-width: 100%; touch-action: pan-y; }
+  .chart :global(.grid) { stroke: var(--border); stroke-width: 1; }
+  .chart :global(.ax) { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+  .chart :global(.target) { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.75; }
+  .chart :global(.target-label) { fill: var(--text); font-size: 12px; font-weight: 600; font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .chart :global(.hl) { fill: color-mix(in srgb, var(--muted) 12%, transparent); }
+  .tip {
+    position: absolute; z-index: 2; width: 220px; pointer-events: none; padding: 8px 10px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); font-size: 0.8125rem; display: grid; gap: 4px;
+  }
+  .tip :global(.tip-head) { font-weight: 600; }
+  .tip :global(.tip-row) { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 0 6px; }
+
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+
+  .years-sec { margin-top: 28px; }
+  .years-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .years-head h2 { margin: 0; }
+  .years-sec .card { padding: 6px 18px; }
+  .scroll { overflow-x: auto; position: relative; }
+  #years { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 760px; }
+  .table-note { margin: 8px 0 0; }
+  /* celular: ano, aportado, juros e saldo cabem sem rolar de lado (copiar leva todas as colunas) */
+  @media (max-width: 560px) {
+    #years { min-width: 0; font-size: 0.8125rem; }
+    #years :global(.wide-only) { display: none; }
+    #years :global(th), #years :global(td) { padding-inline: 4px; }
+    .years-sec .card { padding: 4px 10px; }
+  }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  #years :global(tbody th) { text-align: left; color: var(--text); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
+  #years :global(td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  #years :global(tbody th) { border-top: 1px solid var(--border); padding: 6px; }
+  #years :global(thead th:first-child) { text-align: left; }
+</style>

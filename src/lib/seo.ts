@@ -69,6 +69,7 @@ export function pagePaths(): string[] {
     ...indices.map((i) => `/inflation/${i.slug}/`),
     "/mortgage/",
     "/fixed-income/",
+    "/compound-interest/",
     "/rent-or-buy/",
     "/salary/",
     "/clt-vs-pj/",
