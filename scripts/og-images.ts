@@ -45,6 +45,7 @@ const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: s
   { name: "cpf-cnpj", icon: "id-badge-2", color: "dev", title: "CPF e CNPJ", sub: "Validar e gerar · CNPJ alfanumérico" },
   { name: "subnets", icon: "network", color: "dev", title: "Subnet calculator", sub: "VPC · CIDR · AWS · Azure · GCP" },
   { name: "converters-json-yaml", icon: "arrows-exchange", color: "dev", title: "JSON ↔ YAML", sub: "Convert both ways, as you type" },
+  { name: "converters-csv-json", icon: "arrows-exchange", color: "dev", title: "CSV ↔ JSON", sub: "Spreadsheet rows to JSON and back, as you type" },
   { name: "converters-base64", icon: "arrows-exchange", color: "dev", title: "Base64", sub: "Encode and decode · UTF-8 · URL-safe" },
   { name: "converters-url", icon: "arrows-exchange", color: "dev", title: "URL encode", sub: "Percent-encoding, both ways" },
   { name: "date-time-timestamp", icon: "clock-hour-4", color: "date", title: "Unix timestamp", sub: "Epoch ↔ date, in any time zone" },

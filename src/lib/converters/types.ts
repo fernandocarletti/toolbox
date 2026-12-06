@@ -5,6 +5,8 @@
 export interface Msg {
   code: string;
   params?: Record<string, string | number>;
+  /** Só informação (ex.: separador detectado), não um problema: a tela mostra sem cor de aviso. */
+  info?: boolean;
 }
 
 export interface ConvertError extends Msg {

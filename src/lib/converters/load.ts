@@ -4,6 +4,7 @@ import type { Converter } from "./types";
 
 const loaders: Record<string, () => Promise<Converter>> = {
   "json-yaml": () => import("./json-yaml").then((m) => m.jsonYaml),
+  "csv-json": () => import("./csv-json").then((m) => m.csvJson),
   base64: () => import("./base64").then((m) => m.base64),
   url: () => import("./url").then((m) => m.url),
 };

@@ -32,6 +32,17 @@ export const converters: readonly ConverterInfo[] = [
     wrap: false,
   },
   {
+    slug: "csv-json",
+    icon: "table",
+    options: [
+      { key: "delimiter", choices: ["auto", "comma", "semicolon", "tab", "pipe"], default: "auto" },
+      { key: "header", choices: ["yes", "no"], default: "yes" },
+      { key: "types", choices: ["infer", "text"], default: "infer" },
+      { key: "indent", choices: ["2", "4"], default: "2" },
+    ],
+    wrap: false,
+  },
+  {
     slug: "base64",
     icon: "binary",
     options: [{ key: "variant", choices: ["standard", "url"], default: "standard" }],

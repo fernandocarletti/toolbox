@@ -44,6 +44,7 @@ describe("registry", () => {
       "jsonInvalid", "yamlInvalid", "yamlNoJson", "yamlComments", "yamlDocs",
       "b64BadChar", "b64PadMiddle", "b64Length", "b64Invalid", "b64NotText",
       "urlBadPercent", "urlBadUtf8", "urlLoneSurrogate", "urlInvalid", "stale",
+      "csvUnclosedQuote", "csvAfterQuote", "csvNotTable", "csvMixed", "csvFlattened", "csvDetected.semicolon", "csvDetected.tab", "csvDetected.pipe", "csvHeaderRenamed", "csvRagged",
     ];
     for (const l of LOCALES) for (const c of codes) expect(t(`conv.err.${c}`, undefined, l), `${l} ${c}`).not.toBe(`conv.err.${c}`);
   });

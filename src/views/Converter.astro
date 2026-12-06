@@ -91,7 +91,7 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
   import { loadConverter } from "../lib/converters/load";
   import type { Converter, Msg, OptionValues, Result } from "../lib/converters/types";
   import { copyText, renderGuide, revealActiveTab } from "../scripts/ui";
-  import { onLocaleChange, t, tList } from "../i18n";
+  import { has, onLocaleChange, t, tList } from "../i18n";
   import { nf } from "../i18n/format";
   import "../i18n/converters";
 
@@ -149,7 +149,7 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
     }
     for (const w of r.warnings) {
       const p = document.createElement("span");
-      p.className = "warn";
+      p.className = w.info ? "info" : "warn";
       p.textContent = message(w);
       el.append(p);
     }
@@ -192,7 +192,8 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
         const wrap = document.createElement("label");
         wrap.className = "opt";
         const span = document.createElement("span");
-        span.textContent = t(`conv.opt.${o.key}`);
+        // rótulo próprio do conversor quando existe (ex.: "Indentação do JSON" no CSV ↔ JSON)
+        span.textContent = t(has(k(`opt.${o.key}`)) ? k(`opt.${o.key}`) : `conv.opt.${o.key}`);
         const sel = document.createElement("select");
         sel.dataset.key = o.key;
         for (const c of o.choices) sel.add(new Option(t(`conv.opt.${o.key}.${c}`), c, false, c === opts[o.key]));
@@ -361,11 +362,25 @@ const k = (f: string) => `conv.${info.slug}.${f}`;
   .status { display: grid; gap: 2px; color: var(--muted); }
   .status.error { color: var(--danger); display: block; }
   .status :global(.warn) { color: var(--warn); }
+  .status :global(.info) { color: var(--muted); }
   .status :global(.goto) {
     font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; color: var(--danger);
     background: var(--danger-soft); border: 0; border-radius: 6px; padding: 1px 7px; margin-right: 4px;
   }
   .count { color: var(--faint); white-space: nowrap; }
+  /* no celular as mensagens ficam com a largura toda; a contagem desce para baixo delas */
+  @media (max-width: 700px) {
+    .pane-foot { flex-direction: column; gap: 4px; }
+    .pane-foot .count:empty { display: none; }
+  }
+  /* opções em grade (rótulo em cima): metade da altura de uma por linha */
+  @media (max-width: 560px) {
+    .controls { display: block; }
+    .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 12px; }
+    .options :global(.opt) { flex-direction: column; align-items: stretch; gap: 4px; font-size: 0.8125rem; }
+    .options :global(select) { width: 100%; font-size: 0.875rem; padding-left: 10px; padding-right: 26px; background-position: right 8px center; }
+    .notes { margin-top: 10px; }
+  }
 
   @media (max-width: 760px) {
     .panes { grid-template-columns: minmax(0, 1fr); }

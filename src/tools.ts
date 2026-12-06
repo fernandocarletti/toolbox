@@ -98,6 +98,7 @@ const inflationShortcuts: Shortcut[] = indices.map((i) => {
 
 const converterKeywords: Record<string, string> = {
   "json-yaml": "json yaml yml converter convert formatar format",
+  "csv-json": "csv json planilha spreadsheet hoja de cálculo excel tabela table tabla converter convert convertir separador delimiter vírgula ponto e vírgula semicolon tsv",
   base64: "base64 codificar decodificar encode decode",
   url: "url encode decode percent querystring",
 };
