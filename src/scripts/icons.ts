@@ -6,6 +6,7 @@ import alert from "@tabler/icons/outline/alert-circle.svg?raw";
 import info from "@tabler/icons/outline/info-circle.svg?raw";
 import x from "@tabler/icons/outline/x.svg?raw";
 import arrowUp from "@tabler/icons/outline/arrow-up.svg?raw";
+import arrowDown from "@tabler/icons/outline/arrow-down.svg?raw";
 
 const clean = (svg: string) =>
   svg
@@ -22,4 +23,5 @@ export const icons = {
   info: clean(info),
   x: clean(x),
   arrowUp: clean(arrowUp),
+  arrowDown: clean(arrowDown),
 };

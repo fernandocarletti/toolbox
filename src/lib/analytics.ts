@@ -40,6 +40,7 @@ export const TOOLS = [
   "pj-tax-regime",
   "labor",
   "loan",
+  "consortium",
   "converters",
   "cron",
   "chmod",
@@ -60,6 +61,7 @@ export const SUBS: Record<string, readonly string[]> = {
   inflation: indices.map((i) => i.slug),
   "cpf-cnpj": ["validate", "generate"],
   labor: LABOR_MODES,
+  consortium: ["cancel"],
 };
 
 export const DEVICES = ["mobile", "desktop"] as const;

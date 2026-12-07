@@ -20,6 +20,7 @@ import "./hash";
 import "./uuid";
 import "./password";
 import "./compound";
+import "./consortium";
 import "./br-docs";
 import "./subnets";
 import "./about";
@@ -67,7 +68,7 @@ describe("títulos e descrições para buscadores", () => {
   const descriptions = [
     "home.description",
     "about.description",
-    ...["inf", "mtg", "fi", "rb", "sal", "cp", "rg", "ln", "chm", "hs", "cron", "hash", "uuid", "pw", "ci", "net", "doc.validate", "doc.generate", "lab.termination", "lab.vacation", "lab.thirteenth"].map((p) => `${p}.description`),
+    ...["inf", "mtg", "fi", "rb", "sal", "cp", "rg", "ln", "chm", "hs", "cron", "hash", "uuid", "pw", "ci", "cs", "cs.cancel", "net", "doc.validate", "doc.generate", "lab.termination", "lab.vacation", "lab.thirteenth"].map((p) => `${p}.description`),
     ...converters.map((c) => `conv.${c.slug}.summary`),
     ...dateTools.map((d) => `dt.${d.slug}.summary`),
   ];

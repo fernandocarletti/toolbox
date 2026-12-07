@@ -1,0 +1,1828 @@
+---
+// Consórcio: simulador (/consortium/) e cancelamento (/consortium/cancel/), duas páginas da
+// mesma view (abas são links que levam os campos do plano). Lógica em src/lib/consortium.ts;
+// índices médios e taxas de financiamento de data/rates.json.
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import Tabs from "../components/Tabs.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/consortium";
+import rates from "../../data/rates.json";
+import { annualFromMonthly, compareSaveFinance, gainRanges } from "../lib/consortium";
+
+const { lang = "en", mode = "simulate" } = Astro.props as { lang?: Locale; mode?: "simulate" | "cancel" };
+const sim = mode === "simulate";
+const prefix = sim ? "cs" : "cs.cancel";
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+// "Quando o consórcio vale a pena": um exemplo calculado no build com o plano padrão de imóvel e
+// as taxas de hoje (texto no HTML, para quem busca e para os buscadores; o resultado não depende
+// do valor da carta). Os mesmos padrões do script: INCC-M e IPCA de 10 anos, IPCA + 4%, média do BCB
+const EX = { months: 216, fee: 21 };
+const exInvest = (1 + rates.ipcaAvg10.rate / 100) * 1.04 - 1;
+const exCmp = compareSaveFinance(
+  { credit: 300_000, months: EX.months, admin: EX.fee / 100, reserve: 0.02, index: rates.inccAvg10.rate / 100, contemplation: EX.months / 2 },
+  exInvest,
+  annualFromMonthly(rates.loans.property.rate / 100),
+  0.1,
+);
+const exWin = gainRanges(exCmp.values)[0];
+const exWinUntil = exWin && exWin[0] === 1 ? exWin[1] : 0;
+const exQuitUntil = exCmp.quit && exCmp.quit[0] < 0 ? exCmp.quit.findIndex((x) => !(x < 0)) : 0;
+const KINDS = [
+  { id: "property", icon: "home" },
+  { id: "vehicle", icon: "car" },
+];
+---
+
+<Base titleKey={`${prefix}.title`} descriptionKey={`${prefix}.description`} category="fin" wide sharePt>
+  <ToolHeader icon="users-dollar" titleKey={`${prefix}.title`} summaryKey={`${prefix}.summary`}>
+    <Tabs
+      id="mode-tabs"
+      labelKey="tool.consortium.name"
+      current={mode}
+      items={[
+        { value: "simulate", labelKey: "cs.mode.simulate", href: "/consortium/", icon: "calculator" },
+        { value: "cancel", labelKey: "cs.mode.cancel", href: "/consortium/cancel/", icon: "door-exit" },
+      ]}
+    />
+  </ToolHeader>
+
+  <div class="layout" data-mode={mode}>
+    <form id="form" class="card form" novalidate>
+      <div class="top-row">
+        <fieldset class="kind">
+          <legend class="sr-only" {...T("cs.kind")}>{t("cs.kind")}</legend>
+          <div class="unit" role="radiogroup">
+            {
+              KINDS.map((k, i) => (
+                <label><input type="radio" name="kind" value={k.id} checked={i === 0} /><span><Icon name={k.icon} /> <span {...T(`cs.kind.${k.id}`)}>{t(`cs.kind.${k.id}`)}</span></span></label>
+              ))
+            }
+          </div>
+        </fieldset>
+      </div>
+      <div class="fields">
+        <div class="field start" role="group" aria-labelledby="start-label">
+          <span class="label" id="start-label" {...T("cs.start")}>{t("cs.start")}</span>
+          <div class="start-ctl">
+            <select id="sm" aria-label={t("cs.start.month")} data-t-attr="aria-label:cs.start.month"></select>
+            <select id="sy" aria-label={t("cs.start.year")} data-t-attr="aria-label:cs.start.year"></select>
+          </div>
+          <span class="hint" id="start-hint"></span>
+        </div>
+        <div class="field">
+          <label for="c" {...T("cs.credit")}>{t("cs.credit")}</label>
+          <div class="ctl"><span class="affix" aria-hidden="true">R$</span><input id="c" inputmode="decimal" autocomplete="off" class="num money" /></div>
+        </div>
+        <div class="field">
+          <label for="n" {...T("cs.term")}>{t("cs.term")}</label>
+          <div class="ctl"><input id="n" inputmode="numeric" autocomplete="off" class="num" aria-describedby="n-hint" /><span class="affix" aria-hidden="true" {...T("cs.u.months")}>{t("cs.u.months")}</span></div>
+          <span class="hint" id="n-hint"></span>
+        </div>
+        <div class="field">
+          <label for="a" {...T("cs.admin")}>{t("cs.admin")}</label>
+          <div class="ctl"><input id="a" inputmode="decimal" autocomplete="off" class="num" aria-describedby="a-hint" /><span class="affix" aria-hidden="true">%</span></div>
+          <span class="hint" id="a-hint" {...T("cs.admin.hint")}>{t("cs.admin.hint")}</span>
+        </div>
+        <div class="field">
+          <label for="f" {...T("cs.reserve")}>{t("cs.reserve")}</label>
+          <div class="ctl"><input id="f" inputmode="decimal" autocomplete="off" class="num" aria-describedby="f-hint" /><span class="affix" aria-hidden="true">%</span></div>
+          <span class="hint" id="f-hint" {...T("cs.reserve.hint")}>{t("cs.reserve.hint")}</span>
+        </div>
+      </div>
+
+      <div class="cancel-fields" hidden={sim}>
+        <div class="field start" role="group" aria-labelledby="out-label">
+          <span class="label" id="out-label" {...T("cs.cancel.out")}>{t("cs.cancel.out")}</span>
+          <div class="start-ctl">
+            <select id="om" aria-label={t("cs.cancel.out.month")} data-t-attr="aria-label:cs.cancel.out.month"></select>
+            <select id="oy" aria-label={t("cs.cancel.out.year")} data-t-attr="aria-label:cs.cancel.out.year"></select>
+          </div>
+          <span class="hint" id="cp-hint"></span>
+        </div>
+        <div class="field">
+          <label for="fp" {...T("cs.cancel.fundPaid")}>{t("cs.cancel.fundPaid")}</label>
+          <div class="ctl"><input id="fp" inputmode="decimal" autocomplete="off" class="num" aria-describedby="fp-hint" placeholder="—" /><span class="affix" aria-hidden="true">%</span></div>
+          <span class="hint" id="fp-hint"></span>
+        </div>
+        {!sim && (
+          <div class="field">
+            <label for="pen" {...T("cs.cancel.penalty")}>{t("cs.cancel.penalty")}</label>
+            <div class="ctl"><input id="pen" inputmode="decimal" autocomplete="off" class="num" aria-describedby="pen-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="pen-hint" {...T("cs.cancel.penalty.hint")}>{t("cs.cancel.penalty.hint")}</span>
+          </div>
+        )}
+        <div class="field">
+          <label for="ds" {...T("cs.cancel.discount")}>{t("cs.cancel.discount")}</label>
+          <div class="ctl"><input id="ds" inputmode="decimal" autocomplete="off" class="num" aria-describedby="ds-hint" /><span class="affix" aria-hidden="true">%</span></div>
+          <span class="hint" id="ds-hint" {...T("cs.cancel.discount.hint")}>{t("cs.cancel.discount.hint")}</span>
+        </div>
+      </div>
+
+      <div class="contemplation" hidden={!sim}>
+        <div class="field k-field">
+          <div class="head">
+            <label for="k" {...T("cs.contemplation")}>{t("cs.contemplation")}</label>
+            <span class="hint" id="k-hint"></span>
+          </div>
+          <div class="range">
+            <button type="button" class="step" data-step="-1" aria-label={t("cs.dec")} data-t-attr="aria-label:cs.dec"><Icon name="minus" /></button>
+            <input type="range" id="k-range" min="1" max="200" value="100" aria-hidden="true" tabindex="-1" />
+            <button type="button" class="step" data-step="1" aria-label={t("cs.inc")} data-t-attr="aria-label:cs.inc"><Icon name="plus" /></button>
+            <input id="k" class="readout" inputmode="numeric" autocomplete="off" aria-describedby="k-hint" />
+          </div>
+        </div>
+        <div class="bids">
+          <div class="field">
+            <label for="le" {...T("cs.bidEmbedded")}>{t("cs.bidEmbedded")}</label>
+            <div class="ctl"><input id="le" inputmode="decimal" autocomplete="off" class="num" aria-describedby="le-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="le-hint"></span>
+          </div>
+          <div class="field">
+            <label for="lo" {...T("cs.bidOwn")}>{t("cs.bidOwn")}</label>
+            <div class="ctl"><input id="lo" inputmode="decimal" autocomplete="off" class="num" aria-describedby="lo-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="lo-hint"></span>
+          </div>
+          <div class="field">
+            <label for="lw" {...T("cs.winning")}>{t("cs.winning")}</label>
+            <div class="ctl"><input id="lw" inputmode="decimal" autocomplete="off" class="num" aria-describedby="lw-hint" placeholder="—" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="lw-hint" {...T("cs.winning.hint")}>{t("cs.winning.hint")}</span>
+          </div>
+          <fieldset class="field bm">
+            <legend {...T("cs.bidBase")}>{t("cs.bidBase")}</legend>
+            <div class="unit wide" role="radiogroup">
+              <label><input type="radio" name="bb" value="plan" checked /><span {...T("cs.bidBase.plan")}>{t("cs.bidBase.plan")}</span></label>
+              <label><input type="radio" name="bb" value="credit" /><span {...T("cs.bidBase.credit")}>{t("cs.bidBase.credit")}</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="field bm" id="bm-field">
+            <legend {...T("cs.bidMode")}>{t("cs.bidMode")}</legend>
+            <div class="unit wide" role="radiogroup">
+              <label><input type="radio" name="bm" value="term" checked /><span {...T("cs.bidMode.term")}>{t("cs.bidMode.term")}</span></label>
+              <label><input type="radio" name="bm" value="payment" /><span {...T("cs.bidMode.payment")}>{t("cs.bidMode.payment")}</span></label>
+            </div>
+            <span class="hint" id="bm-hint"></span>
+          </fieldset>
+        </div>
+        <p class="need" id="bid-need" hidden><span id="bid-need-text"></span> <button type="button" class="pill" id="bid-need-use" {...T("cs.need.use")}>{t("cs.need.use")}</button></p>
+      </div>
+
+      <details class="section" id="more">
+        <summary><span class="sec-title" {...T("cs.rules")}>{t("cs.rules")}</span><span class="sec-sum" id="more-sum"></span></summary>
+        <div class="section-body opts">
+          <div class="field">
+            <label for="rd" {...T("cs.reduced")}>{t("cs.reduced")}</label>
+            <div class="ctl"><input id="rd" inputmode="decimal" autocomplete="off" class="num" aria-describedby="rd-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="rd-hint" {...T("cs.reduced.hint")}>{t("cs.reduced.hint")}</span>
+          </div>
+          <fieldset class="field bm" id="st-field" hidden={!sim}>
+            <legend {...T("cs.settle")}>{t("cs.settle")}</legend>
+            <div class="unit wide" role="radiogroup">
+              <label><input type="radio" name="st" value="spread" checked /><span {...T("cs.settle.spread")}>{t("cs.settle.spread")}</span></label>
+              <label><input type="radio" name="st" value="pay" /><span {...T("cs.settle.pay")}>{t("cs.settle.pay")}</span></label>
+              <label><input type="radio" name="st" value="deduct" /><span {...T("cs.settle.deduct")}>{t("cs.settle.deduct")}</span></label>
+            </div>
+            <span class="hint" id="st-hint"></span>
+          </fieldset>
+          <div class="field">
+            <label for="ad" {...T("cs.advance")}>{t("cs.advance")}</label>
+            <div class="ctl"><input id="ad" inputmode="decimal" autocomplete="off" class="num" aria-describedby="ad-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="ad-hint" {...T("cs.advance.hint")}>{t("cs.advance.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="am" {...T("cs.advanceMonths")}>{t("cs.advanceMonths")}</label>
+            <div class="ctl"><input id="am" inputmode="numeric" autocomplete="off" class="num" /><span class="affix" aria-hidden="true" {...T("cs.advanceMonths.unit")}>{t("cs.advanceMonths.unit")}</span></div>
+          </div>
+          <div class="field">
+            <label for="ay" {...T("cs.advanceFirstYear")}>{t("cs.advanceFirstYear")}</label>
+            <div class="ctl"><input id="ay" inputmode="decimal" autocomplete="off" class="num" aria-describedby="ay-hint" placeholder="—" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="ay-hint" {...T("cs.advanceFirstYear.hint")}>{t("cs.advanceFirstYear.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="af" {...T("cs.advanceFund")}>{t("cs.advanceFund")}</label>
+            <div class="ctl"><input id="af" inputmode="decimal" autocomplete="off" class="num" aria-describedby="af-hint" placeholder="—" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="af-hint" {...T("cs.advanceFund.hint")}>{t("cs.advanceFund.hint")}</span>
+          </div>
+          {sim && (
+            <div class="field">
+              <label for="pen" {...T("cs.cancel.penalty")}>{t("cs.cancel.penalty")}</label>
+              <div class="ctl"><input id="pen" inputmode="decimal" autocomplete="off" class="num" aria-describedby="pen-hint" /><span class="affix" aria-hidden="true">%</span></div>
+              <span class="hint" id="pen-hint" {...T("cs.penalty.sim.hint")}>{t("cs.penalty.sim.hint")}</span>
+            </div>
+          )}
+        </div>
+      </details>
+
+      <details class="section" id="market">
+        <summary><span class="sec-title" {...T("cs.market")}>{t("cs.market")}</span><span class="sec-sum" id="market-sum"></span></summary>
+        <div class="section-body opts">
+          <div class="field">
+            <label for="ix" {...T("cs.indexName")}>{t("cs.indexName")}</label>
+            <select id="ix">
+              {["incc-m", "incc-di", "ipca", "igp-m"].map((x) => <option value={x}>{x.toUpperCase()}</option>)}
+              <option value="fixed" {...T("cs.index.fixed")}>{t("cs.index.fixed")}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="idx" {...T("cs.index")}>{t("cs.index")}</label>
+            <div class="ctl"><input id="idx" inputmode="decimal" autocomplete="off" class="num" aria-describedby="idx-hint" /><span class="affix" aria-hidden="true" {...T("cs.u.year")}>{t("cs.u.year")}</span></div>
+            <span class="hint" id="idx-hint"></span>
+          </div>
+          <div class="field">
+            <label for="ins" {...T("cs.insurance")}>{t("cs.insurance")}</label>
+            <div class="ctl"><input id="ins" inputmode="decimal" autocomplete="off" class="num" aria-describedby="ins-hint" /><span class="affix" aria-hidden="true" {...T("cs.u.month")}>{t("cs.u.month")}</span></div>
+            <span class="hint" id="ins-hint" {...T("cs.insurance.hint")}>{t("cs.insurance.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="inv" {...T("cs.invest")}>{t("cs.invest")}</label>
+            <div class="ctl"><input id="inv" inputmode="decimal" autocomplete="off" class="num" aria-describedby="inv-hint" /><span class="affix" aria-hidden="true" {...T("cs.u.year")}>{t("cs.u.year")}</span></div>
+            <span class="hint" id="inv-hint"></span>
+          </div>
+          <div class="field" hidden={!sim}>
+            <label for="fin" {...T("cs.financing")}>{t("cs.financing")}</label>
+            <div class="ctl"><input id="fin" inputmode="decimal" autocomplete="off" class="num" aria-describedby="fin-hint" /><span class="affix" aria-hidden="true" {...T("cs.u.year")}>{t("cs.u.year")}</span></div>
+            <span class="hint" id="fin-hint"></span>
+          </div>
+          <div class="field" hidden={!sim}>
+            <label for="ent" {...T("cs.entry")}>{t("cs.entry")}</label>
+            <div class="ctl"><input id="ent" inputmode="decimal" autocomplete="off" class="num" aria-describedby="ent-hint" /><span class="affix" aria-hidden="true">%</span></div>
+            <span class="hint" id="ent-hint" {...T("cs.entry.hint")}>{t("cs.entry.hint")}</span>
+          </div>
+        </div>
+      </details>
+    </form>
+
+    <section class="result cancel-result" aria-live="polite" hidden={sim}>
+      <div class="res-main">
+        <div class="hero" id={sim ? undefined : "hero"}>
+          <div class="hero-top">
+            <div>
+              <p class="hero-label" {...T("cs.cancel.hero")}>{t("cs.cancel.hero")}</p>
+              <p class="hero-value" id="x-value">—</p>
+              <p class="lead-line" id="x-line"></p>
+              <p class="lead-line soft" id="x-line2"></p>
+            </div>
+            <button type="button" class="btn btn-sm share"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+          </div>
+          <dl class="stats" id="x-stats"></dl>
+        </div>
+        <p class="note note-error x-error" role="alert" hidden></p>
+      </div>
+      <div class="card split-card">
+        {!sim && <h2 {...T("cs.cancel.split")}>{t("cs.cancel.split")}</h2>}
+        <div class="split" id="split" role="img"></div>
+        <ul class="legend" id="split-legend"></ul>
+        <p class="hint" id="split-note"></p>
+        {!sim && <h2 class="when-title" {...T("cs.cancel.when")}>{t("cs.cancel.when")}</h2>}
+        <dl class="when" id="when"></dl>
+      </div>
+    </section>
+
+    <section class="result sim-result" aria-live="polite" hidden={!sim}>
+      <div class="res-main">
+        <div class="hero" id={sim ? "hero" : undefined}>
+          <div class="hero-top">
+            <div>
+              <p class="hero-label" {...T("cs.hero")}>{t("cs.hero")}</p>
+              <p class="hero-value" id="h-value">—</p>
+              <p class="lead-line" id="h-line"></p>
+              <p class="lead-line soft" id="h-line2"></p>
+            </div>
+            <button type="button" class="btn btn-sm share"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+          </div>
+          <p class="hero-verdict" id="h-verdict"></p>
+          <dl class="stats" id="stats"></dl>
+        </div>
+        <p class="note note-error s-error" role="alert" hidden></p>
+      </div>
+
+      <div class="card chart-card">
+        {sim && <h2 {...T("cs.chart")}>{t("cs.chart")}</h2>}
+        <p class="verdict" id="verdict"></p>
+        <ul class="legend">
+          <li style="--s: var(--s-gain)"><span class="dot" aria-hidden="true"></span><span {...T("cs.l.gain")}>{t("cs.l.gain")}</span></li>
+          <li style="--s: var(--s-loss)"><span class="dot" aria-hidden="true"></span><span {...T("cs.l.loss")}>{t("cs.l.loss")}</span></li>
+          <li id="l-quit" hidden><span class="quit-key" aria-hidden="true"></span><span {...T("cs.l.quit")}>{t("cs.l.quit")}</span></li>
+        </ul>
+        <p class="verdict-quit" id="verdict-quit" hidden></p>
+        <div class="chart-wrap">
+          <div class="chart" id="chart"></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <p class="hint" {...T("cs.chart.hint")}>{t("cs.chart.hint")}</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="cmp-sec" hidden={!sim}>
+    {sim && <h2 {...T("cs.cmp")}>{t("cs.cmp")}</h2>}
+    <p class="cmp-save" id="cmp-save"></p>
+    <div class="card"><div class="scroll"><table id="cmp"></table></div></div>
+    <p class="hint table-star" id="cmp-assume"></p>
+    <p class="hint table-star" id="cmp-star"></p>
+    <details class="cmp-how">
+      <summary {...T("cs.cmp.how")}>{t("cs.cmp.how")}</summary>
+      <p class="hint table-note" id="cmp-note"></p>
+    </details>
+  </section>
+
+  {sim && (
+    <section class="card answer">
+      <h2 {...T("cs.answer.title")}>{t("cs.answer.title")}</h2>
+      <p {...T("cs.answer.p1")}>{t("cs.answer.p1")}</p>
+      {exWinUntil > 0 && (
+        <p>
+          <span {...T("cs.answer.ex.win", { n: String(EX.months), fee: String(EX.fee), x: String(exWinUntil) })}>{t("cs.answer.ex.win", { n: String(EX.months), fee: String(EX.fee), x: String(exWinUntil) })}</span>
+          {exQuitUntil > 0 && " "}
+          {exQuitUntil > 0 && <span {...T("cs.answer.ex.quit", { y: String(exQuitUntil) })}>{t("cs.answer.ex.quit", { y: String(exQuitUntil) })}</span>}
+        </p>
+      )}
+      {exWinUntil > 0 && <p {...T("cs.answer.ex.bid")}>{t("cs.answer.ex.bid")}</p>}
+      <p {...T("cs.answer.p3")}>{t("cs.answer.p3")}</p>
+    </section>
+  )}
+
+  <details class="card about">
+    <summary><Icon name="info-circle" size={18} /> <span {...T("cs.about.title")}>{t("cs.about.title")}</span></summary>
+    <ul data-list={`${prefix}.about.items`}>
+      {tList(`${prefix}.about.items`, getLocale()).map((x) => <li>{x}</li>)}
+    </ul>
+  </details>
+
+  <section class="years-sec" hidden={!sim}>
+    <div class="years-head">
+      {sim && <h2 {...T("cs.byYear")}>{t("cs.byYear")}</h2>}
+      <!-- botão dividido: copiar (tabulação, cola certo no Excel) | ▾ outros formatos -->
+      <div class="copy-split" id="copy-split">
+        <button type="button" id="copy-table" class="btn btn-sm main"><Icon name="copy" /> <span {...T("cs.copyTable")}>{t("cs.copyTable")}</span></button>
+        <button
+          type="button"
+          id="copy-more"
+          class="btn btn-sm more"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="copy-menu"
+          aria-label={t("cs.table.more")}
+          data-t-attr="aria-label:cs.table.more"
+        ><Icon name="chevron-down" /></button>
+        <div id="copy-menu" class="menu" role="menu" aria-labelledby="copy-more" hidden>
+          {["tsv", "fixed", "csv", "markdown"].map((f) => (
+            <button type="button" role="menuitem" tabindex="-1" data-format={f}>
+              <span {...T(`cs.fmt.${f}`)}>{t(`cs.fmt.${f}`)}</span>
+              <span class="tiny muted" {...T(`cs.fmt.${f}.hint`)}>{t(`cs.fmt.${f}.hint`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div id="years" class="card years"></div>
+  </section>
+
+  <ResultBar labelKey={sim ? "cs.hero" : "cs.cancel.hero"} goKey="cs.bar.go" />
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { installmentsBy, monthsBetween, addMonths, average10, marketPaths, monthOf, todayMoney, creditAt, type MonthlySeries } from "../lib/consortium";
+  import { loadSeries } from "../lib/series";
+  import { cancel, compareSaveFinance, costBeyondAsset, financingFlows, saveFinanceFlows, entryThenFinance, saveUntilThenFinance, savingPlan, sacPayments, gainRanges, ownBidNeeded, annualFromMonthly, monthlyFromAnnual, monthsBySaving, pricePayment, simulate, waitingRows, type ConsortiumInput, type ConsortiumResult, type EntryThenFinance, type Row } from "../lib/consortium";
+  import { parseAmount } from "../lib/inflation";
+  import { formatTable, type TableFormat, type TextTable } from "../lib/table-format";
+  import { copyText } from "../scripts/ui";
+  import { icons } from "../scripts/icons";
+  import { track } from "../scripts/track";
+  import { onLocaleChange, t, tag } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/consortium";
+
+  type Kind = "property" | "vehicle";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const MODE = document.querySelector<HTMLElement>(".layout")!.dataset.mode === "cancel" ? "cancel" : "simulate";
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  // mês de hoje e o da adesão (selects de mês e ano); o passado usa dados reais, o futuro as médias
+  const NOW = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  })();
+  const FIRST_YEAR = 2005;
+  const startYm = () => `${sel("sy").value}-${String(sel("sm").value).padStart(2, "0")}`;
+  /** Mês da saída (cancelamento), só na aba de cancelar. */
+  const outYm = () => `${sel("oy").value}-${String(sel("om").value).padStart(2, "0")}`;
+  /** "AAAA-MM" válido (mês 1–12), senão o mês atual. */
+  const validYm = (ym: string) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) ? ym : NOW);
+  function setOut(ym: string) {
+    const [y, m] = validYm(ym).split("-").map(Number);
+    sel("oy").value = String(Math.min(Math.max(y, FIRST_YEAR), Number(NOW.slice(0, 4)) + 1));
+    sel("om").value = String(m);
+  }
+  function setStart(ym: string) {
+    const [y, m] = validYm(ym).split("-").map(Number);
+    sel("sy").value = String(Math.min(Math.max(y, FIRST_YEAR), Number(NOW.slice(0, 4)) + 1));
+    sel("sm").value = String(m);
+  }
+  function fillStartSelects() {
+    const names = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(tag(), { month: "long", timeZone: "UTC" }).format(Date.UTC(2020, i, 1)));
+    const last = Number(NOW.slice(0, 4)) + 1;
+    for (const [m, y] of [["sm", "sy"], ["om", "oy"]]) {
+      const keepM = sel(m).value;
+      sel(m).innerHTML = names.map((x, i) => `<option value="${i + 1}">${x}</option>`).join("");
+      if (keepM) sel(m).value = keepM;
+      if (!sel(y).options.length) sel(y).innerHTML = Array.from({ length: last - FIRST_YEAR + 1 }, (_, i) => `<option>${last - i}</option>`).join("");
+    }
+  }
+  // séries mensais (índice do reajuste e IPCA), carregadas sob demanda
+  const series = new Map<string, MonthlySeries>();
+  const pending = new Set<string>();
+  function need(slug: string): MonthlySeries | undefined {
+    if (!series.has(slug) && !pending.has(slug)) {
+      pending.add(slug);
+      void loadSeries(slug).then((x) => {
+        series.set(slug, x.months);
+        pending.delete(slug);
+        render();
+      });
+    }
+    return series.get(slug);
+  }
+  const indexSlug = () => sel("ix").value;
+  const INDEX_DEFAULT: Record<Kind, string> = { property: "incc-m", vehicle: "ipca" };
+  const indexName = (slug: string) => (slug === "fixed" ? t("cs.index.fixed") : slug.toUpperCase());
+  /** Taxa média do financiamento no mês da adesão (no passado) ou a mais recente (% ao ano). */
+  function finFor(k: Kind, start: string) {
+    const hist = rates.loanHistory[k] as [string, number][];
+    const row = start < NOW ? ([...hist].reverse().find(([m]) => m <= start) ?? hist[0]) : null;
+    return row ? { rate: round2(annualFromMonthly(row[1] / 100) * 100), month: row[0] } : { rate: FIN[k], month: rates.loans[k].date.slice(0, 7) };
+  }
+  let lastStart = NOW;
+  const kRange = inp("k-range");
+
+  // referências (data/rates.json): índices médios dos últimos 10 anos e as taxas médias do BCB
+  const IPCA = rates.ipcaAvg10.rate;
+  const INCC = rates.inccAvg10.rate;
+  const round2 = (x: number) => Math.round(x * 100) / 100;
+  // investimento: IPCA + 4% ao ano líquido, como no alugar ou comprar
+  const INVEST = round2(((1 + IPCA / 100) * 1.04 - 1) * 100);
+  const FIN = {
+    property: round2(annualFromMonthly(rates.loans.property.rate / 100) * 100),
+    vehicle: round2(annualFromMonthly(rates.loans.vehicle.rate / 100) * 100),
+  };
+  // taxa e prazo: médias dos grupos formados em 2024 (BCB, Panorama do Sistema de Consórcios);
+  // contemplação no meio do prazo (a média de quem é sorteado); todos editáveis
+  const DEF: Record<Kind, Record<string, number>> = {
+    property: { c: 300_000, n: 216, a: 21, f: 2, k: 108, le: 0, lo: 0, rd: 100, ad: 0, am: 12, idx: INCC, ins: 0, inv: INVEST, fin: FIN.property, ent: 20, cp: 12, pen: 10, ds: 50 },
+    vehicle: { c: 100_000, n: 90, a: 15, f: 2, k: 45, le: 0, lo: 0, rd: 100, ad: 0, am: 12, idx: IPCA, ins: 0, inv: INVEST, fin: FIN.vehicle, ent: 20, cp: 12, pen: 10, ds: 50 },
+  };
+  const MONEY = ["c"];
+  /** Piso do fundo comum por mês quando o lance reduz a parcela (regulamento de uma grande administradora). */
+  const MIN_FUND = { property: 0.005, vehicle: 0.01 } as const;
+  const NUMS = ["c", "n", "a", "f", "k", "le", "lo", "rd", "ad", "am", "idx", "ins", "inv", "fin", "ent", "pen", "ds"] as const;
+  /** Campos do plano, comuns às duas abas (as abas levam esses no link). */
+  const SHARED = new Set(["s", "ix", "c", "n", "a", "f", "rd", "ad", "am", "af", "ay", "idx", "ins", "inv", "pen"]);
+  const ONLY: Record<string, "simulate" | "cancel"> = { k: "simulate", le: "simulate", lo: "simulate", fin: "simulate", ent: "simulate", ds: "cancel" };
+  const inMode = (id: string) => !ONLY[id] || ONLY[id] === MODE;
+  /** Valor usado na conta: alguns campos vazios valem 0 (ou 100%), e o link grava esse valor. */
+  const BLANK: Record<string, number> = { le: 0, lo: 0, ins: 0, f: 0, ad: 0, rd: 100 };
+  const val = (id: string) => (inp(id).value.trim() === "" && id in BLANK ? BLANK[id] : read(id));
+  /** Opcionais, vazios por padrão (percentuais): fundo nas parcelas da antecipação, fundo pago do extrato. */
+  const optional = (id: "af" | "fp" | "ay") => (inp(id).value.trim() ? pnum(inp(id).value) : NaN);
+  /** Opcional, vazio por padrão: o lance livre que tem vencido no grupo. */
+  const winning = () => (inp("lw").value.trim() ? pnum(inp("lw").value) : NaN);
+  const bidBase = () => (document.querySelector<HTMLInputElement>('input[name="bb"]:checked')?.value === "credit" ? "credit" : "plan");
+  /** Sempre no link: médias que mudam todo mês. */
+  const ALWAYS = new Set(["idx", "inv", "fin"]);
+  const kindOf = (): Kind => (document.querySelector<HTMLInputElement>('input[name="kind"]:checked')?.value === "vehicle" ? "vehicle" : "property");
+  const MAX_MONTHS = 240;
+  const MAX_BID = 0.5;
+
+  let kind: Kind = "property";
+  let sep = decimalSep();
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      cur: nf({ style: "currency", currency: "BRL", maximumFractionDigits: 0 }),
+      cur2: nf({ style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      curK: nf({ style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 }),
+      pct: nf({ style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      rate: nf({ maximumFractionDigits: 4 }),
+      int: nf({ maximumFractionDigits: 0 }),
+    };
+  }
+  const cur = (v: number) => fmt.cur.format(v);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : parseAmount(x, sep);
+  };
+  const read = (id: string) => (MONEY.includes(id) ? parseAmount(inp(id).value, sep) : pnum(inp(id).value));
+  const write = (id: string, x: number) => (inp(id).value = MONEY.includes(id) ? fmt.money.format(x) : id === "n" || id === "k" || id === "am" ? String(x) : fmt.rate.format(x));
+  const bidMode = () => (document.querySelector<HTMLInputElement>('input[name="bm"]:checked')?.value === "payment" ? "payment" : "term");
+  const settle = () => {
+    const v = document.querySelector<HTMLInputElement>('input[name="st"]:checked')?.value;
+    return v === "pay" || v === "deduct" ? v : "spread";
+  };
+  const setSettle = (v: string | null) => {
+    const r = document.querySelector<HTMLInputElement>(`input[name="st"][value="${v === "pay" || v === "deduct" ? v : "spread"}"]`);
+    if (r) r.checked = true;
+  };
+  const setBidMode = (v: string) => {
+    const r = document.querySelector<HTMLInputElement>(`input[name="bm"][value="${v === "payment" ? "payment" : "term"}"]`);
+    if (r) r.checked = true;
+  };
+
+  function plural(key: "y" | "m", n: number) {
+    const form = new Intl.PluralRules(tag()).select(n) === "one" ? "one" : "other";
+    return t(`cs.${key}.${form}`, { n: fmt.int.format(n) });
+  }
+  /** 30 meses → "2 anos e 6 meses". */
+  function duration(months: number) {
+    const y = Math.floor(months / 12);
+    const m = months % 12;
+    if (!y) return plural("m", m);
+    if (!m) return plural("y", y);
+    return t("cs.ym", { y: plural("y", y), m: plural("m", m) });
+  }
+  /** Mês do calendário `m` meses depois da adesão. */
+  const monthFromStart = (m: number) => formatMonth(addMonths(startYm(), m));
+  /** Mês da assembleia k (a 1ª no mês seguinte à adesão, a k-ésima k meses depois). */
+  const assembly = (k: number) => monthFromStart(k);
+
+  // ---------------------------------------------------------------- tipo (imóvel / veículo)
+  function setKind(k: Kind, user = false) {
+    if (user && k !== kind) {
+      // troca os padrões que a pessoa não mexeu
+      for (const id of NUMS) if (id !== "fin" && id !== "idx" && Math.abs(read(id) - DEF[kind][id]) < 1e-9) write(id, DEF[k][id]);
+      if (Math.abs(read("fin") - finFor(kind, startYm()).rate) < 1e-9) write("fin", finFor(k, startYm()).rate);
+      if (indexSlug() === INDEX_DEFAULT[kind]) {
+        sel("ix").value = INDEX_DEFAULT[k];
+        if (Math.abs(read("idx") - idxDefault) < 1e-9) write("idx", (idxDefault = DEF[k].idx));
+      }
+      track("option", { key: "kind", value: k });
+    }
+    kind = k;
+    const radio = document.querySelector<HTMLInputElement>(`input[name="kind"][value="${k}"]`);
+    if (radio) radio.checked = true;
+    render();
+  }
+
+  // ---------------------------------------------------------------- URL
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    kind = q.get("t") === "vehicle" ? "vehicle" : "property";
+    setStart(q.get("s") ?? NOW);
+    lastStart = startYm();
+    // saída: o mês do cancelamento (links antigos traziam as parcelas pagas)
+    const cp = Number(q.get("cp"));
+    setOut(q.get("o") ?? (q.has("cp") && Number.isInteger(cp) && cp > 0 ? addMonths(startYm(), monthOf(cp)) : NOW));
+    const ix = q.get("ix");
+    sel("ix").value = ix && [...sel("ix").options].some((o) => o.value === ix) ? ix : INDEX_DEFAULT[kind];
+    for (const id of NUMS) {
+      const x = Number(q.get(id));
+      write(id, q.has(id) && Number.isFinite(x) ? x : DEF[kind][id]);
+    }
+    setBidMode(q.get("bm") ?? "term");
+    setSettle(q.get("st"));
+    const bb = document.querySelector<HTMLInputElement>(`input[name="bb"][value="${q.get("bb") === "credit" ? "credit" : "plan"}"]`);
+    if (bb) bb.checked = true;
+    const lw = Number(q.get("lw"));
+    inp("lw").value = q.has("lw") && Number.isFinite(lw) ? fmt.rate.format(lw) : "";
+    for (const id of ["af", "fp", "ay"]) {
+      const x = Number(q.get(id));
+      inp(id).value = q.has(id) && Number.isFinite(x) ? fmt.rate.format(x) : "";
+    }
+    if (!q.has("fin")) write("fin", finFor(kind, startYm()).rate);
+    idxDefault = q.has("idx") ? NaN : DEF[kind].idx;
+    // as seções ficam fechadas (o resumo diz o que está ajustado); um erro abre a sua
+  }
+  function syncUrl() {
+    const q = new URLSearchParams();
+    if (kind !== "property") q.set("t", kind);
+    if (startYm() !== NOW) q.set("s", startYm());
+    if (indexSlug() !== INDEX_DEFAULT[kind]) q.set("ix", indexSlug());
+    for (const id of NUMS) {
+      if (!inMode(id)) continue;
+      const x = val(id);
+      if (Number.isFinite(x) && (x !== DEF[kind][id] || ALWAYS.has(id))) q.set(id, String(x));
+    }
+    if (Number.isFinite(optional("af")) && val("ad") > 0) q.set("af", String(optional("af")));
+    if (Number.isFinite(optional("ay")) && val("ad") > 0) q.set("ay", String(optional("ay")));
+    if (MODE === "simulate") {
+      if (bidMode() === "payment") q.set("bm", "payment");
+      if (bidBase() === "credit") q.set("bb", "credit");
+      if (Number.isFinite(winning())) q.set("lw", String(winning()));
+      if (settle() !== "spread" && read("rd") < 100) q.set("st", settle());
+    } else {
+      if (outYm() !== NOW) q.set("o", outYm());
+      if (Number.isFinite(optional("fp"))) q.set("fp", String(optional("fp")));
+    }
+    history.replaceState(null, "", `?${q}`);
+    // a outra aba leva os campos do plano
+    const shared = new URLSearchParams([...q].filter(([k]) => k === "t" || SHARED.has(k)));
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("#mode-tabs a")) {
+      a.dataset.base ??= a.getAttribute("href")!;
+      a.href = shared.size ? `${a.dataset.base}?${shared}` : a.dataset.base;
+    }
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  const errorEl = () => document.querySelector<HTMLElement>(MODE === "cancel" ? ".x-error" : ".s-error")!;
+  function fail(msg: string, id?: string) {
+    errorEl().textContent = msg;
+    errorEl().hidden = false;
+    $("hero").classList.add("stale");
+    $("mbar-value").textContent = "—";
+    $("mbar-extra").textContent = "";
+    if (id) {
+      (inp(id).closest<HTMLElement>(".ctl") ?? inp(id)).classList.add("invalid");
+      // o campo com erro pode estar na seção fechada
+      const details = inp(id).closest("details");
+      if (details && !details.open) details.open = true;
+    }
+  }
+
+  interface State {
+    p: ConsortiumInput;
+    r: ConsortiumResult;
+    values: number[];
+    invest: number[];
+    fin: number;
+    ranges: [number, number][];
+    saving: number | null;
+    /** A parcela que a frase de "juntar" usa (num plano reduzido, a de um plano integral) e se é a integral. */
+    savingPayment: number;
+    /** A parcela de um plano integral, para a frase de juntar a carta inteira num plano reduzido. */
+    fullPayment: number;
+    savingFull: boolean;
+    /** Juntar a entrada e financiar o resto em SAC; null se a entrada não chega no prazo. */
+    entry: EntryThenFinance | null;
+    entryShare: number;
+    /** Juntar até o mês da contemplação e financiar o resto em SAC. */
+    until: EntryThenFinance | null;
+    /** As mesmas duas linhas com o financiamento em Price. */
+    untilPrice: EntryThenFinance | null;
+    /** As linhas de juntar pagando depois o que o consórcio cobraria (o excesso amortiza), em SAC e Price. */
+    untilAmortize: EntryThenFinance | null;
+    untilAmortizePrice: EntryThenFinance | null;
+    entryAmortize: EntryThenFinance | null;
+    entryAmortizePrice: EntryThenFinance | null;
+    entryPrice: EntryThenFinance | null;
+    /** Cancelar hoje (plano começado no passado), na escala do gráfico; null se não se aplica. */
+    /** Por mês t: ficar − sair para quem chega a t sem ser contemplado, em média (negativo = sair perde menos; NaN no passado). */
+    quit: number[] | null;
+  }
+  let state: State | null = null;
+  let market: ReturnType<typeof marketPaths> | null = null;
+  /** O padrão do reajuste futuro (média de 10 anos do índice escolhido) e de qual índice. */
+  let idxDefault = NaN;
+  let idxDefaultSlug = "";
+
+  /**
+   * `full = false` (digitando num campo de texto): valida e atualiza só a parcela do topo, que é
+   * barata; o gráfico (uma simulação por mês de contemplação), os números, a comparação e a tabela
+   * esperam o `change` (sair do campo ou Enter) e ficam esmaecidos até lá. Num celular, refazer
+   * tudo a cada tecla atrasava a digitação.
+   */
+  function render(full = true) {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    errorEl().hidden = true;
+    $("hero").classList.remove("stale");
+    const v: Record<string, number> = {};
+    for (const id of NUMS) {
+      if (!inMode(id)) continue;
+      v[id] = val(id);
+      if (!Number.isFinite(v[id]) || (id !== "idx" && v[id] < 0)) return fail(t("cs.err.number"), id);
+    }
+    if (!(v.c > 0)) return fail(t("cs.err.credit"), "c");
+    if (!Number.isInteger(v.n) || v.n < 2 || v.n > MAX_MONTHS) return fail(t("cs.err.term", { max: MAX_MONTHS }), "n");
+    if (v.a > 100) return fail(t("cs.err.number"), "a");
+    if (v.f > 100) return fail(t("cs.err.number"), "f");
+    if (v.pen > 100) return fail(t("cs.err.number"), "pen");
+    if (MODE === "simulate") {
+      // a régua acompanha o prazo
+      kRange.max = String(v.n);
+      // reescreve o campo só no render completo: digitando o prazo ("240" passa por 2 e 24) o mês
+      // de contemplação não pode ser cortado para sempre; enquanto digita, só a conta usa o limite
+      if (Number.isInteger(v.n) && v.k > v.n) {
+        v.k = v.n;
+        if (full) write("k", v.k);
+      }
+      if (!Number.isInteger(v.k) || v.k < 1 || v.k > v.n) return fail(t("cs.err.contemplation", { n: v.n }), "k");
+      kRange.value = String(v.k);
+      if (v.le / 100 > MAX_BID) return fail(t("cs.err.bid"), "le");
+      const w = winning();
+      if (inp("lw").value.trim() && !(w >= 0 && w <= 100)) return fail(t("cs.err.winning"), "lw");
+      if (v.lo / 100 > 1) return fail(t("cs.err.bid"), "lo");
+      if (v.fin > 500) return fail(t("cs.err.number"), "fin");
+      if (v.ent > 100) return fail(t("cs.err.number"), "ent");
+    } else {
+      // saída: as parcelas vencidas até esse mês (no máximo a penúltima)
+      const t0 = monthsBetween(startYm(), outYm());
+      if (t0 < 0) return fail(t("cs.cancel.err.out"), "om");
+      v.cp = installmentsBy(t0, v.n);
+      v.out = t0;
+      if (v.ds > 100) return fail(t("cs.err.number"), "ds");
+      const fp = optional("fp");
+      if (inp("fp").value.trim() && !(fp >= 0 && fp <= 100)) return fail(t("cs.err.number"), "fp");
+    }
+    const af = optional("af");
+    if (inp("af").value.trim() && !(af >= 0 && af <= 100)) return fail(t("cs.err.number"), "af");
+    const ay = optional("ay");
+    if (inp("ay").value.trim() && !(ay >= 0 && ay <= val("ad"))) return fail(t("cs.err.advanceFirstYear"), "ay");
+    if (!(v.idx > -50 && v.idx < 100)) return fail(t("cs.err.number"), "idx");
+    if (!(v.rd > 0 && v.rd <= 100)) return fail(t("cs.err.reduced"), "rd");
+    if (v.ad > v.a) return fail(t("cs.err.advance"), "ad");
+    if (v.ad > 0 && v.am > v.n) {
+      v.am = v.n;
+      if (full) write("am", v.am);
+    }
+    if (v.ad > 0 && (!Number.isInteger(v.am) || v.am < 1)) return fail(t("cs.err.advanceMonths", { n: v.n }), "am");
+    if (v.ins > 5) return fail(t("cs.err.number"), "ins");
+    if (v.inv > 100) return fail(t("cs.err.number"), "inv");
+
+    // adesão mudou: a taxa de financiamento padrão é a daquele mês
+    if (startYm() !== lastStart) {
+      if (Math.abs(v.fin - finFor(kind, lastStart).rate) < 1e-9) write("fin", (v.fin = finFor(kind, startYm()).rate));
+      lastStart = startYm();
+    }
+    // índice escolhido: a média de 10 anos dele vira o padrão do futuro
+    const slug = indexSlug();
+    const ipcaS = need("ipca");
+    const idxS = slug === "fixed" ? null : need(slug);
+    if (!ipcaS || (slug !== "fixed" && !idxS)) return;
+    if (idxS && slug !== idxDefaultSlug) {
+      const avg = round2(average10(idxS) * 100);
+      // só troca o reajuste futuro se ainda era o padrão (um valor do link ou digitado fica)
+      if (!Number.isNaN(idxDefault) && Math.abs(v.idx - idxDefault) < 1e-9) write("idx", (v.idx = avg));
+      idxDefault = avg;
+      idxDefaultSlug = slug;
+    }
+    market = marketPaths({ start: startYm(), now: NOW, months: v.n, index: idxS, indexAnnual: v.idx / 100, ipca: ipcaS, ipcaAnnual: IPCA / 100, invest: v.inv / 100 });
+    const p: ConsortiumInput = {
+      adjustments: market.adjustments,
+      inflation: market.inflation,
+      today: market.today,
+      credit: v.c,
+      months: v.n,
+      admin: v.a / 100,
+      reserve: v.f / 100,
+      insurance: v.ins / 100,
+      index: v.idx / 100,
+      contemplation: MODE === "simulate" ? v.k : v.n,
+      bidEmbedded: v.le / 100,
+      bidOwn: v.lo / 100,
+      bidMode: bidMode(),
+      // parcela mínima depois de um lance que reduz a parcela (fundo comum por mês, % do crédito)
+      minFund: MIN_FUND[kind],
+      reduced: v.rd / 100,
+      advance: v.ad / 100,
+      advanceMonths: v.am,
+      settle: settle(),
+      bidBase: bidBase(),
+      ...(Number.isFinite(af) ? { advanceFund: af / 100 } : {}),
+      ...(Number.isFinite(ay) ? { advanceFirstYear: ay / 100 } : {}),
+    };
+    if (MODE === "cancel") return renderCancel(v, p);
+    const r = simulate(p);
+    setPending(!full);
+    if (!full) {
+      renderHints(v);
+      renderHero(p, r);
+      return;
+    }
+    const invest = market.invest;
+    // cada mês de contemplação: o consórcio contra juntar o mesmo dinheiro e financiar o resto do
+    // mesmo bem no mesmo mês; num plano começado no passado, também sair hoje e fazer isso
+    const cmp = compareSaveFinance(p, invest, v.fin / 100, v.pen / 100);
+    const values = cmp.values;
+    // uma linha só, no pior caso: a devolução no fim do grupo (a cota cancelada pode nunca ser sorteada)
+    // sair ou ficar, para quem chega a cada mês sem ser contemplado (média sobre as assembleias que faltam)
+    const quit = cmp.quit;
+    // juntar o dinheiro: num plano reduzido a parcela cobre só parte do fundo (o resto vem depois da
+    // contemplação), então a comparação usa a parcela de um plano integral, com o mesmo fundo, taxa e reserva
+    const savingFull = (p.reduced ?? 1) < 1;
+    const sp = savingPlan(p);
+    const w0 = waitingRows(sp)[0];
+    // as linhas de juntar guardam o mesmo que o consórcio cobra antes da contemplação (a parcela
+    // reduzida, num plano reduzido): a parte do fundo não cobrada fica para o financiamento
+    const entry = entryThenFinance(p, invest, v.fin / 100, v.ent / 100);
+    // com a mesma entrada mínima da outra linha: contemplado antes de juntar isso, espera até juntar
+    const until = saveUntilThenFinance(p, invest, v.fin / 100, p.contemplation, r.received, v.ent / 100);
+    const untilPrice = saveUntilThenFinance(p, invest, v.fin / 100, p.contemplation, r.received, v.ent / 100, "price");
+    const untilAmortize = saveUntilThenFinance(p, invest, v.fin / 100, p.contemplation, r.received, v.ent / 100, "sac", true);
+    const untilAmortizePrice = saveUntilThenFinance(p, invest, v.fin / 100, p.contemplation, r.received, v.ent / 100, "price", true);
+    const entryAmortize = entryThenFinance(p, invest, v.fin / 100, v.ent / 100, "sac", true);
+    const entryAmortizePrice = entryThenFinance(p, invest, v.fin / 100, v.ent / 100, "price", true);
+    const entryPrice = entryThenFinance(p, invest, v.fin / 100, v.ent / 100, "price");
+    state = { p, r, values, invest, fin: v.fin / 100, ranges: gainRanges(values), saving: monthsBySaving(sp, invest), savingPayment: r.firstPayment + r.rows[0].insurance, fullPayment: w0.payment + w0.insurance, savingFull, entry, entryShare: v.ent / 100, until, untilPrice, untilAmortize, untilAmortizePrice, entryPrice, entryAmortize, entryAmortizePrice, quit };
+    renderHints(v);
+    renderNeed();
+    renderResult();
+    drawChart();
+    renderComparison();
+    renderTable();
+    syncUrl();
+  }
+
+  function renderHints(v: Record<string, number>) {
+    $("n-hint").textContent = duration(v.n);
+    if (MODE === "simulate") $("k-hint").textContent = t("cs.contemplation.when", { date: assembly(v.k), after: duration(v.k) });
+    const known = market ? market.known.filter(Boolean).length : 0;
+    $("idx-hint").textContent =
+      indexSlug() === "fixed"
+        ? t("cs.index.hint.fixed")
+        : known
+          ? t("cs.index.hint.past", {
+              index: indexName(indexSlug()),
+              n: fmt.int.format(known),
+              list: market!.adjustments.slice(0, known).map((x) => fmt.pct.format(x)).join(", "),
+              rate: `${fmt.rate.format(v.idx)}%`,
+            })
+          : t("cs.index.hint.avg", { index: indexName(indexSlug()), rate: `${fmt.rate.format(idxDefault)}%` });
+    $("start-hint").textContent = market && market.today > 0 ? t("cs.start.hint", { n: fmt.int.format(market.today) }) : "";
+    $("inv-hint").textContent = t("cs.invest.hint", { rate: `${fmt.rate.format(INVEST)}%` });
+    const f = finFor(kind, startYm());
+    $("fin-hint").textContent = t(kind === "property" ? "cs.financing.hint.property" : "cs.financing.hint.vehicle", {
+      rate: `${fmt.rate.format(f.rate)}%`,
+      month: formatMonth(f.month),
+    });
+    // resumos das duas seções fechadas: o que está ajustado em cada uma
+    const rules: string[] = [];
+    if (v.rd < 100) rules.push(t("cs.more.sum.reduced", { pct: `${fmt.rate.format(v.rd)}%` }));
+    if (MODE === "simulate" && v.rd < 100 && settle() !== "spread") rules.push(t(`cs.more.sum.${settle()}`));
+    if (v.ad > 0) rules.push(t("cs.more.sum.advance", { pct: `${fmt.rate.format(v.ad)}%`, n: v.am }));
+    $("more-sum").textContent = rules.length ? rules.join(" · ") : t("cs.rules.none");
+    const parts = [
+      MODE === "simulate"
+        ? t("cs.more.sum", { index: indexName(indexSlug()), idx: `${fmt.rate.format(v.idx)}%`, inv: `${fmt.rate.format(v.inv)}%`, fin: `${fmt.rate.format(v.fin)}%` })
+        : t("cs.cancel.more.sum", { index: indexName(indexSlug()), idx: `${fmt.rate.format(v.idx)}%`, inv: `${fmt.rate.format(v.inv)}%` }),
+    ];
+    if (v.ins > 0) parts.push(t("cs.more.sum.ins", { rate: `${fmt.rate.format(v.ins)}%` }));
+    $("market-sum").textContent = parts.join(" · ");
+    const base = bidBase() === "credit" ? "credit" : "plan";
+    $("le-hint").textContent = t(`cs.bidEmbedded.hint.${base}`);
+    $("lo-hint").textContent = t(`cs.bidOwn.hint.${base}`);
+    // reduzir prazo ou parcela só importa com lance; a diferença, só no plano reduzido
+    const noBid = !(v.le > 0 || v.lo > 0);
+    ($("bm-field") as HTMLFieldSetElement).disabled = noBid;
+    $("bm-hint").textContent = noBid ? t("cs.bidMode.off") : bidMode() === "payment" ? t("cs.bidMode.floor", { pct: `${fmt.rate.format(MIN_FUND[kind] * 100)}%` }) : "";
+    ($("st-field") as HTMLFieldSetElement).disabled = !(v.rd < 100);
+    $("st-hint").textContent = v.rd < 100 ? t(`cs.settle.${settle()}.hint`, { pct: `${fmt.rate.format(100 - v.rd)}%` }) : t("cs.settle.off");
+  }
+
+  // ---------------------------------------------------------------- cancelamento
+  function renderCancel(v: Record<string, number>, p: ConsortiumInput) {
+    renderHints(v);
+    const fp = optional("fp");
+    const c = cancel(p, { paid: v.cp, out: v.out, penalty: v.pen / 100, invest: market!.invest, discount: v.ds / 100, ...(Number.isFinite(fp) ? { fundPaid: fp / 100 } : {}) });
+    const estimate = cancel(p, { paid: v.cp, penalty: 0, invest: 0, discount: 0 }).fundShare;
+    $("cp-hint").textContent = t("cs.cancel.paid.hint", { n: fmt.int.format(v.cp), date: formatMonth(addMonths(startYm(), monthOf(v.cp))), left: duration(v.n - v.cp) });
+    $("fp-hint").textContent = t("cs.cancel.fundPaid.hint", { pct: `${fmt.rate.format(Math.round(estimate * 1e6) / 1e4)}%` });
+    const fees = c.admin + c.reserve + c.insurance;
+    const penalty = c.penalty;
+    $("x-value").textContent = fmt.cur2.format(c.soonest.value);
+    $("x-line").textContent = t("cs.cancel.line.soonest", { paid: fmt.cur2.format(c.paid), pct: fmt.pct.format(c.paid > 0 ? c.soonest.value / c.paid : 0) });
+    $("x-line2").textContent = t("cs.cancel.line.latest", { date: assembly(c.latest.month), value: cur(c.latest.value), present: cur(c.latest.present) });
+    const stats: [string, string, string][] = [
+      ["cs.cancel.s.paid", fmt.cur2.format(c.paid), t("cs.cancel.s.paidIn", { n: fmt.int.format(v.cp) })],
+      ["cs.cancel.s.fees", fmt.cur2.format(fees), t("cs.cancel.s.ofPaid", { pct: fmt.pct.format(c.paid > 0 ? fees / c.paid : 0) })],
+      ["cs.cancel.s.fund", fmt.cur2.format(c.fund), t("cs.cancel.s.fundPct", { pct: fmt.pct.format(c.fundShare) })],
+      ["cs.cancel.s.penalty", fmt.cur2.format(penalty), t("cs.cancel.s.penaltyPct", { pct: `${fmt.rate.format(v.pen)}%` })],
+      ["cs.cancel.s.loss", fmt.cur2.format(Math.max(0, c.paid - c.soonest.value)), t("cs.cancel.s.lossHint")],
+      ["cs.cancel.s.sale", fmt.cur2.format(c.sale), t("cs.cancel.s.saleHint", { pct: `${fmt.rate.format(v.ds)}%` })],
+    ];
+    $("x-stats").innerHTML = stats
+      .map(([key, x, sub]) => `<div><dt>${esc(t(key))}</dt><dd>${esc(x)}</dd><dd class="sub">${esc(sub)}</dd></div>`)
+      .join("");
+    // para onde foi o que foi pago, em reais pagos: taxas, e o fundo dividido em multa e devolução
+    // (a devolução em si vem reajustada pela carta, por isso o valor acima pode ser maior)
+    const segs = [
+      { key: "fees", value: fees, cls: "seg-fees" },
+      { key: "penalty", value: c.fund * (v.pen / 100), cls: "seg-penalty" },
+      { key: "back", value: c.fund * (1 - v.pen / 100), cls: "seg-back" },
+    ];
+    const total = c.paid || 1;
+    $("split").innerHTML = segs
+      .filter((x) => x.value > 0)
+      .map((x) => `<span class="${x.cls}" style="flex-grow: ${x.value / total}"></span>`)
+      .join("");
+    $("split").setAttribute("aria-label", segs.map((x) => `${t(`cs.cancel.seg.${x.key}`)}: ${fmt.cur2.format(x.value)}`).join("; "));
+    $("split-legend").innerHTML = segs
+      .map((x) => `<li><span class="dot ${x.cls}" aria-hidden="true"></span><span>${esc(t(`cs.cancel.seg.${x.key}`))}</span> <b class="num">${esc(fmt.pct.format(x.value / total))}</b></li>`)
+      .join("");
+    $("split-note").textContent = [
+      t(Number.isFinite(fp) ? "cs.cancel.note.typed" : "cs.cancel.note.estimate"),
+      c.implausible ? t("cs.cancel.note.implausible", { n: fmt.int.format(v.cp) }) : "",
+      // saiu no passado: alguns sorteios de cotas canceladas já aconteceram
+      (p.today ?? 0) > v.cp ? t("cs.cancel.note.draws", { n: fmt.int.format(Math.min(p.today ?? 0, v.n) - v.cp), date: assembly(v.cp + 1) }) : "",
+      c.soonest.value > c.fund * (1 - v.pen / 100) + 0.005 ? t("cs.cancel.note.adjusted") : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    // quando volta: sorteada na próxima assembleia, no fim do grupo, ou vendendo a cota agora
+    const when: [string, number, string][] = [
+      [t("cs.cancel.when.soonest", { date: assembly(c.soonest.month) }), c.soonest.value, t("cs.cancel.when.today", { value: cur(c.soonest.present) })],
+      [t("cs.cancel.when.latest", { date: assembly(c.latest.month) }), c.latest.value, t("cs.cancel.when.today", { value: cur(c.latest.present) })],
+      [t("cs.cancel.when.sale"), c.sale, t("cs.cancel.s.saleHint", { pct: `${fmt.rate.format(v.ds)}%` })],
+    ];
+    $("when").innerHTML = when.map(([k, x, sub]) => `<div><dt>${esc(k)}</dt><dd><b class="num">${esc(fmt.cur2.format(x))}</b><span>${esc(sub)}</span></dd></div>`).join("");
+    $("mbar-value").textContent = $("x-value").textContent;
+    $("mbar-extra").textContent = t("cs.cancel.s.loss") + ": " + fmt.cur2.format(Math.max(0, c.paid - c.soonest.value));
+    syncUrl();
+  }
+
+  /** Com o lance que tem vencido no grupo: quanto de dinheiro próprio a contemplação custaria. */
+  function renderNeed() {
+    const { p } = state!;
+    const w = winning();
+    const box = $("bid-need");
+    box.hidden = !Number.isFinite(w);
+    if (box.hidden) return;
+    const need = ownBidNeeded(p, w / 100);
+    $("bid-need-text").textContent =
+      need.share > 0
+        ? t("cs.need", { pct: `${fmt.rate.format(w)}%`, own: `${fmt.rate.format(need.share * 100)}%`, money: cur(need.money), date: assembly(p.contemplation) })
+        : t("cs.need.none", { pct: `${fmt.rate.format(w)}%` });
+    $("bid-need-use").hidden = !(need.share > 0) || Math.abs(read("lo") - need.share * 100) < 1e-9;
+  }
+
+  /** Resultados que dependem do gráfico: esmaecidos enquanto a pessoa digita (ver `render`). */
+  const PENDING = ["#stats", "#h-verdict", ".chart-card", ".cmp-sec", ".years-sec"];
+  let dimmed = false;
+  function setPending(on: boolean) {
+    dimmed = on;
+    for (const sel of [...PENDING, "#mbar-extra"]) document.querySelector(sel)?.classList.toggle("pending", on);
+  }
+  // quem digita e rola a página sem sair do campo: refaz tudo quando um resultado esmaecido aparece
+  // na tela (a barra fixa do celular fica de fora: está sempre visível; o teclado abrindo rola a
+  // página até o campo, que fica no formulário, acima desses resultados)
+  addEventListener(
+    "scroll",
+    () => {
+      if (!dimmed) return;
+      const visible = PENDING.some((sel) => {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (!el || el.closest("[hidden]")) return false;
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.top < innerHeight && r.bottom > 0;
+      });
+      if (visible) render();
+    },
+    { passive: true },
+  );
+
+  /** A parcela e as linhas do topo (só a simulação do mês escolhido). */
+  function renderHero(p: ConsortiumInput, r: ConsortiumResult) {
+    $("h-value").textContent = fmt.cur2.format(r.firstPayment + r.rows[0].insurance);
+    $("h-line").textContent = t(p.index ? "cs.line.payment" : "cs.line.paymentFixed", { n: fmt.int.format(r.paidMonths) });
+    const after = r.paymentAfter;
+    const bid = r.bidOwn + r.bidEmbedded > 0;
+    const lines: string[] = [];
+    // plano reduzido: a parcela sobe depois da contemplação (com o que não foi cobrado antes)
+    if ((p.reduced ?? 1) < 1 && (p.settle ?? "spread") === "spread" && after > 0) lines.push(t("cs.line.afterReduced", { value: fmt.cur2.format(after) }));
+    else if ((p.reduced ?? 1) < 1 && after > 0 && !(bid && p.bidMode === "payment")) lines.push(t("cs.line.afterSettle", { value: fmt.cur2.format(after) }));
+    else if (bid && p.bidMode === "payment") lines.push(t("cs.line.afterPayment", { value: fmt.cur2.format(after) }));
+    if (bid && p.bidMode !== "payment") lines.push(t("cs.line.afterTerm", { n: fmt.int.format(r.paidMonths) }));
+    // a última parcela, nominal e em dinheiro de hoje: o reajuste assusta em reais, mas acompanha a inflação
+    const last = r.rows[r.rows.length - 1];
+    if (last && r.rows.length > 1) {
+      const nominal = last.payment + last.insurance;
+      lines.push(t("cs.line.last", { value: fmt.cur2.format(nominal), date: monthFromStart(last.month), real: cur(todayMoney(p)(nominal, last.month)) }));
+    }
+    $("h-line2").textContent = lines.join(" ");
+    $("mbar-value").textContent = $("h-value").textContent;
+  }
+
+  function renderResult() {
+    const { p, r, values, ranges } = state!;
+    const k = p.contemplation;
+    renderHero(p, r);
+    const value = values[k - 1];
+    const fees = r.adminPaid + r.reservePaid + r.insurancePaid;
+    const stats: [string, string, string?, boolean?][] = [
+      ["cs.s.received", cur(r.received), t("cs.s.receivedAt", { date: assembly(k) })],
+      ["cs.s.totalPaid", cur(r.totalPaid), t("cs.s.real", { value: cur(r.totalPaidReal) })],
+      ["cs.s.fees", cur(fees), t("cs.s.real", { value: cur(r.feesReal) })],
+    ];
+    if (r.bidOwn > 0) stats.splice(1, 0, ["cs.s.bidOwn", cur(r.bidOwn), t("cs.s.bidOwnAt", { date: assembly(k) })]);
+    if (r.settlePaid > 0) stats.splice(1, 0, ["cs.s.settlePaid", cur(r.settlePaid), t("cs.s.bidOwnAt", { date: assembly(k) })]);
+    if (r.settleDeducted > 0) stats[0][2] = t("cs.s.receivedDeducted", { date: assembly(k), value: cur(r.settleDeducted) });
+    // taxa equivalente: custo de empréstimo (contemplado cedo) ou rendimento de aplicação (tarde),
+    // cada um contra a sua referência; no meio do prazo muitas vezes não existe
+    // renda exigida na contemplação: 3× a parcela de depois (regulamento de uma grande administradora)
+    const afterRow = r.rows[Math.min(k, r.rows.length - 1)];
+    const due = afterRow ? afterRow.payment + afterRow.insurance : r.firstPayment;
+    stats.push(["cs.s.income", cur(3 * due), t("cs.s.incomeHint")]);
+    // empréstimo mais caro que o financiamento: marcado; com lance, a taxa pesa sobre a carta inteira
+    if (r.rateKind === "loan") {
+      const worse = r.rate > state!.fin;
+      const bid = r.bidOwn + r.bidEmbedded > 0;
+      const sub = worse ? t(bid ? "cs.s.rateLoanWorseBid" : "cs.s.rateLoanWorse", { rate: fmt.pct.format(state!.fin) }) : t("cs.s.rateLoanHint", { rate: fmt.pct.format(state!.fin) });
+      stats.push(["cs.s.rateLoan", t("cs.s.rateValue", { rate: fmt.pct.format(r.rate) }), sub, worse]);
+    } else if (r.rateKind === null) stats.push(["cs.s.rateNone", DASH, t("cs.s.rateNoneHint")]);
+    else if (r.rateKind === "savings") stats.push(["cs.s.rateSavings", t("cs.s.rateValue", { rate: fmt.pct.format(r.rate) }), t("cs.s.rateSavingsHint", { rate: `${fmt.rate.format(val("inv"))}%` })]);
+    // o veredito é um julgamento, não um fato como os outros: fica acima da linha, logo abaixo da
+    // parcela, com uma marca de seta na cor de ganho/perda, para o verde do cartão (a cor da
+    // categoria) não parecer "bom"
+    const gain = value >= 0;
+    // uma frase só, com o valor dentro: "R$ X mais barato/mais caro que juntar e financiar" (o valor
+    // solto ao lado da marca era sempre positivo e não dizia para que lado)
+    const verdictText = t(gain ? "cs.hero.cheaper" : "cs.hero.dearer", { value: cur(Math.abs(value)) });
+    $("h-verdict").innerHTML = `<span class="verdict-pill ${gain ? "gain" : "loss"}">${gain ? icons.arrowDown : icons.arrowUp}<span>${esc(verdictText)}</span></span><span class="verdict-sub">${esc(t("cs.hero.sub", { n: fmt.int.format(k), date: assembly(k), rate: `${fmt.rate.format(val("inv"))}%` }))}</span>`;
+    const pill = (key: string) => esc(t(key));
+    $("stats").innerHTML = stats
+      .map(([key, x, sub, warn]) => `<div${warn ? ' class="warn"' : ""}><dt>${pill(key)}</dt><dd>${esc(x)}</dd>${sub ? `<dd class="sub">${esc(sub)}</dd>` : ""}</div>`)
+      .join("");
+    // veredito sobre o gráfico
+    const verdict = $("verdict");
+    // o valor sobe e desce (reajuste anual, índice acima do investimento): descreve as faixas, só
+    // das assembleias que ainda vão acontecer (num plano antigo, as passadas não contam mais)
+    // um grupo que já terminou não tem assembleias pela frente
+    const ended = (p.today ?? 0) > p.months;
+    const first = Math.min(Math.max(1, p.today ?? 0), p.months);
+    const ahead = ranges.map(([x, y]) => [Math.max(x, first), y] as [number, number]).filter(([x, y]) => x <= y);
+    const won = ahead.reduce((a, [x, y]) => a + y - x + 1, 0);
+    const total = p.months - first + 1;
+    if (ended) verdict.textContent = t("cs.verdict.ended", { n: fmt.int.format(p.months) });
+    else if (won === 0) verdict.textContent = t("cs.verdict.never");
+    else if (won === total) verdict.textContent = t("cs.verdict.always");
+    else if (ahead.length === 1 && ahead[0][0] === first && ahead[0][1] === first) verdict.textContent = t(first === 1 ? "cs.verdict.first" : "cs.verdict.next", { n: fmt.int.format(first), date: assembly(first) });
+    else if (ahead.length === 1 && ahead[0][0] === ahead[0][1]) verdict.textContent = t("cs.verdict.only", { n: fmt.int.format(ahead[0][0]), date: assembly(ahead[0][0]) });
+    else if (ahead.length === 1 && ahead[0][0] === first) verdict.textContent = t("cs.verdict.until", { n: fmt.int.format(ahead[0][1]), date: assembly(ahead[0][1]) });
+    else if (ahead.length <= 3)
+      verdict.textContent = t("cs.verdict.ranges", {
+        list: new Intl.ListFormat(tag(), { type: "conjunction" }).format(ahead.map(([x, y]) => (x === y ? fmt.int.format(x) : `${fmt.int.format(x)}–${fmt.int.format(y)}`))),
+      });
+    else verdict.textContent = t("cs.verdict.some", { n: fmt.int.format(won), total: fmt.int.format(total) });
+    if (first > 1 && !ended) verdict.textContent += ` ${t("cs.verdict.past", { n: fmt.int.format(first - 1) })}`;
+    // sair ou ficar, se não for contemplado: os meses em que sair perde menos, em média
+    const quit = state!.quit;
+    const months = quit ? quit.map((q, i) => (Number.isFinite(q) ? i + 1 : 0)).filter(Boolean) : [];
+    $("l-quit").hidden = !months.length;
+    $("verdict-quit").hidden = !months.length;
+    if (quit && months.length) {
+      const quitting = months.filter((m) => quit[m - 1] < 0);
+      let line: string;
+      if (!quitting.length) line = t("cs.verdict.quit.never");
+      else if (quitting.length === months.length) line = t("cs.verdict.quit.always");
+      else if (quitting[0] === months[0] && quitting.every((m, i) => m === months[0] + i)) {
+        const end = quitting[quitting.length - 1];
+        line = t("cs.verdict.quit.until", { n: fmt.int.format(end), date: assembly(end) });
+      } else line = t("cs.verdict.quit.some", { n: fmt.int.format(quitting.length), total: fmt.int.format(months.length) });
+      $("verdict-quit").textContent = line;
+    }
+    $("mbar-extra").textContent = verdictText;
+  }
+
+  // ---------------------------------------------------------------- gráfico: ganho ou perda contra investir, por mês de contemplação
+  const SVG = "http://www.w3.org/2000/svg";
+  function el<K extends keyof SVGElementTagNameMap>(tagName: K, attrs: Record<string, string | number>, text?: string) {
+    const e = document.createElementNS(SVG, tagName);
+    for (const [k, x] of Object.entries(attrs)) e.setAttribute(k, String(x));
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function niceTick(span: number) {
+    const raw = span / 4;
+    const mag = 10 ** Math.floor(Math.log10(raw || 1));
+    return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= raw)!;
+  }
+
+  function drawChart() {
+    if (!state) return;
+    const { values, p, quit } = state;
+    const box = $("chart");
+    const w = Math.max(280, box.clientWidth);
+    const h = Math.max(w < 520 ? 220 : 260, box.clientHeight);
+    const extra: number[] = [];
+    const hi = Math.max(0, ...values, ...extra);
+    const lo = Math.min(0, ...values, ...extra);
+    const tick = niceTick(hi - lo);
+    const top = Math.ceil(hi / tick) * tick;
+    const bottom = Math.floor(lo / tick) * tick;
+    const ticks: number[] = [];
+    for (let y = bottom; y <= top + 1e-9; y += tick) ticks.push(y);
+    const longest = Math.max(...ticks.map((y) => fmt.curK.format(y).length));
+    const m = { l: Math.ceil(longest * 6.6) + 10, r: 10, t: 12, b: 26 };
+    const plotW = w - m.l - m.r;
+    const sy = (y: number) => m.t + ((top - y) / (top - bottom || 1)) * (h - m.t - m.b);
+    const sx = (k: number) => m.l + ((k - 0.5) / p.months) * plotW;
+    const svg = el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${t("cs.chart")}. ${$("verdict").textContent}` });
+    for (const y of ticks) {
+      svg.append(el("line", { x1: m.l, x2: w - m.r, y1: sy(y), y2: sy(y), class: y === 0 ? "zero" : "grid" }));
+      svg.append(el("text", { x: m.l - 6, y: sy(y) + 4, class: "ax", "text-anchor": "end" }, fmt.curK.format(y)));
+    }
+    // colunas finas: verde acima de zero, laranja abaixo (posição e cor dizem o mesmo)
+    const slot = plotW / p.months;
+    const gap = slot > 4 ? 1 : 0;
+    const bw = Math.max(0.6, slot - gap);
+    const z = sy(0);
+    const pos: string[] = [];
+    const neg: string[] = [];
+    values.forEach((x, i) => {
+      const x0 = m.l + i * slot + gap / 2;
+      const y = sy(x);
+      (x >= 0 ? pos : neg).push(`M${x0},${Math.min(y, z)}h${bw}v${Math.abs(z - y)}h${-bw}Z`);
+    });
+    svg.append(el("path", { d: pos.join(""), style: "fill: var(--s-gain)" }));
+    svg.append(el("path", { d: neg.join(""), style: "fill: var(--s-loss)" }));
+    // plano começado no passado: as assembleias que já passaram ficam sombreadas, com "hoje"
+    const today = p.today ?? 0;
+    if (today > 1) {
+      const tx = m.l + Math.min(today - 1, p.months) * slot;
+      svg.insertBefore(el("rect", { x: m.l, y: m.t, width: tx - m.l, height: h - m.t - m.b, class: "past-shade" }), svg.firstChild);
+      svg.append(el("line", { x1: tx, x2: tx, y1: m.t, y2: h - m.b, class: "today" }));
+      svg.append(el("text", { x: tx + 4, y: m.t + 10, class: "today-label" }, t("cs.chart.today")));
+    }
+    // "vale cancelar": faixas hachuradas nos meses em que, sem ter sido contemplado até lá, sair
+    // (devolução só no fim do grupo, e juntar/financiar o mesmo bem) perde menos que ficar, em média;
+    // buracos de até 2 meses são juntados. O valor de cada mês fica no tooltip
+    if (quit) {
+      const zones: [number, number][] = [];
+      quit.forEach((q, i) => {
+        if (!Number.isFinite(q) || !(q < 0)) return;
+        const k = i + 1;
+        const lastZone = zones.at(-1);
+        if (lastZone && k - lastZone[1] <= 3) lastZone[1] = k;
+        else zones.push([k, k]);
+      });
+      // atrás das colunas; hachurado, para não confundir com a sombra cinza do passado
+      const pattern = el("pattern", { id: "quit-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+      pattern.append(el("line", { x1: 0, y1: 0, x2: 0, y2: 6, class: "quit-hatch" }));
+      const defs = el("defs", {});
+      defs.append(pattern);
+      svg.insertBefore(defs, svg.firstChild);
+      const anchor = svg.querySelector(".past-shade")?.nextSibling ?? defs.nextSibling;
+      for (const [a, b] of zones) {
+        const x0 = m.l + (a - 1) * slot;
+        svg.insertBefore(el("rect", { x: x0, y: m.t, width: (b - a + 1) * slot, height: h - m.t - m.b, class: "quit-zone" }), anchor);
+      }
+      // rótulo na faixa mais larga, no alto
+      const widest = zones.reduce<[number, number] | null>((best, z) => (!best || z[1] - z[0] > best[1] - best[0] ? z : best), null);
+      if (widest && (widest[1] - widest[0] + 1) * slot >= 70) {
+        svg.append(el("text", { x: m.l + ((widest[0] + widest[1] - 1) / 2) * slot, y: m.t + 26, class: "quit-label", "text-anchor": "middle" }, t("cs.chart.quit")));
+      }
+    }
+    // marcador do mês escolhido
+    const k = p.contemplation;
+    const mx = sx(k);
+    svg.append(el("line", { x1: mx, x2: mx, y1: m.t, y2: h - m.b, class: "mark" }));
+    svg.append(el("circle", { cx: mx, cy: sy(values[k - 1]), r: 4.5, class: "mark-dot" }));
+    // eixo x: meses em passos redondos; o último leva a unidade
+    const step = [6, 12, 24, 36, 60, 120].find((s) => (s / p.months) * plotW >= 40) ?? 120;
+    const labels: number[] = [];
+    for (let s = step; s < p.months; s += step) labels.push(s);
+    // o último rótulo (com a unidade) ganha: os que encostariam nele saem
+    const lastText = plural("m", p.months);
+    const lastLeft = w - m.r - lastText.length * 6.2 - 8;
+    for (const s of labels) {
+      const x = sx(s);
+      const half = fmt.int.format(s).length * 3.2;
+      if (x + half > lastLeft) continue;
+      svg.append(el("text", { x, y: h - 8, class: "ax", "text-anchor": "middle" }, fmt.int.format(s)));
+    }
+    svg.append(el("text", { x: w - m.r, y: h - 8, class: "ax", "text-anchor": "end" }, lastText));
+    // hover e clique: escolhe o mês
+    const hl = el("rect", { x: 0, y: m.t, width: Math.max(2, slot), height: h - m.t - m.b, class: "hl", visibility: "hidden" });
+    svg.insertBefore(hl, svg.firstChild);
+    const hit = el("rect", { x: m.l, y: 0, width: plotW, height: h, fill: "transparent", style: "cursor: pointer" });
+    svg.append(hit);
+    box.replaceChildren(svg);
+    const tip = $("tip");
+    const at = (ev: PointerEvent) => {
+      const rect = svg.getBoundingClientRect();
+      return Math.min(p.months, Math.max(1, Math.floor((ev.clientX - rect.left - m.l) / slot) + 1));
+    };
+    const move = (ev: PointerEvent) => {
+      const kk = at(ev);
+      const x = values[kk - 1];
+      hl.setAttribute("x", String(m.l + (kk - 1) * slot));
+      hl.setAttribute("visibility", "visible");
+      let quitRows = "";
+      if (quit && Number.isFinite(quit[kk - 1])) {
+        const q = quit[kk - 1];
+        quitRows = `<div class="tip-foot">${esc(t(q < 0 ? "cs.tip.quit" : "cs.tip.stay", { value: cur(Math.abs(q)) }))}</div>`;
+      }
+      tip.innerHTML = `<div class="tip-head">${esc(t("cs.tip.month", { n: fmt.int.format(kk), date: assembly(kk) }))}</div><div class="tip-row" style="--s: var(--s-${x >= 0 ? "gain" : "loss"})"><span class="dot"></span><span>${esc(t(x >= 0 ? "cs.s.gain" : "cs.s.loss"))}</span><b class="num">${esc(cur(Math.abs(x)))}</b></div>${quitRows}`;
+      tip.hidden = false;
+      const tw = 230;
+      const cx = m.l + (kk - 0.5) * slot;
+      tip.style.left = `${cx + 12 + tw > w ? Math.max(0, cx - tw - 12) : cx + 12}px`;
+      tip.style.top = `${m.t + 4}px`;
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerleave", () => {
+      hl.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+    });
+    hit.addEventListener("click", (ev) => {
+      write("k", at(ev as PointerEvent));
+      render();
+    });
+  }
+
+  // ---------------------------------------------------------------- comparação: financiar agora, consórcio, juntar o dinheiro
+  interface CmpRow {
+    key: string;
+    /** Tabela do financiamento nas linhas de juntar (Price ou SAC). */
+    sys?: string;
+    when: string;
+    /** O que se paga por mês antes de ter o bem (o primeiro mês; sobe com o reajuste), ou a entrada à vista. */
+    before: string;
+    /** Primeira e última parcela depois de ter o bem ("—" se não há). */
+    first: string;
+    last: string;
+    /** Mês em que tudo está pago. */
+    paid: string;
+    received: number;
+    /** Custo além do bem: valor presente do que se paga menos o do bem, ao rendimento do investimento, em dinheiro de hoje. */
+    cost: number;
+  }
+  const DASH = "—";
+  const money2 = (x: number | undefined) => (x !== undefined && Number.isFinite(x) ? fmt.cur2.format(x) : DASH);
+  function comparison(): CmpRow[] {
+    const { p, r, fin, invest, entry, entryShare, savingPayment, until, untilPrice, untilAmortize, untilAmortizePrice, entryPrice, entryAmortize, entryAmortizePrice } = state!;
+    const cost = (flows: number[]) => costBeyondAsset(p, flows, invest);
+    // financiamento na adesão, no mesmo prazo, com a entrada do campo "Entrada antes de financiar" paga
+    // à vista (os bancos não financiam o bem inteiro); a entrada entra nos totais
+    const fm = monthlyFromAnnual(fin);
+    const down = p.credit * entryShare;
+    const loan = p.credit - down;
+    const pmt = pricePayment(loan, fm, p.months);
+    const sac = sacPayments(loan, fm, p.months);
+    const finWhen = (p.today ?? 0) > 0 ? t("cs.cmp.atStart", { date: monthFromStart(0) }) : t("cs.cmp.now");
+    const downText = down > 0 ? t("cs.cmp.down", { value: cur(down) }) : DASH;
+    // consórcio: a parcela de antes da contemplação, e a primeira e a última depois dela
+    const k = p.contemplation;
+    const pay = (x: Row | undefined) => (x ? x.payment + x.insurance : undefined);
+    const afterRows = r.rows.slice(k);
+    const rows: CmpRow[] = [
+      { key: "finance", when: finWhen, before: downText, first: money2(pmt), last: money2(pmt), paid: monthFromStart(monthOf(p.months)), received: p.credit, cost: cost(financingFlows(p.credit, down, Array<number>(p.months).fill(pmt))) },
+      { key: "financeSac", when: finWhen, before: downText, first: money2(sac[0]), last: money2(sac[sac.length - 1]), paid: monthFromStart(monthOf(p.months)), received: p.credit, cost: cost(financingFlows(p.credit, down, sac)) },
+      {
+        key: "consortium",
+        when: t("cs.cmp.month", { n: fmt.int.format(k), date: assembly(k) }),
+        before: money2(pay(r.rows[0])),
+        first: money2(pay(afterRows[0])),
+        last: money2(pay(afterRows[afterRows.length - 1])),
+        paid: monthFromStart(r.rows[r.rows.length - 1].month),
+       
+        received: r.received,
+        cost: cost(r.flows),
+      },
+    ];
+    // juntar (as mesmas parcelas, investidas) e financiar o resto em SAC até o fim do prazo
+    const saved = (e: EntryThenFinance) => ({ before: money2(savingPayment), first: money2(e.payments[0]), last: money2(e.payments[e.payments.length - 1]), paid: monthFromStart(e.payoff) });
+    const pct = `${fmt.rate.format(entryShare * 100)}%`;
+    // juntar até a contemplação (com a entrada mínima) e juntar a entrada, cada um em Price e em SAC
+    const saveRow = (key: string, sys: string, e: EntryThenFinance | null): CmpRow =>
+      e
+        ? { key, sys, when: t("cs.cmp.month", { n: fmt.int.format(e.month), date: monthFromStart(e.month) }), ...saved(e), received: e.price, cost: cost(saveFinanceFlows(p, e)) }
+        : { key, sys, when: t("cs.cmp.entryNever", { pct }), before: money2(savingPayment), first: DASH, last: DASH, paid: DASH, received: NaN, cost: NaN };
+    // as duas estratégias sempre aparecem, mesmo quando dão o mesmo resultado (juntar até a
+    // contemplação que ainda espera a entrada mínima): cada linha responde a uma pergunta diferente
+    // cada estratégia em Price e SAC, e cada uma também amortizando com o orçamento do consórcio
+    rows.push(
+      saveRow("until", "Price", untilPrice),
+      saveRow("until", "SAC", until),
+      saveRow("untilAmortize", "Price", untilAmortizePrice),
+      saveRow("untilAmortize", "SAC", untilAmortize),
+      saveRow("entry", "Price", entryPrice),
+      saveRow("entry", "SAC", entry),
+      saveRow("entryAmortize", "Price", entryAmortizePrice),
+      saveRow("entryAmortize", "SAC", entryAmortize),
+    );
+    return rows;
+  }
+  // o custo além do bem decide a comparação: logo depois da opção (e no topo do cartão no celular)
+  const CMP_COLS = ["option", "cost", "when", "paid", "before", "first", "last", "received"] as const;
+  function cmpData() {
+    const money = (x: number) => (Number.isFinite(x) ? cur(x) : DASH);
+    const pct = `${fmt.rate.format(state!.entryShare * 100)}%`;
+    const rows = comparison();
+    const costs = rows.map((c) => c.cost).filter(Number.isFinite);
+    const best = costs.length ? Math.min(...costs) : NaN;
+    return rows.map((c) => ({
+      name: t(`cs.cmp.${c.key}`, { pct, sys: c.sys ?? "" }),
+      key: c.key,
+      best: Number.isFinite(c.cost) && c.cost === best,
+      cells: [money(c.cost), c.when, c.paid, c.before, c.first, c.last, money(c.received)],
+    }));
+  }
+  function renderComparison() {
+    const { p, fin, saving, savingPayment, fullPayment, savingFull } = state!;
+    const head = `<thead><tr>${CMP_COLS.map((c) => `<th scope="col">${esc(t(`cs.cmp.col.${c}`))}</th>`).join("")}</tr></thead>`;
+    const rows = cmpData();
+    const labels = CMP_COLS.slice(1).map((c) => t(`cs.cmp.col.${c}`));
+    const body = rows
+      .map((row) => {
+        const cls = [row.key === "consortium" ? "me" : "", row.best ? "best" : ""].filter(Boolean).join(" ");
+        const cells = row.cells.map((c, j) => {
+          return `<td${j === 0 ? ' class="c-cost"' : ""} data-label="${esc(labels[j])}">${esc(c)}</td>`;
+        });
+        // a linha mais barata fica verde; o título da linha diz isso a leitores de tela
+        const sr = row.best ? ` <span class="sr-only">(${esc(t("cs.cmp.best"))})</span>` : "";
+        return `<tr${cls ? ` class="${cls}"` : ""}><th scope="row">${esc(row.name)}${sr}</th>${cells.join("")}</tr>`;
+      })
+      .join("");
+    $("cmp").innerHTML = `${head}<tbody>${body}</tbody>`;
+    // o que as linhas de juntar guardam por mês: a parcela do consórcio antes da contemplação
+    // (num plano reduzido, a de um plano integral)
+    $("cmp-assume").textContent = t(savingFull ? "cs.cmp.assumeReduced" : "cs.cmp.assume", { payment: fmt.cur2.format(savingPayment) });
+    // a nota da linha com asterisco fica logo abaixo da tabela
+    const amText = ` ${t("cs.cmp.noteAmortize")}`;
+    $("cmp-star").textContent = (state!.until
+      ? t("cs.cmp.noteUntil", { k: fmt.int.format(p.contemplation), n: fmt.int.format(state!.until.month), pct: `${fmt.rate.format(state!.entryShare * 100)}%`, saved: cur(state!.until.saved), loan: cur(state!.until.loan) })
+      : t("cs.cmp.noteUntil.never", { pct: `${fmt.rate.format(state!.entryShare * 100)}%` })) + amText;
+    $("cmp-note").textContent = `${t("cs.cmp.note", { rate: fmt.pct.format(fin), n: fmt.int.format(p.months), pct: `${fmt.rate.format(state!.entryShare * 100)}%` })} ${t("cs.cmp.noteEntry", { pct: `${fmt.rate.format(state!.entryShare * 100)}%`, rate: `${fmt.rate.format(val("inv"))}%` })} ${t("cs.cmp.noteCost", { rate: `${fmt.rate.format(val("inv"))}%` })}`;
+    // juntar o dinheiro: fora da tabela (não é um jeito de ter o bem agora), numa frase
+    const rate = `${fmt.rate.format(val("inv"))}%`;
+    const payment = fmt.cur2.format(fullPayment);
+    const full = savingFull ? "Full" : "";
+    $("cmp-save").textContent =
+      saving === null
+        ? t(`cs.cmp.saveNever${full}`, { rate, payment })
+        : t(`cs.cmp.saveLine${full}`, { rate, payment, credit: cur(creditAt(p, saving)), n: fmt.int.format(saving), date: monthFromStart(saving) });
+  }
+
+  // ---------------------------------------------------------------- parcelas, ano a ano (como no financiamento)
+  /** Mês do calendário da parcela n (a 1ª na adesão), como AAAA-MM. */
+  function ym(n: number) {
+    return addMonths(startYm(), monthOf(n));
+  }
+  function scheduleColumns() {
+    const { r } = state!;
+    const ins = r.rows.some((x) => x.insurance > 0);
+    return ["n", "month", "payment", "fund", "admin", "reserve", ...(ins ? ["insurance"] : []), "credit", "balance"];
+  }
+  function cellsOf(x: ConsortiumResult["rows"][number], cols: string[], raw: boolean) {
+    const money = (v: number) => (raw ? v.toFixed(2) : fmt.money.format(v));
+    const map: Record<string, string> = {
+      n: String(x.n),
+      month: raw ? ym(x.n) : formatMonth(ym(x.n)),
+      payment: money(x.payment + x.insurance),
+      fund: money(x.fund),
+      admin: money(x.admin),
+      reserve: money(x.reserve),
+      insurance: money(x.insurance),
+      credit: money(x.credit),
+      balance: money(x.balance),
+    };
+    return cols.map((c) => map[c]);
+  }
+  /** O que acontece na contemplação, numa linha abaixo da parcela k. */
+  function contemplationNote() {
+    const { r } = state!;
+    const parts = [t("cs.event.received", { value: fmt.money.format(r.received) })];
+    if (r.bidEmbedded > 0) parts.push(t("cs.event.embedded", { value: fmt.money.format(r.bidEmbedded) }));
+    if (r.bidOwn > 0) parts.push(t("cs.event.own", { value: fmt.money.format(r.bidOwn) }));
+    if (r.settlePaid > 0) parts.push(t("cs.event.settlePaid", { value: fmt.money.format(r.settlePaid) }));
+    if (r.settleDeducted > 0) parts.push(t("cs.event.settleDeducted", { value: fmt.money.format(r.settleDeducted) }));
+    return parts.join(" · ");
+  }
+  function renderTable() {
+    const { r, p } = state!;
+    const cols = scheduleColumns();
+    const k = p.contemplation;
+    const groups: { year: string; rows: ConsortiumResult["rows"] }[] = [];
+    for (const x of r.rows) {
+      const y = ym(x.n).slice(0, 4);
+      if (groups.at(-1)?.year !== y) groups.push({ year: y, rows: [] });
+      groups.at(-1)!.rows.push(x);
+    }
+    const open = new Set([...$("years").querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.year));
+    const kYear = ym(k).slice(0, 4);
+    $("years").replaceChildren(
+      ...groups.map((g, i) => {
+        const d = document.createElement("details");
+        d.dataset.year = g.year;
+        // abertos: os que já estavam; na primeira vez, o primeiro ano e o da contemplação
+        d.open = open.size ? open.has(g.year) : i === 0 || g.year === kYear;
+        const first = g.rows[0];
+        const prev = i > 0 ? groups[i - 1].rows[0] : undefined;
+        const pay = (x: typeof first) => x.payment + x.insurance;
+        const delta = prev ? pay(first) / pay(prev) - 1 : null;
+        const deltaHtml =
+          delta === null || Math.abs(delta) < 0.00005
+            ? ""
+            : ` <span class="delta ${delta < 0 ? "down" : "up"}">${delta < 0 ? "−" : "+"}${esc(fmt.pct.format(Math.abs(delta)))}</span>`;
+        const paid = g.rows.reduce((a, x) => a + pay(x), 0);
+        const badge = g.year === kYear ? ` <span class="badge">${esc(t("cs.col.contemplated"))}</span>` : "";
+        const body = g.rows
+          .map((x) => {
+            const cls = [x.n === k ? "me" : "", x.month < (p.today ?? 0) ? "past" : ""].filter(Boolean).join(" ");
+            const row = `<tr${cls ? ` class="${cls}"` : ""}>${cellsOf(x, cols, false).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`;
+            return x.n === k ? `${row}<tr class="event"><td colspan="${cols.length}">${esc(contemplationNote())}</td></tr>` : row;
+          })
+          .join("");
+        d.innerHTML = `<summary><span>${esc(g.year)}${badge}</span><span class="first">${esc(t("cs.year.first", { value: "§" })).replace("§", `<strong>${esc(fmt.cur2.format(pay(first)))}</strong>`)}${deltaHtml}</span><span class="num muted">${esc(t("cs.year.summary", { paid: cur(paid), balance: cur(g.rows.at(-1)!.balance) }))}</span></summary>
+          <div class="table-scroll"><table><thead><tr>${cols.map((c) => `<th>${esc(t(`cs.col.${c}`))}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+        return d;
+      }),
+    );
+  }
+  /** Para copiar: textos como na tela; no CSV, números crus e meses ISO. */
+  function scheduleTable(raw: boolean): TextTable {
+    const cols = scheduleColumns();
+    return {
+      head: cols.map((c) => t(`cs.col.${c}`)),
+      rows: state!.r.rows.map((x) => cellsOf(x, cols, raw)),
+      align: cols.map((c) => (c === "month" ? "left" : "right")),
+    };
+  }
+
+  // ---------------------------------------------------------------- eventos
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="kind"]'))
+    radio.addEventListener("change", (e) => {
+      e.stopPropagation();
+      setKind(radio.value === "vehicle" ? "vehicle" : "property", true);
+    });
+  $("form").addEventListener("input", (e) => {
+    // a troca de imóvel/veículo é tratada no change do rádio (que troca os padrões antes)
+    if ((e.target as HTMLInputElement).name === "kind") return;
+    if (e.target === kRange) write("k", Number(kRange.value));
+    // campos de texto: só o topo enquanto digita, o resto no change; rádios, selects e a régua: tudo
+    const el = e.target as HTMLInputElement;
+    render(!(el.tagName === "INPUT" && (el.type === "text" || el.type === "")));
+  });
+  $("form").addEventListener("change", () => render());
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("form").addEventListener("focusout", (e) => {
+    // digitou e voltou ao valor de antes: não há change, mas os resultados ficaram esmaecidos
+    if (dimmed) render();
+    const el = e.target as HTMLInputElement;
+    if (!el.classList?.contains("money") || !el.value.trim()) return;
+    const x = parseAmount(el.value, sep);
+    if (!Number.isNaN(x)) el.value = fmt.money.format(x);
+  });
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".step"))
+    b.addEventListener("click", () => {
+      const n = read("n");
+      const k = read("k");
+      if (!Number.isFinite(k)) return;
+      write("k", Math.min(Number.isFinite(n) ? n : k, Math.max(1, k + Number(b.dataset.step))));
+      render();
+    });
+  $("bid-need-use").addEventListener("click", () => {
+    if (!state) return;
+    write("lo", Math.round(ownBidNeeded(state.p, winning() / 100).share * 1e6) / 1e4);
+    render();
+  });
+  for (const b of document.querySelectorAll(".share")) b.addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+  // Copiar: o botão principal usa tabulação (cola em colunas no Excel/Planilhas); a seta abre um
+  // menu (padrão WAI-ARIA menu button) com os outros formatos.
+  const copyAs = (f: TableFormat) => {
+    if (state) void copyText(formatTable(scheduleTable(f === "csv"), f));
+  };
+  const more = $("copy-more");
+  const menu = $("copy-menu");
+  const items = () => [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
+  function openMenu(focus: "first" | "last" = "first") {
+    menu.hidden = false;
+    more.setAttribute("aria-expanded", "true");
+    const list = items();
+    (focus === "first" ? list[0] : list.at(-1)!).focus();
+  }
+  function closeMenu(refocus = true) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    more.setAttribute("aria-expanded", "false");
+    if (refocus) more.focus();
+  }
+  $("copy-table").addEventListener("click", () => copyAs("tsv"));
+  more.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
+  more.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      openMenu(e.key === "ArrowDown" ? "first" : "last");
+    }
+  });
+  menu.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-format]");
+    if (!b) return;
+    copyAs(b.dataset.format as TableFormat);
+    closeMenu();
+  });
+  menu.addEventListener("keydown", (e) => {
+    const list = items();
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (n: number) => list[(n + list.length) % list.length].focus();
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(list.length - 1);
+    else if (e.key === "Escape") closeMenu();
+    else if (e.key === "Tab") closeMenu(false);
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener("click", (e) => {
+    if (!$("copy-split").contains(e.target as Node)) closeMenu(false);
+  });
+  let lastW = 0;
+  let lastH = 0;
+  new ResizeObserver(() => {
+    const w = $("chart").clientWidth;
+    const hh = $("chart").clientHeight;
+    if (state && (Math.abs(w - lastW) > 2 || Math.abs(hh - lastH) > 2)) {
+      lastW = w;
+      lastH = hh;
+      drawChart();
+    }
+  }).observe($("chart"));
+  onLocaleChange(() => {
+    fillStartSelects();
+    const vals = Object.fromEntries(NUMS.map((id) => [id, read(id)]));
+    sep = decimalSep();
+    fmt = makeFormats();
+    const w = winning();
+    const opt = { af: optional("af"), fp: optional("fp"), ay: optional("ay") };
+    for (const id of NUMS) if (Number.isFinite(vals[id])) write(id, vals[id]);
+    if (Number.isFinite(w)) inp("lw").value = fmt.rate.format(w);
+    for (const [id, x] of Object.entries(opt)) if (Number.isFinite(x)) inp(id).value = fmt.rate.format(x);
+    render();
+  });
+
+  fillStartSelects();
+  loadFromUrl();
+  setKind(kind);
+</script>
+
+<style>
+  .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .start-ctl { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 6px; }
+  .start-ctl select { min-height: 46px; }
+  #years :global(tr.past td) { color: var(--muted); }
+  fieldset.kind { border: 0; padding: 0; margin: 0; min-width: 0; }
+  fieldset.kind .unit { display: inline-flex; min-height: 44px; }
+  fieldset.kind .unit span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; }
+  fieldset.kind .unit span span { padding: 0; }
+  fieldset.kind :global(svg) { width: 16px; height: 16px; }
+  .cancel-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 18px; align-items: start; padding-top: 18px; border-top: 1px solid var(--border); }
+  @media (min-width: 640px) { .cancel-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .cancel-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .split-card { display: flex; flex-direction: column; gap: 12px; }
+  .split-card .when-title { margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--border); }
+  .when { display: grid; gap: 10px; margin: 0; }
+  .when :global(div) { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+  .when :global(dt) { font-size: 0.9375rem; }
+  .when :global(dd) { margin: 0; display: grid; justify-items: end; gap: 2px; }
+  .when :global(dd b) { font-size: 1.0625rem; font-weight: 600; }
+  .when :global(dd span) { font-size: 0.8125rem; color: var(--muted); }
+  .split-card h2 { margin: 0; font-size: 1.0625rem; }
+  .split { display: flex; gap: 2px; height: 28px; border-radius: 6px; overflow: hidden; }
+  .split :global(span) { flex-basis: 0; min-width: 2px; }
+  .split-card .legend { flex-direction: column; gap: 6px; }
+  .split-card .legend :global(li) { display: flex; align-items: center; gap: 8px; }
+  .split-card .legend :global(b) { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .split-card :global(.dot) { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .result :global(.seg-fees) { background: var(--s-loss); }
+  .result :global(.seg-penalty) { background: var(--faint); }
+  .result :global(.seg-back) { background: var(--s-gain); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .form { display: grid; gap: 18px; }
+  .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 18px; align-items: start; }
+  @media (min-width: 640px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .fields { grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr)); } }
+  .ctl {
+    display: flex; align-items: center; min-height: 46px; padding: 0 12px; gap: 6px;
+    background: var(--sunken); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .ctl:hover { border-color: var(--faint); }
+  .ctl:focus-within { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .ctl > input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 0; min-height: 0; box-shadow: none; font-size: 1.0625rem; }
+  .ctl > input:focus { box-shadow: none; background: transparent; }
+  .affix { color: var(--muted); font-size: 0.9375rem; flex: none; }
+  .hint { margin: 0; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  /* contemplação: régua com o mês em destaque, e os lances ao lado */
+  .contemplation { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+  @media (min-width: 1100px) { .contemplation { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; } }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .head label { margin: 0; }
+  .range { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .range input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .step {
+    flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+  }
+  .step:hover { border-color: var(--accent-line); color: var(--accent-text); }
+  .step :global(svg) { width: 16px; height: 16px; }
+  .range .readout {
+    flex: none; width: 3.4ch; box-sizing: content-box; padding: 2px 6px; margin-left: 4px;
+    font-family: var(--mono); font-size: 1.75rem; font-weight: 600; text-align: right; color: var(--text);
+    background: transparent; border: 1px solid transparent; border-radius: 8px; min-height: 0;
+    text-decoration: underline dashed color-mix(in srgb, var(--muted) 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 6px;
+  }
+  .range .readout:hover { border-color: var(--border); }
+  .range .readout:focus { border-color: var(--accent-line); background: var(--surface); }
+  .bids { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 18px; align-items: start; }
+  @media (min-width: 640px) { .bids { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .need { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); font-size: 0.9375rem; grid-column: 1 / -1; }
+  .pill {
+    font: inherit; font-size: 0.8125rem; padding: 4px 12px; min-height: 32px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  .pill:hover { border-color: var(--accent-line); }
+  fieldset.bm { border: 0; padding: 0; margin: 0; min-width: 0; }
+  fieldset.bm legend { padding: 0; margin-bottom: 6px; font-size: 0.875rem; font-weight: 550; }
+  fieldset.bm:disabled .unit { opacity: 0.7; }
+  .unit { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--border) 70%, transparent); min-height: 46px; box-sizing: border-box; }
+  .unit label { position: relative; margin: 0; flex: 1; display: flex; }
+  .unit input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .unit span { flex: 1; display: grid; place-items: center; padding: 5px 8px; border-radius: 8px; font-size: 0.875rem; font-weight: 500; color: var(--muted); cursor: pointer; text-align: center; }
+  .unit span:hover { color: var(--text); }
+  .unit input:checked + span { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .unit input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  fieldset:disabled .unit span { cursor: default; }
+
+  .section { border-top: 1px solid var(--border); padding-top: 16px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+  .opts { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 640px) { .opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  /* cores: ganho (verde) e perda (laranja), validadas nos dois temas */
+  .result { --s-gain: #08805c; --s-loss: #b5491f; }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-theme="light"])) .result { --s-gain: #36ad84; --s-loss: #e07a52; }
+  }
+  :global(html[data-theme="dark"]) .result { --s-gain: #36ad84; --s-loss: #e07a52; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  @media (min-width: 1000px) { .result { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+  .res-main { display: flex; flex-direction: column; gap: 12px; }
+  .res-main .hero { flex: 1; align-content: start; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  :global(.pending) { opacity: 0.5; transition: opacity 0.15s; }
+  .hero p { margin: 0; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-top > div { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+  .lead-line { font-size: 0.9375rem; color: var(--accent-text); }
+  .lead-line.soft { font-size: 0.875rem; opacity: 0.85; }
+  .lead-line:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .hero-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 12px 0 14px; }
+  .hero-verdict:empty { display: none; }
+  .hero-verdict :global(.verdict-sub) { font-size: 0.8125rem; opacity: 0.85; }
+  .hero-verdict :global(.verdict-pill) { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 8px; border-radius: 10px; background: var(--surface); border: 1px solid currentColor; font-size: 0.9375rem; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .hero-verdict :global(.verdict-pill svg) { width: 14px; height: 14px; flex: none; stroke-width: 2.2; }
+  .hero-verdict :global(.verdict-pill.gain) { color: var(--s-gain); }
+  .hero-verdict :global(.verdict-pill.loss) { color: var(--s-loss); }
+  .stats :global(.warn dd:not(.sub)) { color: var(--s-loss); }
+  .stats :global(dd.sub) { font-size: 0.8125rem; font-weight: 400; color: var(--accent-text); opacity: 0.85; }
+  .note { margin: 0; }
+
+  .chart-card { display: flex; flex-direction: column; gap: 8px; }
+  .chart-card h2 { margin: 0; font-size: 1.0625rem; }
+  .verdict { margin: 0; font-size: 0.9375rem; }
+  .verdict-quit { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .cmp-save { margin: 0 0 12px; font-size: 0.9375rem; }
+  .cmp-how { margin-top: 10px; }
+  .cmp-how summary { cursor: pointer; font-size: 0.8125rem; color: var(--muted); }
+  .cmp-how[open] summary { margin-bottom: 4px; }
+  .table-star { margin: 8px 0 0; font-size: 0.8125rem; }
+  .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.875rem; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .legend .dot, .tip :global(.dot) { width: 10px; height: 10px; border-radius: 50%; background: var(--s); }
+  .chart-wrap { position: relative; flex: 1; display: flex; flex-direction: column; }
+  .chart { position: relative; flex: 1; min-height: 220px; min-width: 0; overflow: hidden; }
+  @media (min-width: 520px) { .chart { min-height: 260px; } }
+  .chart :global(svg) { position: absolute; inset: 0; display: block; max-width: 100%; touch-action: pan-y; }
+  .chart :global(.grid) { stroke: var(--border); stroke-width: 1; }
+  .chart :global(.zero) { stroke: var(--muted); stroke-width: 1; }
+  .chart :global(.ax) { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+  .chart :global(.past-shade) { fill: color-mix(in srgb, var(--muted) 10%, transparent); }
+  .chart :global(.today) { stroke: var(--muted); stroke-width: 1; }
+  .chart :global(.today-label) { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+  .chart :global(.mark) { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.7; }
+  .chart :global(.mark-dot) { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+  .chart :global(.quit-zone) { fill: url(#quit-hatch); }
+  .chart :global(.quit-hatch) { stroke: color-mix(in srgb, var(--text) 22%, transparent); stroke-width: 2; }
+  .chart :global(.quit-label) { fill: var(--text); font-size: 11px; font-weight: 600; font-family: var(--sans); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+  .tip :global(.tip-row .quit-key) { width: 10px; height: 10px; }
+  .quit-key, .tip :global(.quit-key) { display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 30%, transparent) 0 2px, transparent 2px 4px); flex: none; }
+  .tip :global(.tip-foot) { margin-top: 4px; color: var(--muted); font-size: 0.75rem; }
+  .chart :global(.hl) { fill: color-mix(in srgb, var(--muted) 18%, transparent); }
+  .chart-card > .hint { font-size: 0.8125rem; }
+  .tip {
+    position: absolute; z-index: 2; width: 230px; pointer-events: none; padding: 8px 10px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); font-size: 0.8125rem; display: grid; gap: 4px;
+  }
+  .tip :global(.tip-head) { font-weight: 600; }
+  .tip :global(.tip-row) { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 0 6px; }
+
+  .cmp-sec, .years-sec { margin-top: 28px; }
+  .answer { margin-top: 28px; }
+  .answer h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .answer p { margin: 0 0 8px; }
+  .answer p:last-child { margin-bottom: 0; }
+  .cmp-sec h2 { margin: 0 0 10px; }
+  .about { margin-top: 16px; }
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+  .years-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .copy-split { position: relative; display: inline-flex; }
+  .copy-split .main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .copy-split .more { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 8px; }
+  .copy-split .more[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 250px; padding: 6px;
+    display: grid; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+  .menu[hidden] { display: none; }
+  .menu button {
+    display: grid; gap: 1px; text-align: left; font: inherit; font-size: 0.9375rem; color: var(--text);
+    background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer;
+  }
+  .menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+  .menu .tiny { font-size: 0.8125rem; }
+  .years-sec .years { padding: 4px 18px; }
+  #years :global(details) { border-bottom: 1px solid var(--border); }
+  #years :global(details:last-child) { border-bottom: 0; }
+  /* linha do ano: seta | ano | 1ª parcela e variação | pago e saldo (colunas alinhadas) */
+  #years :global(summary) {
+    display: grid; grid-template-columns: 16px 9rem minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px;
+    padding: 12px 2px; cursor: pointer; list-style: none;
+  }
+  #years :global(summary::-webkit-details-marker) { display: none; }
+  #years :global(summary::before) { content: "›"; color: var(--faint); transition: transform 0.15s; }
+  #years :global(details[open] summary::before) { transform: rotate(90deg); }
+  #years :global(summary > span:first-child) { font-weight: 600; white-space: nowrap; }
+  #years :global(.badge) { font-size: 0.75rem; font-weight: 600; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+  #years :global(summary .first) { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #years :global(summary .first strong) { color: var(--text); font-weight: 600; }
+  #years :global(summary .muted) { font-size: 0.8125rem; text-align: right; }
+  #years :global(.delta) { font-size: 0.8125rem; margin-left: 8px; }
+  #years :global(.delta.down) { color: var(--accent); }
+  #years :global(.delta.up) { color: var(--danger); }
+  @media (max-width: 640px) {
+    #years :global(summary) { grid-template-columns: 16px minmax(0, 1fr); }
+    #years :global(summary .first), #years :global(summary .muted) { grid-column: 2; text-align: left; }
+  }
+  #years :global(.table-scroll) { overflow-x: auto; position: relative; }
+  #years :global(table) { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 760px; }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 6px 6px; white-space: nowrap; }
+  #years :global(td) { text-align: right; padding: 6px 6px; border-top: 1px solid var(--border); white-space: nowrap; font-family: var(--mono); font-size: 0.875rem; }
+  #years :global(th:nth-child(-n + 2)), #years :global(td:nth-child(-n + 2)) { text-align: left; color: var(--muted); }
+  #years :global(td:nth-child(3)) { font-weight: 600; color: var(--text); }
+  #years :global(tr.me td) { background: var(--accent-soft); color: var(--accent-text); }
+  #years :global(tr.event td) { text-align: left; font-family: var(--sans); font-size: 0.8125rem; color: var(--accent-text); background: var(--accent-soft); border-top: 0; padding-top: 0; white-space: normal; }
+  .years-head h2 { margin: 0; }
+  .cmp-sec .card, .years-sec .card { padding: 6px 18px; }
+  .scroll { overflow-x: auto; position: relative; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  #cmp { min-width: 720px; }
+  .table-note { margin: 8px 0 0; }
+  table :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  table :global(tbody th) { text-align: left; color: var(--text); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; border-top: 1px solid var(--border); padding: 6px; }
+  table :global(td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  table :global(thead th:first-child) { text-align: left; }
+  table :global(tr.me) { background: var(--accent-soft); }
+  table :global(tr.me th), table :global(tr.me td) { color: var(--accent-text); font-weight: 600; }
+  #cmp :global(td.c-cost) { font-weight: 600; }
+  /* verde = a opção mais barata; o consórcio é marcado por uma barra à esquerda e o nome em negrito */
+  #cmp :global(tr.me) { background: none; }
+  #cmp :global(tr.me th), #cmp :global(tr.me td) { color: var(--text); font-weight: 400; }
+  #cmp :global(tr.me th) { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+  #cmp :global(tr.best) { background: var(--accent-soft); }
+  #cmp :global(tr.best th), #cmp :global(tr.best td) { color: var(--accent-text); }
+  #cmp :global(tr.best td.c-cost) { font-weight: 700; }
+  /* celular: um cartão por opção (nome e custo em cima, o resto como lista rotulada) */
+  @media (max-width: 699px) {
+    #cmp { min-width: 0; }
+    #cmp :global(thead) { display: none; }
+    #cmp :global(tbody tr) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 10px 6px; border-top: 1px solid var(--border); }
+    #cmp :global(tbody tr:first-child) { border-top: 0; }
+    #cmp :global(tbody th), #cmp :global(tbody td) { border: 0; padding: 0; white-space: normal; }
+    #cmp :global(tbody th) { grid-column: 1; grid-row: 1; font-weight: 600; align-self: center; }
+    #cmp :global(tr.me th) { padding-left: 8px; }
+    #cmp :global(td.c-cost) { grid-column: 2; grid-row: 1; text-align: right; font-size: 1rem; }
+    #cmp :global(td:not(.c-cost)) { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; font-size: 0.8125rem; }
+    #cmp :global(td:not(.c-cost))::before { content: attr(data-label); color: var(--muted); }
+  }
+  @media (max-width: 560px) {
+    .cmp-sec .card, .years-sec .card { padding: 4px 10px; }
+  }
+</style>

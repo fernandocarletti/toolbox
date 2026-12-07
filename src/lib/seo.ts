@@ -75,6 +75,8 @@ export function pagePaths(): string[] {
     "/clt-vs-pj/",
     "/pj-tax-regime/",
     "/loan/",
+    "/consortium/",
+    "/consortium/cancel/",
     ...LABOR_MODES.map((m) => `/labor/${m}/`),
     "/cron/",
     "/chmod/",

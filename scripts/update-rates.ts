@@ -7,10 +7,12 @@
 //   21619 euro (PTAX venda), R$
 //   25471 taxa média de juros PF, aquisição de veículos (recursos livres), % a.m.
 //   25464 taxa média de juros PF, crédito pessoal não consignado (recursos livres), % a.m.
+//   25499 taxa média de juros PF, financiamento imobiliário (recursos direcionados, total), % a.m.
 //   4391  CDI acumulado no mês, % a.m. — média dos últimos 10 anos (juros compostos)
 //   196   poupança, rentabilidade do mês (aniversário no dia 1º, regra desde 2012), % a.m. — idem
 // e o IPCA acumulado em 12 meses e a média anual dos últimos 10 anos, calculados de
-// data/indices/ipca.json (rode update:indices antes).
+// data/indices/ipca.json, e a média de 10 anos do INCC-M (data/indices/incc-m.json; reajuste
+// do consórcio de imóvel). Rode update:indices antes.
 // São só valores padrão da calculadora: a pessoa pode trocar qualquer um.
 // Uso: pnpm update:rates
 
@@ -84,7 +86,16 @@ async function avg10(code: number) {
   return { from: rows[0].date.slice(0, 7), until: rows.at(-1)!.date.slice(0, 7), rate: Math.round((Math.pow(factor, 1 / 10) - 1) * 10000) / 100 };
 }
 
-const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal, cdiAvg10, savingsAvg10] = await Promise.all([
+/** Série mensal inteira desde `from` (dd/mm/aaaa), como [["AAAA-MM", valor], …]. */
+async function monthly(code: number, from: string): Promise<[string, number][]> {
+  const raw = await getJson<Point[]>(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json&dataInicial=${from}&dataFinal=31/12/2099`);
+  return raw
+    .map((r) => [iso(r.data).slice(0, 7), Number(r.valor)] as [string, number])
+    .filter(([, v]) => Number.isFinite(v))
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal, property, cdiAvg10, savingsAvg10, vehicleHistory, propertyHistory] = await Promise.all([
   latest(4389),
   latest(1178),
   latest(432),
@@ -93,8 +104,12 @@ const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal, cdiAvg1
   latest(21619),
   latest(25471),
   latest(25464),
+  latest(25499),
   avg10(4391),
   avg10(196),
+  // histórico mensal das taxas de financiamento (consórcio com adesão no passado)
+  monthly(25471, "01/03/2011"),
+  monthly(25499, "01/03/2011"),
 ]);
 if (trRows.length < 12) throw new Error("TR: menos de 12 meses");
 
@@ -104,9 +119,12 @@ const ipca12 = (last12.reduce((f, [, p]) => f * (1 + p / 100), 1) - 1) * 100;
 // média dos últimos 10 anos (120 meses), composta: padrão para projetar o IPCA em prazos longos
 const last120 = ipca.months.slice(-120);
 const ipca10 = (Math.pow(last120.reduce((f, [, p]) => f * (1 + p / 100), 1), 1 / 10) - 1) * 100;
+const incc = JSON.parse(await readFile("data/indices/incc-m.json", "utf8")) as { months: [string, number][] };
+const incc120 = incc.months.slice(-120);
+const incc10 = (Math.pow(incc120.reduce((f, [, p]) => f * (1 + p / 100), 1), 1 / 10) - 1) * 100;
 
 const out = {
-  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX), 25471 (PF vehicle loans, % a.m.), 25464 (PF non-payroll personal loans, % a.m.), 4391 (CDI per month, 10-year average), 196 (poupança per month, 10-year average); IPCA from data/indices/ipca.json",
+  source: "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX), 25471 (PF vehicle loans, % a.m.), 25464 (PF non-payroll personal loans, % a.m.), 25499 (PF real-estate financing, total, % a.m.), 4391 (CDI per month, 10-year average), 196 (poupança per month, 10-year average); IPCA and INCC-M from data/indices",
   cdi: { date: cdi.date, rate: cdi.value },
   selicOver: { date: selicOver.date, rate: selicOver.value },
   selicTarget: { date: selicTarget.date, rate: selicTarget.value },
@@ -115,8 +133,15 @@ const out = {
   usd: { date: usd.date, rate: usd.value },
   eur: { date: eur.date, rate: eur.value },
   // taxas médias mensais de novas operações com recursos livres, pessoa física (% a.m.; o mês sai com 1–2 meses de atraso)
-  loans: { vehicle: { date: vehicle.date, rate: vehicle.value }, personal: { date: personal.date, rate: personal.value } },
+  loans: {
+    vehicle: { date: vehicle.date, rate: vehicle.value },
+    personal: { date: personal.date, rate: personal.value },
+    property: { date: property.date, rate: property.value },
+  },
+  // as mesmas taxas mês a mês desde 2011 (% a.m.), para comparar com o financiamento na data da adesão
+  loanHistory: { vehicle: vehicleHistory, property: propertyHistory },
   ipcaAvg10: { from: last120[0][0], until: last120.at(-1)![0], rate: Math.round(ipca10 * 100) / 100 },
+  inccAvg10: { from: incc120[0][0], until: incc120.at(-1)![0], rate: Math.round(incc10 * 100) / 100 },
   // médias anuais compostas dos últimos 10 anos (padrão dos juros compostos, como o IPCA médio)
   cdiAvg10,
   savingsAvg10,

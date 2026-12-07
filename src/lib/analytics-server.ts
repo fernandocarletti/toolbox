@@ -9,6 +9,7 @@ import { PROVIDERS } from "./net/plan";
 export const OPTIONS: Record<string, Record<string, readonly string[]>> = {
   inflation: { index: indices.map((i) => i.slug) },
   "compound-interest": { mode: ["fv", "goal", "time", "income"] },
+  consortium: { kind: ["property", "vehicle"] },
   password: { mode: ["password", "passphrase"], wordlist: ["en", "pt", "es"] },
   subnets: { provider: PROVIDERS, edit: ["divide", "join", "rename"] },
 };

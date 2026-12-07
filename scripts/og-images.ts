@@ -35,6 +35,8 @@ const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: s
   { name: "clt-vs-pj", icon: "scale", color: "fin", title: "CLT ou PJ?", sub: "Simples Nacional · Lucro Presumido · Fator R · 2026" },
   { name: "pj-tax-regime", icon: "receipt-tax", color: "fin", title: "Simples ou Presumido?", sub: "Regime tributário para PJ · Fator R · 2026" },
   { name: "compound-interest", icon: "coins", color: "fin", title: "Juros compostos", sub: "Quanto investir por mês · metas · inflação" },
+  { name: "consortium", icon: "users-dollar", color: "fin", title: "Simulador de consórcio", sub: "Custo real · lance · vale a pena?" },
+  { name: "consortium-cancel", icon: "door-exit", color: "fin", title: "Cancelar consórcio", sub: "Quanto volta, quando volta e quanto você perde" },
   { name: "loan", icon: "car", color: "fin", title: "Financiamento de veículo", sub: "Empréstimo pessoal · parcela · IOF · CET" },
   { name: "labor", icon: "briefcase", color: "fin", title: "Rescisão, férias e 13º", sub: "CLT · aviso prévio · FGTS · 2026" },
   { name: "http-status", icon: "world-code", color: "dev", title: "HTTP status codes", sub: "200 · 301 · 404 · 429 · 503 · every code explained" },
