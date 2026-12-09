@@ -60,6 +60,10 @@ const T = (key: string, params?: Record<string, string>) => ({
         <div class="field check-field">
           <label class="check"><input type="checkbox" id="vt" /> <span {...T("sal.transport")}>{t("sal.transport")}</span></label>
           <span class="hint" {...T("sal.transport.hint")}>{t("sal.transport.hint")}</span>
+          <div class="vt-cost" id="vtc-wrap" hidden>
+            <label for="vtc" {...T("sal.transport.cost")}>{t("sal.transport.cost")}</label>
+            <input id="vtc" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
         </div>
       </div>
     </form>
@@ -287,6 +291,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     inp("a").value = n("a", 0) ? fmt.money.format(n("a", 0)) : "";
     inp("o").value = n("o", 0) ? fmt.money.format(n("o", 0)) : "";
     inp("vt").checked = q.get("vt") === "1";
+    inp("vtc").value = n("vtc", 0) ? fmt.money.format(n("vtc", 0)) : "";
     regime = (REGIMES as string[]).includes(q.get("reg") ?? "") ? (q.get("reg") as Regime) : "general";
     $<HTMLSelectElement>("reg").value = regime;
     const def = regimeRates(regime);
@@ -310,6 +315,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     if (o.alimony) p.set("a", String(o.alimony));
     if (o.other) p.set("o", String(o.other));
     if (o.transport) p.set("vt", "1");
+    if (o.transport && o.transportCost) p.set("vtc", String(o.transportCost));
     for (const [k, v] of Object.entries(empParams)) p.set(k, v);
     const qs = p.toString();
     history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
@@ -323,6 +329,8 @@ const T = (key: string, params?: Record<string, string>) => ({
     $("mbar-value").textContent = "—";
   }
 
+  /** Custo do vale-transporte: 0 = não informado (desconta os 6%). */
+  const vtCost = () => (inp("vt").checked && inp("vtc").value.trim() ? num(inp("vtc").value) : 0);
   function render() {
     for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
     const s = num(inp("s").value);
@@ -333,9 +341,12 @@ const T = (key: string, params?: Record<string, string>) => ({
     if (!Number.isInteger(dep) || dep < 0 || dep > 20) return fail(t("sal.err.dependents"), "d");
     if (Number.isNaN(alimony) || alimony < 0) return fail(t("sal.err.number"), "a");
     if (Number.isNaN(other) || other < 0) return fail(t("sal.err.number"), "o");
+    $("vtc-wrap").hidden = !inp("vt").checked;
+    const vtc = vtCost();
+    if (Number.isNaN(vtc) || vtc < 0) return fail(t("sal.err.number"), "vtc");
     $("error").hidden = true;
     $("hero").classList.remove("stale");
-    const o: Options = { dependents: dep, alimony, other, transport: inp("vt").checked };
+    const o: Options = { dependents: dep, alimony, other, transport: inp("vt").checked, transportCost: vtc };
     const gross = mode === "gross" ? s : grossFor(s, o);
     const m = monthly(gross, o);
     const y = annual(gross, o);
@@ -611,7 +622,7 @@ const T = (key: string, params?: Record<string, string>) => ({
     if (!b || b.dataset.mode === mode) return;
     // troca de modo mantendo o mesmo contracheque: o campo passa a mostrar o outro valor
     const s = num(inp("s").value);
-    const o: Options = { dependents: Number(inp("d").value || 0), alimony: num(inp("a").value), other: num(inp("o").value), transport: inp("vt").checked };
+    const o: Options = { dependents: Number(inp("d").value || 0), alimony: num(inp("a").value), other: num(inp("o").value), transport: inp("vt").checked, transportCost: vtCost() || 0 };
     if (s > 0) inp("s").value = fmt.money.format(mode === "gross" ? monthly(s, o).net : grossFor(s, o));
     setMode(b.dataset.mode as "gross" | "net");
     render();
@@ -666,10 +677,10 @@ const T = (key: string, params?: Record<string, string>) => ({
 
   onLocaleChange(() => {
     renderTaxTables();
-    const vals = Object.fromEntries(["s", "a", "o", "ben", "ip", "rat", "fap", "ot"].map((id) => [id, inp(id).value.trim() ? num(inp(id).value) : NaN]));
+    const vals = Object.fromEntries(["s", "a", "o", "vtc", "ben", "ip", "rat", "fap", "ot"].map((id) => [id, inp(id).value.trim() ? num(inp(id).value) : NaN]));
     fmt = makeFormats();
     sep = decimalSep();
-    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = (["s", "a", "o", "ben"].includes(id) ? fmt.money : fmt.rate).format(x);
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) inp(id).value = (["s", "a", "o", "vtc", "ben"].includes(id) ? fmt.money : fmt.rate).format(x);
     setMode(mode);
     render();
   });
@@ -696,6 +707,7 @@ const T = (key: string, params?: Record<string, string>) => ({
   @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
   .big { font-size: 1.25rem; min-height: 50px; }
   .check-field { align-self: center; }
+  .vt-cost { margin-top: 10px; }
   .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 0.9375rem; cursor: pointer; }
   .check input { width: auto; }
   :global(.invalid) { border-color: var(--danger) !important; }

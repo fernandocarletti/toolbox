@@ -91,19 +91,21 @@ export interface Options {
   dependents?: number;
   /** Pensão alimentícia judicial (dedutível do IRRF). */
   alimony?: number;
-  /** Vale-transporte: desconto de até 6% do salário. */
+  /** Vale-transporte: desconto de até 6% do salário (Lei 7.418/1985 art. 4º, parágrafo único). */
   transport?: boolean;
+  /** Custo mensal do vale: o desconto é o menor entre 6% do salário e ele. Sem valor, 6%. */
+  transportCost?: number;
   /** Outros descontos (plano de saúde, refeição…), sem efeito no IRRF. */
   other?: number;
   /** 13º: tributação exclusiva na fonte, em separado (deduções legais ou o desconto simplificado). */
   thirteenth?: boolean;
-}
-
   /**
    * Valor que entra só na base do IRRF, sem INSS (o 1/3 do abono de férias). Não faz parte de
    * `gross` nem de `net`: quem chama soma à parte.
    */
   irrfOnly?: number;
+}
+
 /** Contracheque de um mês (ou do 13º, com `thirteenth`). */
 export function monthly(gross: number, o: Options = {}, t: Tables = CURRENT): Monthly {
   const ins = inss(gross, t);
@@ -117,7 +119,7 @@ export function monthly(gross: number, o: Options = {}, t: Tables = CURRENT): Mo
   const tax = irrfTable(base, t);
   const reduction = irrfReduction(taxable, tax, t);
   const irrf = r2(tax - reduction);
-  const transport = o.transport && !o.thirteenth ? r2(gross * 0.06) : 0;
+  const transport = o.transport && !o.thirteenth ? r2(Math.min(gross * 0.06, (o.transportCost ?? 0) > 0 ? o.transportCost! : Infinity)) : 0;
   const other = o.thirteenth ? 0 : (o.other ?? 0);
   return {
     gross,

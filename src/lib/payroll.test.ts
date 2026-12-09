@@ -58,6 +58,11 @@ describe("IRRF 2026 (Receita Federal, Lei 15.191/2025 e 15.270/2025)", () => {
 describe("descontos e ano", () => {
   it("vale-transporte: 6% do salário", () => {
     expect(monthly(3000, { transport: true }).transport).toBe(180);
+    // com o custo do vale: o menor entre 6% e o custo
+    expect(monthly(8000, { transport: true, transportCost: 220 }).transport).toBe(220);
+    expect(monthly(3000, { transport: true, transportCost: 220 }).transport).toBe(180);
+    expect(monthly(8000, { transportCost: 220 }).transport).toBe(0);
+    expect(monthly(8000, { transport: true, transportCost: 220 }).net).toBe(Math.round((monthly(8000).net - 220) * 100) / 100);
   });
   it("ano: 11 salários + férias (salário + 1/3) + 13º, e FGTS de 8%", () => {
     const a = annual(6000);
