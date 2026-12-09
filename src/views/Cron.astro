@@ -168,7 +168,11 @@ const presets = [
     if (tm.kind !== "list" && tm.hours) out += hoursText(tm.hours, tm.kind === "minutesPast" ? tm.minutes : s.minute);
     const dow = d.dow ? runs(d.dow, dayName) : null;
     const dom = d.dom ? runs(d.dom, String) : null;
-    if (dow && dom) out += t(d.dayRule === "or" ? "cron.d.domOrDow" : "cron.d.domAndDow", { dom, dow });
+    // "*/2" no dia do mês: "a cada 2 dias" em vez de listar 16 números
+    const n = d.dom && d.dom.length > 4 && d.dom[0] === 1 ? d.dom[1] - 1 : 0;
+    const step = n > 1 && d.dom!.every((v, i) => v === 1 + i * n) && d.dom!.at(-1)! + n > 31 ? t("cron.d.domStep", { n: String(n), a: "1", b: String(1 + n), c: String(1 + 2 * n) }) : "";
+    if (step && d.dayRule === "and") out += dow ? t("cron.d.domStepAndDow", { step, dow }) : t("cron.d.domStepOnly", { step });
+    else if (dow && dom) out += t(d.dayRule === "or" ? "cron.d.domOrDow" : "cron.d.domAndDow", { dom, dow });
     else if (dow) out += t("cron.d.dow", { days: dow });
     else if (dom) out += t(d.dom!.length > 1 ? "cron.d.domMany" : "cron.d.dom", { days: dom });
     if (d.month) out += t("cron.d.month", { months: runs(d.month, monthName) });

@@ -25,10 +25,10 @@ export interface Schedule {
   month: number[];
   /** 0 = domingo. */
   dow: number[];
-  /** Campo original era "*" (importa para a regra OU entre dia do mês e dia da semana). */
+  /** Campo sem restrição ("*", "?"): todos os dias. */
   domStar: boolean;
   dowStar: boolean;
-  /** "or": regra do cron; "and": regra do systemd. */
+  /** "or": cron com os dois campos de dia restritos; "and": systemd, e cron quando um deles começa com "*". */
   dayRule: "or" | "and";
   /** Fuso escrito no fim do OnCalendar do systemd ("… 09:00 America/Sao_Paulo"), se houver. */
   tz?: string;
@@ -85,7 +85,8 @@ export function parseField(text: string, f: FieldName): number[] {
     }
     let lo: number;
     let hi: number;
-    if (base === "*") [lo, hi] = RANGE[f];
+    // "?" = "*" nos dois campos de dia (Quartz; o parser do Kubernetes também aceita)
+    if (base === "*" || (base === "?" && (f === "dom" || f === "dow"))) [lo, hi] = RANGE[f];
     else if (base.includes("-")) {
       const [a, b] = base.split("-");
       lo = value(a, f);
@@ -114,7 +115,13 @@ export function parseCron(expr: string): Schedule {
   if (parts.length === 6) throw new CronError("seconds");
   if (parts.length !== 5) throw new CronError("fields", { count: String(parts.length) });
   const [minute, hour, dom, month, dow] = parts.map((p, i) => parseField(p, FIELDS[i]));
-  return { minute, hour, dom, month, dow, domStar: parts[2] === "*" || parts[2] === "?", dowStar: parts[4] === "*" || parts[4] === "?", dayRule: "or" };
+  // Regra do dia como no cronie (DOM_STAR/DOW_STAR em entry.c) e no robfig/cron do Kubernetes
+  // (starBit): o campo conta como "*" quando COMEÇA com "*" (ou "?"), passo incluído. Se um dos dois
+  // começa assim, o dia tem de bater nos dois campos ("0 0 */2 * 1" = dias ímpares que caem na
+  // segunda); só com os dois restritos sem "*" vale o OU.
+  const star = (p: string) => p.startsWith("*") || p.startsWith("?");
+  const and = star(parts[2]) || star(parts[4]);
+  return { minute, hour, dom, month, dow, domStar: star(parts[2]) && dom.length === 31, dowStar: star(parts[4]) && dow.length === 7, dayRule: and ? "and" : "or" };
 }
 
 // ------------------------------------------------------------------ systemd OnCalendar

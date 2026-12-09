@@ -57,6 +57,23 @@ group("próximas execuções", () => {
     // sextas e dias 13
     expect(runs).toEqual(["2026-12-11 00:00", "2026-12-13 00:00", "2026-12-18 00:00", "2026-12-25 00:00"]);
   });
+  it("cron: campo de dia que começa com * não liga o OU (cronie, Kubernetes)", () => {
+    // dias ímpares que caem na segunda, como o crontab.guru mostra
+    const s = parseCron("0 0 */2 * 1");
+    expect(nextRuns(s, from, "UTC", 2).map((ms) => iso(ms))).toEqual(["2026-12-07 00:00", "2026-12-21 00:00"]);
+    expect(toCron(s)).toBe("0 0 */2 * 1");
+    expect(toSystemd(s)).toEqual(["Mon *-*-01/2 00:00:00"]);
+    expect(describe(s)).toMatchObject({ dayRule: "and", dow: [1] });
+    // o mesmo do outro lado: dia 13, se cair em dia de semana par
+    expect(nextRuns(parseCron("0 0 13 * */2"), from, "UTC", 1).map((ms) => iso(ms))).toEqual(["2026-12-13 00:00"]);
+  });
+  it("cron: ? vale como * nos campos de dia", () => {
+    const runs = (e: string) => nextRuns(parseCron(e), from, "UTC", 5);
+    expect(runs("0 0 ? * 1")).toEqual(runs("0 0 * * 1"));
+    expect(runs("0 0 15 * ?")).toEqual(runs("0 0 15 * *"));
+    expect(toCron(parseCron("0 0 ? * 1"))).toBe("0 0 * * 1");
+    expect(code(() => parseCron("? 0 * * *"))).toBe("value");
+  });
   it("systemd: E (só sexta-feira 13)", () => {
     const runs = nextRuns(parseSystemd("Fri *-*-13 00:00"), from, "UTC", 2).map((ms) => iso(ms));
     expect(runs).toEqual(["2027-08-13 00:00", "2028-10-13 00:00"]);
