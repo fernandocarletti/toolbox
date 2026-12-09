@@ -129,7 +129,8 @@ export function encode(bytes: Uint8Array, enc: Encoding): string {
 
 /** Hash esperado (colado de um site, de um .sha256…) → bytes. Aceita hex (com espaços ou ":") ou Base64. */
 export function decodeExpected(text: string): Uint8Array | null {
-  const t = text.trim().split(/\s+/)[0] ?? ""; // "abc123…  arquivo.iso" → só o hash
+  // "abc123…  arquivo.iso" → só o hash; "sha384-…" (Subresource Integrity) → sem o prefixo
+  const t = (text.trim().split(/\s+/)[0] ?? "").replace(/^sha(?:1|224|256|384|512)-(?=[A-Za-z0-9+/]+={0,2}$)/i, "");
   const hex = t.replace(/[:\-]/g, "");
   if (/^[0-9a-f]+$/i.test(hex) && hex.length % 2 === 0 && hex.length >= 8) {
     return new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));

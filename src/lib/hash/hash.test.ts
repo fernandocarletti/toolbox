@@ -72,4 +72,8 @@ describe("formatos e conferência", () => {
     expect(matches("0000000000000000000000000000000000000000000000000000000000000000", r)).toEqual([]);
     expect(decodeExpected("not a hash")).toBeNull();
   });
+  it("aceita o formato do atributo integrity (SRI): sha256-<base64>", () => {
+    expect(matches(`sha256-${encode(r.sha256, "base64")}`, r)).toEqual(["sha256"]);
+    expect(matches("sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=", r)).toEqual(["sha256"]);
+  });
 });
