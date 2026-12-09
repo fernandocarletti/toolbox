@@ -26,7 +26,17 @@ export interface Investment {
   rate: number;
   /** Custódia a.a. (fração); 0 se não houver. */
   custody?: number;
+  /** Parte do saldo isenta de custódia, em R$ (Tesouro Selic: `SELIC_CUSTODY_EXEMPT`). */
+  custodyExempt?: number;
 }
+
+/**
+ * Custódia da B3 no Tesouro Direto: 0,20% a.a. sobre o saldo, provisionada por dia; o Tesouro Selic
+ * é isento até R$ 10.000 de estoque por investidor (CPF) e paga só sobre o que passa disso; Prefixado
+ * e IPCA+ pagam sobre tudo (página de tarifas da B3 e Ofício Circular 014/2024-VPC, conferidos em
+ * dez/2026). Aqui a isenção supõe que este é o único Tesouro Selic da pessoa.
+ */
+export const SELIC_CUSTODY_EXEMPT = 10000;
 
 export interface Scenario {
   amount: number;
@@ -146,7 +156,9 @@ export function simulate(inv: Investment, s: Scenario): Result {
   const exempt = TAX_EXEMPT[inv.kind];
   const gross = s.amount * grossFactor(inv, s, p);
   const grossYield = gross - s.amount;
-  const custody = (inv.custody ?? 0) > 0 ? gross * (1 - Math.pow(1 - inv.custody!, p.calendarDays / 365)) : 0;
+  // com isenção, paga só a fração do saldo acima dela (medida no saldo final, o maior do período)
+  const charged = gross > 0 ? Math.max(0, 1 - (inv.custodyExempt ?? 0) / gross) : 0;
+  const custody = (inv.custody ?? 0) > 0 ? gross * charged * (1 - Math.pow(1 - inv.custody!, p.calendarDays / 365)) : 0;
   const iof = exempt ? 0 : Math.max(0, grossYield) * iofRate(p.calendarDays);
   const base = grossYield - iof - custody;
   const rate = exempt ? 0 : irRate(p.calendarDays);

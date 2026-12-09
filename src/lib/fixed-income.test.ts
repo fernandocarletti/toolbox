@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakEven, iofRate, irRate, period, savingsMonthly, simulate, validate, type Scenario } from "./fixed-income";
+import { breakEven, iofRate, irRate, period, savingsMonthly, simulate, validate, type Scenario, SELIC_CUSTODY_EXEMPT } from "./fixed-income";
 
 const base: Scenario = {
   amount: 10000,
@@ -72,6 +72,18 @@ describe("simulação", () => {
     expect(simulate({ kind: "cdb", rate: 1.1 }, base).cdiEquivalent).toBeCloseTo(1.1, 6);
   });
 
+  it("Tesouro Selic: custódia só sobre o que passa de R$ 10 mil", () => {
+    const sel = (amount: number, custodyExempt?: number) => simulate({ kind: "selic", rate: 1, custody: 0.002, custodyExempt }, { ...base, amount });
+    expect(SELIC_CUSTODY_EXEMPT).toBe(10000);
+    // saldo final abaixo da isenção: nada
+    expect(sel(5000, SELIC_CUSTODY_EXEMPT).custody).toBe(0);
+    expect(sel(5000, SELIC_CUSTODY_EXEMPT).net).toBe(simulate({ kind: "selic", rate: 1 }, { ...base, amount: 5000 }).net);
+    // acima: a mesma taxa, só sobre o excedente do saldo final
+    const full = sel(50000);
+    const part = sel(50000, SELIC_CUSTODY_EXEMPT);
+    expect(part.custody).toBeCloseTo(full.custody * (1 - 10000 / full.gross), 8);
+    expect(part.net).toBeGreaterThan(full.net);
+  });
   it("custódia sai antes do IR e reduz o líquido", () => {
     const a = simulate({ kind: "selic", rate: 1 }, base);
     const b = simulate({ kind: "selic", rate: 1, custody: 0.002 }, base);

@@ -152,7 +152,7 @@ const units = ["d", "m", "y"];
 
 <script>
   import rates from "../../data/rates.json";
-  import { breakEven, dependsOn, KINDS, period, simulate, TAX_EXEMPT, validate, type BreakEvenVar, type Investment, type Kind, type Scenario } from "../lib/fixed-income";
+  import { breakEven, dependsOn, KINDS, period, SELIC_CUSTODY_EXEMPT, simulate, TAX_EXEMPT, validate, type BreakEvenVar, type Investment, type Kind, type Scenario } from "../lib/fixed-income";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
   import { icons } from "../scripts/icons";
@@ -207,6 +207,8 @@ const units = ["d", "m", "y"];
   // ---------------------------------------------------------------- linhas (aplicações)
   const hasRate = (k: Kind) => k !== "savings";
   const hasCustody = (k: Kind) => k === "selic" || k === "pre" || k === "ipca";
+  /** O Tesouro Selic só paga custódia sobre o que passa de R$ 10 mil. */
+  const inv = (r: Row): Investment => ({ kind: r.kind, rate: r.rate / 100, custody: r.custody / 100, custodyExempt: r.kind === "selic" ? SELIC_CUSTODY_EXEMPT : 0 });
   function rowEl(r: Row) {
     const div = document.createElement("div");
     div.className = "row";
@@ -358,7 +360,7 @@ const units = ["d", "m", "y"];
 
     const results = rows.map((r) => ({
       row: r,
-      res: simulate({ kind: r.kind, rate: r.rate / 100, custody: r.custody / 100 } as Investment, s),
+      res: simulate(inv(r), s),
     }));
     const ranked = [...results].sort((a, b) => b.res.net - a.res.net);
     const best = ranked[0];
@@ -407,7 +409,7 @@ const units = ["d", "m", "y"];
   // IPCA (ou CDI) médio a escolha muda.
   type Ranked = { row: Row; res: { net: number } }[];
   function renderBreakEven(rows: Row[], s: Scenario, ranked: Ranked) {
-    const inv = (r: Row): Investment => ({ kind: r.kind, rate: r.rate / 100, custody: r.custody / 100 });
+
     const bestWhere = (f: (k: Kind) => boolean) => ranked.find((x) => f(x.row.kind))?.row;
     const lines: string[] = [];
     const add = (a: Row, b: Row | undefined, v: BreakEvenVar) => {
