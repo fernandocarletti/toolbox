@@ -180,12 +180,22 @@ describe("férias", () => {
     expect(v.irrf).toBe(m.irrf);
     expect(v.net).toBe(Math.round((8_000 - m.inss - m.irrf) * 100) / 100);
   });
-  it("vendendo 10 dias: o abono e o seu 1/3 são isentos", () => {
+  it("vendendo 10 dias: o abono é isento; o seu 1/3 só entra no IRRF (COSIT 209/2021)", () => {
     const v = vacation({ salary: 6_000, sold: 10 });
     expect(v.days).toBe(20);
     expect(v.soldPay).toBe(2_000);
     expect(v.soldThird).toBe(666.67);
     expect(v.inss).toBe(monthly(5_333.33).inss); // só sobre 20 dias + 1/3
+    // IRRF: base = 20 dias + 1/3 + o 1/3 do abono (5.333,33 + 666,67 = 6.000), com o INSS de 5.333,33
+    const withThird = monthly(5_333.33, { irrfOnly: 666.67 });
+    expect(withThird.inss).toBe(monthly(5_333.33).inss);
+    expect(withThird.irrfBase).toBe(Math.round((6_000 - Math.max(withThird.inss, 607.2)) * 100) / 100);
+    expect(v.irrf).toBe(withThird.irrf);
+    expect(v.irrf).toBeGreaterThan(monthly(5_333.33).irrf);
+    expect(v.gross).toBe(8_000);
+    expect(v.net).toBe(Math.round((8_000 - v.inss - v.irrf) * 100) / 100);
+    // base ainda na faixa sem imposto: vender dias não cria IRRF
+    expect(vacation({ salary: 3_000, sold: 10 }).irrf).toBe(0);
     expect(vacation({ salary: 6_000, sold: 15 }).sold).toBe(10); // no máximo 1/3
     expect(vacation({ salary: 6_000, absences: 10, sold: 10 }).sold).toBe(8); // 24 dias de direito
   });

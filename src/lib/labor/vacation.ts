@@ -1,7 +1,11 @@
 // Férias com o contrato em curso (CLT arts. 129–145): dias pelo número de faltas, venda de até 1/3
 // (abono pecuniário), 1/3 constitucional, adiantamento da 1ª parcela do 13º. Sem DOM, sem texto.
-// Impostos: INSS e IRRF sobre férias + 1/3, calculados à parte do salário do mês; o abono e o
-// seu 1/3 são isentos de INSS e de IRRF. Tabelas de src/lib/payroll.ts.
+// Impostos: INSS e IRRF sobre férias + 1/3, calculados à parte do salário do mês. O abono é isento
+// de INSS (Lei 8.212 art. 28 §9º "e" 6) e de IRRF (Ato Declaratório PGFN 6/2006, IN RFB 1.500/2014
+// art. 62); o 1/3 sobre o abono, pago com o contrato em curso, entra na base do IRRF: é a posição
+// da Receita (Solução de Consulta COSIT 209/2021, lida em dez/2026 numa reprodução, não no site da
+// Receita), contestada por tributaristas mas seguida pelas folhas. Sem INSS sobre ele (prática
+// usual; a lei não o cita). Tabelas de src/lib/payroll.ts.
 import { CURRENT, monthly, type Tables } from "../payroll";
 
 export interface VacationInput {
@@ -24,7 +28,7 @@ export interface Vacation {
   sold: number;
   pay: number;
   third: number;
-  /** Abono pecuniário (dias vendidos) e o seu 1/3: sem INSS nem IRRF. */
+  /** Abono pecuniário (dias vendidos), sem INSS nem IRRF, e o seu 1/3, sem INSS mas com IRRF. */
   soldPay: number;
   soldThird: number;
   advance13: number;
@@ -57,7 +61,7 @@ export function vacation(i: VacationInput, t: Tables = CURRENT): Vacation {
   const soldPay = r2(daily * sold);
   const soldThird = r2(soldPay / 3);
   const advance13 = i.advance13 ? r2(i.salary / 2) : 0;
-  const m = monthly(r2(pay + third), { dependents: i.dependents ?? 0 }, t);
+  const m = monthly(r2(pay + third), { dependents: i.dependents ?? 0, irrfOnly: soldThird }, t);
   const gross = r2(pay + third + soldPay + soldThird + advance13);
   return {
     entitled,
