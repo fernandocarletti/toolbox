@@ -1,6 +1,6 @@
 // 13º salário (Lei 4.090/1962 e Lei 4.749/1965): 1/12 do salário por mês com 15 dias ou mais
 // trabalhados no ano; 1ª parcela (metade, sem descontos) até 30/11, 2ª até 20/12 com o INSS e o
-// IRRF do 13º inteiro (tributação exclusiva, só deduções legais). Sem DOM, sem texto.
+// IRRF do 13º inteiro (tributação exclusiva; deduções legais ou o desconto simplificado, o que for melhor). Sem DOM, sem texto.
 import { CURRENT, monthly, type Tables } from "../payroll";
 
 export interface ThirteenthInput {
