@@ -6,11 +6,14 @@ import { classOf, matches, STATUSES } from "./http-status";
 const official = STATUSES.filter((s) => !s.unofficial).map((s) => s.code);
 
 describe("lista", () => {
-  it("todos os códigos do registro da IANA (dez/2026, sem o 104 temporário que expirou)", () => {
+  it("todos os códigos do registro da IANA (09/12/2026; o 104 é temporário, até 13/11/2027)", () => {
     expect(official).toEqual([
-      100, 101, 102, 103, 200, 201, 202, 203, 204, 205, 206, 207, 208, 226, 300, 301, 302, 303, 304, 305, 306, 307, 308, 400, 401, 402, 403, 404, 405, 406, 407,
+      100, 101, 102, 103, 104, 200, 201, 202, 203, 204, 205, 206, 207, 208, 226, 300, 301, 302, 303, 304, 305, 306, 307, 308, 400, 401, 402, 403, 404, 405, 406, 407,
       408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 421, 422, 423, 424, 425, 426, 428, 429, 431, 451, 500, 501, 502, 503, 504, 505, 506, 507, 508, 510, 511,
     ]);
+  });
+  it("o 104 vem marcado como temporário", () => {
+    expect(STATUSES.filter((s) => s.temporary).map((s) => s.code)).toEqual([104]);
   });
   it("em ordem, sem repetir", () => {
     const codes = STATUSES.map((s) => s.code);

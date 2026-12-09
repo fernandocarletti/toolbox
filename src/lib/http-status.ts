@@ -1,5 +1,6 @@
 // Códigos de status HTTP: o registro da IANA (https://www.iana.org/assignments/http-status-codes,
-// conferido em dez/2026; o 104 era temporário e expirou em 13/11/2026) e alguns não oficiais muito
+// conferido em 09/12/2026; o 104 é um registro temporário, prorrogado em 08/12/2026 até 13/11/2027:
+// rever quando vencer) e alguns não oficiais muito
 // vistos (nginx, Cloudflare), marcados. Nomes em inglês (são os nomes oficiais); as descrições
 // ficam no dicionário (`hs.<código>`). Sem DOM.
 
@@ -14,6 +15,8 @@ export interface Status {
   cacheable?: boolean;
   /** Obsoleto ou reservado ("(Unused)"): não usar. */
   deprecated?: boolean;
+  /** Registro temporário na IANA (de um draft, com data para expirar). */
+  temporary?: boolean;
   /** Não está no registro da IANA (nginx, Cloudflare). */
   unofficial?: "nginx" | "cloudflare";
 }
@@ -26,6 +29,7 @@ export const STATUSES: Status[] = [
   { code: 101, name: "Switching Protocols", ...rfc9110("15.2.2") },
   { code: 102, name: "Processing", ...rfc(2518), deprecated: true },
   { code: 103, name: "Early Hints", ...rfc(8297) },
+  { code: 104, name: "Upload Resumption Supported", ref: "draft-ietf-httpbis-resumable-upload", url: "https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/", temporary: true },
   { code: 200, name: "OK", ...rfc9110("15.3.1"), cacheable: true },
   { code: 201, name: "Created", ...rfc9110("15.3.2") },
   { code: 202, name: "Accepted", ...rfc9110("15.3.3") },

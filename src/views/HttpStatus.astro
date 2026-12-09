@@ -43,6 +43,7 @@ const T = (key: string, params?: Record<string, string>) => ({
               <p class="meta">
                 {s.cacheable && <span class="badge" {...T("hs.badge.cacheable")}>{t("hs.badge.cacheable")}</span>}
                 {s.deprecated && <span class="badge warn" {...T("hs.badge.deprecated")}>{t("hs.badge.deprecated")}</span>}
+                {s.temporary && <span class="badge" {...T("hs.badge.temporary")}>{t("hs.badge.temporary")}</span>}
                 {s.unofficial && <span class="badge" {...T(`hs.badge.${s.unofficial}`)}>{t(`hs.badge.${s.unofficial}`)}</span>}
                 {s.url ? <a class="ref" href={s.url} rel="noopener" target="_blank">{s.ref}</a> : null}
               </p>
