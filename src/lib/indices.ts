@@ -102,7 +102,7 @@ export const indices: readonly IndexInfo[] = [
     publisher: "FGV",
     currency: "BRL",
     convention: "inclusive",
-    source: { kind: "sgs", code: 189 },
+    source: { kind: "sgs", code: 28655 },
     url: FGV,
   },
   {
