@@ -1,15 +1,15 @@
 {
   "source": "BCB SGS: 4389 (CDI), 1178 (Selic over), 432 (Selic target), 7811 (TR), 1 (USD PTAX), 21619 (EUR PTAX), 25471 (PF vehicle loans, % a.m.), 25464 (PF non-payroll personal loans, % a.m.), 25499 (PF real-estate financing, total, % a.m.), 4391 (CDI per month, 10-year average), 196 (poupança per month, 10-year average); IPCA and INCC-M from data/indices",
   "cdi": {
-    "date": "2026-12-03",
+    "date": "2026-12-09",
     "rate": 13.65
   },
   "selicOver": {
-    "date": "2026-12-04",
+    "date": "2026-12-10",
     "rate": 13.65
   },
   "selicTarget": {
-    "date": "2026-12-06",
+    "date": "2026-12-11",
     "rate": 13.75
   },
   "tr": {
@@ -69,12 +69,12 @@
     "rate": 4.63
   },
   "usd": {
-    "date": "2026-12-04",
-    "rate": 5.6934
+    "date": "2026-12-10",
+    "rate": 5.7344
   },
   "eur": {
-    "date": "2026-12-04",
-    "rate": 6.1728
+    "date": "2026-12-10",
+    "rate": 6.1834
   },
   "loans": {
     "vehicle": {
