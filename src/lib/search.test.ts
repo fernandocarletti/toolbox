@@ -40,4 +40,16 @@ describe("search", () => {
     expect(search(items, "  ", "pt")).toEqual([]);
     expect(search(items, "i", "pt", 2)).toHaveLength(2);
   });
+
+  it("um destino aparece uma vez só: a ferramenta e o atalho que abre a mesma página", () => {
+    const dup = [
+      item("/amortize/", "Pay down or invest", "Amortizar ou investir"),
+      item("/amortize/", "Pay down the mortgage or invest", "Amortizar o financiamento ou investir", { tool: false }),
+      item("/amortize/over-time/", "Pay down or invest, year by year", "Amortizar ou investir, ano a ano", { tool: false }),
+    ];
+    // empate no rótulo: fica a ferramenta; a outra aba é outro destino
+    expect(search(dup, "amort", "pt").map((x) => [x.href, x.tool])).toEqual([["/amortize/", true], ["/amortize/over-time/", false]]);
+    // só o atalho tem a palavra no rótulo: fica o atalho
+    expect(search(dup, "financiamento", "pt").map((x) => x.label.pt)).toEqual(["Amortizar o financiamento ou investir"]);
+  });
 });

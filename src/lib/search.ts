@@ -27,6 +27,8 @@ export const norm = (s: string) =>
  * Itens que contêm todas as palavras (no rótulo, na dica ou nas palavras-chave, em
  * qualquer idioma). Ordem: rótulo começando pela primeira palavra, depois rótulo que a
  * contém, depois o resto; ferramentas antes de atalhos no empate; senão, a ordem original.
+ * Um destino aparece uma vez só: quando a ferramenta e um atalho dela abrem a mesma página
+ * (o atalho principal de uma ferramenta, o conversor padrão), fica o mais bem colocado.
  */
 export function search(items: SearchItem[], query: string, lang: Lang, limit = 8): SearchItem[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
@@ -41,6 +43,7 @@ export function search(items: SearchItem[], query: string, lang: Lang, limit = 8
     })
     .filter((x): x is { it: SearchItem; score: number; i: number } => x !== null)
     .sort((a, b) => a.score - b.score || a.i - b.i)
+    .filter((x, k, all) => all.findIndex((y) => y.it.href === x.it.href) === k)
     .slice(0, limit)
     .map((x) => x.it);
 }
