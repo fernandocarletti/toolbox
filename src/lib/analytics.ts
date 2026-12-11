@@ -35,6 +35,7 @@ export const TOOLS = [
   "fixed-income",
   "compound-interest",
   "rent-or-buy",
+  "amortize-or-invest",
   "salary",
   "clt-vs-pj",
   "pj-tax-regime",

@@ -11,6 +11,7 @@ import "./i18n/inflation";
 import "./i18n/mortgage";
 import "./i18n/fixed-income";
 import "./i18n/rent-or-buy";
+import "./i18n/amortize-or-invest";
 import "./i18n/salary";
 import "./i18n/clt-pj";
 import "./i18n/pj-regime";
@@ -148,6 +149,25 @@ export const tools: Tool[] = [
         labelKey: "rb.shortcut",
         href: "/rent-or-buy/",
         keywords: `${allLangs("tool.rent-or-buy.name")} ${allLangs("rb.shortcut")} aluguel alugar comprar imóvel casa apartamento rent buy home renta comprar vivienda financiamento hipoteca`,
+        featured: true,
+      },
+    ],
+  },
+  {
+    slug: "amortize-or-invest",
+    category: "fin",
+    icon: "arrows-split",
+    shortcuts: [
+      {
+        labelKey: "ai.shortcut",
+        href: "/amortize-or-invest/",
+        keywords: `${allLangs("tool.amortize-or-invest.name")} ${allLangs("ai.shortcut")} amortizar amortização antecipar parcelas quitar financiamento investir tesouro direto selic saldo devedor pay down prepay mortgage invest amortizar crédito hipotecario invertir`,
+        featured: true,
+      },
+      {
+        labelKey: "ai.time.shortcut",
+        href: "/amortize-or-invest/over-time/",
+        keywords: `${allLangs("tool.amortize-or-invest.name")} ${allLangs("ai.time.shortcut")} amortizar ou investir simulação simulador patrimônio prazo quitar antes reduzir prazo parcela pay down invest simulation simulador amortizar invertir`,
         featured: true,
       },
     ],
@@ -390,10 +410,11 @@ export const toolBySlug = (slug: string) => tools.find((x) => x.slug === slug)!;
 /** Ferramentas relacionadas (fim de cada página de ferramenta): links que ligam quem usa uma à outra. */
 export const RELATED: Record<string, string[]> = {
   inflation: ["mortgage", "fixed-income", "compound-interest", "rent-or-buy"],
-  mortgage: ["rent-or-buy", "loan", "consortium", "fixed-income", "inflation"],
-  "fixed-income": ["compound-interest", "inflation", "mortgage", "rent-or-buy"],
-  "compound-interest": ["fixed-income", "inflation", "rent-or-buy"],
-  "rent-or-buy": ["mortgage", "fixed-income", "inflation"],
+  mortgage: ["amortize-or-invest", "rent-or-buy", "loan", "consortium", "fixed-income"],
+  "fixed-income": ["compound-interest", "amortize-or-invest", "inflation", "mortgage"],
+  "compound-interest": ["fixed-income", "inflation", "rent-or-buy", "amortize-or-invest"],
+  "rent-or-buy": ["mortgage", "amortize-or-invest", "fixed-income", "inflation"],
+  "amortize-or-invest": ["mortgage", "fixed-income", "compound-interest", "rent-or-buy"],
   loan: ["mortgage", "consortium", "fixed-income", "inflation"],
   consortium: ["mortgage", "loan", "compound-interest", "inflation"],
   salary: ["labor", "clt-vs-pj", "pj-tax-regime", "fixed-income"],

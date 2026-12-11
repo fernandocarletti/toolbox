@@ -1,0 +1,666 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Tabs from "../components/Tabs.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/amortize-or-invest";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
+---
+
+<Base titleKey="ai.time.title" descriptionKey="ai.time.description" category="fin" wide sharePt>
+  <ToolHeader icon="arrows-split" titleKey="ai.time.title" summaryKey="ai.summary">
+    <Tabs
+      id="mode-tabs"
+      labelKey="tool.amortize-or-invest.name"
+      current="time"
+      items={[
+        { value: "now", labelKey: "ai.tab.now", href: "/amortize-or-invest/", icon: "calendar-month" },
+        { value: "time", labelKey: "ai.tab.time", href: "/amortize-or-invest/over-time/", icon: "chart-line" },
+      ]}
+    />
+  </ToolHeader>
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <fieldset>
+        <legend {...T("ai.sec.loan")}>{t("ai.sec.loan")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="bal" {...T("ai.balance")}>{t("ai.balance")}</label>
+            <input id="bal" inputmode="decimal" autocomplete="off" class="num money" />
+          </div>
+          <div class="field">
+            <label for="r" {...T("ai.rate")}>{t("ai.rate")}</label>
+            <input id="r" inputmode="decimal" autocomplete="off" class="num pct" />
+            <span id="r-hint" class="hint"></span>
+          </div>
+          <div class="field span2">
+            <label for="n" {...T("ai.months")}>{t("ai.months")}</label>
+            <div class="combo">
+              <input id="n" inputmode="numeric" autocomplete="off" class="num" />
+              <select id="s" aria-label={t("ai.system")} data-t-attr="aria-label:ai.system">
+                <option value="sac">SAC</option>
+                <option value="price">PRICE</option>
+              </select>
+            </div>
+            <span id="n-hint" class="hint"></span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("ai.sec.money")}>{t("ai.sec.money")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="lump" {...T("ai.lump")}>{t("ai.lump")}</label>
+            <input id="lump" inputmode="decimal" autocomplete="off" class="num money" />
+            <span id="lump-hint" class="hint"></span>
+          </div>
+          <div class="field">
+            <label for="mon" {...T("ai.monthly")}>{t("ai.monthly")}</label>
+            <input id="mon" inputmode="decimal" autocomplete="off" class="num money" />
+            <span class="hint" {...T("ai.monthly.hint")}>{t("ai.monthly.hint")}</span>
+          </div>
+          <div class="field span2">
+            <label for="md" {...T("ai.mode")}>{t("ai.mode")}</label>
+            <select id="md">
+              <option value="term" {...T("ai.mode.term")}>{t("ai.mode.term")}</option>
+              <option value="installment" {...T("ai.mode.installment")}>{t("ai.mode.installment")}</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend {...T("ai.sec.invest")}>{t("ai.sec.invest")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="k" {...T("ai.kind")}>{t("ai.kind")}</label>
+            <select id="k">
+              {KINDS.map((k) => <option value={k} {...T(`ai.kind.${k}`)}>{t(`ai.kind.${k}`)}</option>)}
+            </select>
+          </div>
+          <div class="field">
+            <label for="iv" id="iv-label" {...T("ai.iv.selic")}>{t("ai.iv.selic")}</label>
+            <input id="iv" inputmode="decimal" autocomplete="off" class="num pct" />
+          </div>
+          <span id="iv-hint" class="hint span2"></span>
+        </div>
+      </fieldset>
+
+      <details class="section" id="sec-charges">
+        <summary><span class="sec-title" {...T("ai.sec.charges")}>{t("ai.sec.charges")}</span><span class="sec-sum" id="charges-sum"></span></summary>
+        <div class="section-body grid2">
+          <div class="field">
+            <label for="tr" {...T("ai.tr")}>{t("ai.tr")}</label>
+            <input id="tr" inputmode="decimal" autocomplete="off" class="num pct" />
+            <span class="hint" {...T("ai.tr.hint")}>{t("ai.tr.hint")}</span>
+          </div>
+          <div class="field">
+            <label for="mip" {...T("ai.mip")}>{t("ai.mip")}</label>
+            <input id="mip" inputmode="decimal" autocomplete="off" class="num pct" />
+          </div>
+          <div class="field span2">
+            <label for="fx" {...T("ai.fixed")}>{t("ai.fixed")}</label>
+            <input id="fx" inputmode="decimal" autocomplete="off" class="num money" />
+            <span class="hint" {...T("ai.fixed.hint")}>{t("ai.fixed.hint")}</span>
+          </div>
+        </div>
+      </details>
+
+      <details class="section" id="sec-assume">
+        <summary><span class="sec-title" {...T("ai.sec.assume")}>{t("ai.sec.assume")}</span><span class="sec-sum" id="assume-sum"></span></summary>
+        <div class="section-body">
+          <div class="grid2">
+            <div class="field span2">
+              <label for="cdi" {...T("ai.cdi")}>{t("ai.cdi")}</label>
+              <input id="cdi" inputmode="decimal" autocomplete="off" class="num pct" />
+              <span id="cdi-hint" class="hint"></span>
+            </div>
+            <div class="field">
+              <label for="ipca" {...T("ai.ipca")}>{t("ai.ipca")}</label>
+              <input id="ipca" inputmode="decimal" autocomplete="off" class="num pct" />
+            </div>
+            <div class="field">
+              <label for="cus" {...T("ai.custody")}>{t("ai.custody")}</label>
+              <input id="cus" inputmode="decimal" autocomplete="off" class="num pct" />
+            </div>
+            <span class="hint span2" {...T("ai.custody.hint")}>{t("ai.custody.hint")}</span>
+          </div>
+          <button type="button" id="reset" class="btn btn-sm btn-ghost add"><Icon name="refresh" /> <span {...T("ai.reset")}>{t("ai.reset")}</span></button>
+        </div>
+      </details>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" id="verdict-label">—</p>
+            <p id="verdict" class="hero-value">—</p>
+            <p id="lead" class="lead-line"></p>
+            <p id="flip" class="flip-line"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <dl class="stats" id="stats"></dl>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+      <p class="note note-info" {...T("ai.reserve")}>{t("ai.reserve")}</p>
+
+      <div class="card chart-card">
+        <h2 {...T("ai.chart")}>{t("ai.chart")}</h2>
+        <p class="muted small lede" {...T("ai.chart.lede")}>{t("ai.chart.lede")}</p>
+        <div class="legend">
+          <span class="key buy" {...T("ai.leg.amortize")}>{t("ai.leg.amortize")}</span>
+          <span class="key rent" {...T("ai.leg.invest")}>{t("ai.leg.invest")}</span>
+        </div>
+        <div class="chart-box" id="chart-box">
+          <svg id="chart" viewBox="0 0 600 260" role="img" aria-labelledby="chart-desc"><desc id="chart-desc"></desc></svg>
+          <div id="tip" class="tip" hidden></div>
+        </div>
+      </div>
+
+      <details class="card about">
+        <summary><Icon name="info-circle" size={18} /> <h2 {...T("ai.about.title")}>{t("ai.about.title")}</h2></summary>
+        <ul data-list="ai.about.items">
+          {tList("ai.about.items", getLocale()).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
+    </section>
+  </div>
+
+  <section class="years-sec">
+    <h2 {...T("ai.byYear")}>{t("ai.byYear")}</h2>
+    <div class="card"><div class="scroll"><table id="years"></table></div></div>
+    <p class="muted small" {...T("ai.table.note")}>{t("ai.table.note")}</p>
+  </section>
+
+  <ResultBar goKey="ai.bar.go" />
+
+  <Fragment slot="footer">
+    <p {...T("ai.footer")}>{t("ai.footer")}</p>
+  </Fragment>
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { compare, validate, type Outcome, type Plan } from "../lib/amortize-or-invest";
+  import { SELIC_CUSTODY_EXEMPT } from "../lib/fixed-income";
+  import { addMonths, monthlyRate } from "../lib/mortgage/mortgage";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { onLocaleChange, t } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/amortize-or-invest";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  const round2 = (x: number) => Math.round(x * 100) / 100;
+
+  // Padrões: TR dos últimos 12 meses (anualizada); CDI/Selic e IPCA médios dos últimos 10
+  // anos (o prazo é de décadas: a taxa de hoje não é uma boa média). Mudam todo mês, por
+  // isso o link sempre leva tr, cdi e ipca.
+  const TR_YEAR = round2((rates.tr.months.reduce((f, [, x]) => f * (1 + Number(x) / 100), 1) ** (12 / rates.tr.months.length) - 1) * 100);
+  type Kind = "selic" | "pre" | "ipca" | "cdb" | "lci";
+  const KINDS: Kind[] = ["selic", "pre", "ipca", "cdb", "lci"];
+  /** Taxa e custódia padrão de cada investimento. */
+  const KIND_DEF: Record<Kind, { iv: number; cus: number }> = {
+    selic: { iv: 100, cus: 0.2 },
+    pre: { iv: 13.5, cus: 0.2 },
+    ipca: { iv: 7.5, cus: 0.2 },
+    cdb: { iv: 100, cus: 0 },
+    lci: { iv: 90, cus: 0 },
+  };
+  const DEF: Record<string, number> = { bal: 300000, r: 11.5, n: 300, lump: 50000, mon: 0, tr: TR_YEAR, mip: 0.02, fx: 50, cdi: rates.cdiAvg10.rate, ipca: rates.ipcaAvg10.rate };
+  const MONEY = ["bal", "lump", "mon", "fx"];
+  const PCT = ["r", "iv", "tr", "mip", "cdi", "ipca", "cus"];
+  const INTS = ["n"];
+  const ALL = [...MONEY, ...PCT, ...INTS];
+  const ALWAYS = ["tr", "cdi", "ipca"];
+  const SHARED = new Set(["r", "k", "iv", "tr", "mip", "cus"]);
+  const kind = () => sel("k").value as Kind;
+  const def = (id: string) => (id === "iv" || id === "cus" ? KIND_DEF[kind()][id] : DEF[id]);
+
+  let sep = decimalSep();
+  const num = (s: string) => parseAmount(s, sep);
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : num(x);
+  };
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      brlShort: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 1 }),
+      pct: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      rate: nf({ minimumFractionDigits: 0, maximumFractionDigits: 4 }),
+      int: nf({ maximumFractionDigits: 0 }),
+      one: nf({ maximumFractionDigits: 1 }),
+    };
+  }
+  const brl = (v: number) => fmt.brl.format(v);
+  const pct = (v: number) => `${fmt.pct.format(v)}%`;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  // campo vazio conta como zero nos valores opcionais
+  const OPTIONAL = ["lump", "mon", "fx", "tr", "mip", "cus"];
+  const read = (id: string) => (OPTIONAL.includes(id) && !inp(id).value.trim() ? 0 : (PCT.includes(id) ? pnum : num)(inp(id).value));
+  const write = (id: string, x: number) => (inp(id).value = MONEY.includes(id) ? fmt.money.format(x) : INTS.includes(id) ? String(x) : fmt.rate.format(x));
+
+  // o mês 1 é a próxima parcela: este mês
+  const now = new Date();
+  const start = addMonths(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`, -1);
+  const monthOf = (m: number) => formatMonth(addMonths(start, m).slice(0, 7));
+
+  // ---------------------------------------------------------------- URL
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    sel("k").value = KINDS.includes(q.get("k") as Kind) ? q.get("k")! : "selic";
+    for (const id of ALL) {
+      const x = Number(q.get(id));
+      write(id, q.has(id) && q.get(id) !== "" && Number.isFinite(x) ? x : def(id));
+    }
+    sel("s").value = q.get("s") === "price" ? "price" : "sac";
+    sel("md").value = q.get("md") === "installment" ? "installment" : "term";
+    ($("sec-charges") as HTMLDetailsElement).open = false;
+    ($("sec-assume") as HTMLDetailsElement).open = false;
+    syncKind();
+  }
+  function syncUrl() {
+    const p = new URLSearchParams();
+    for (const id of ALL) {
+      const x = read(id);
+      if (Number.isFinite(x) && (ALWAYS.includes(id) || x !== def(id))) p.set(id, String(x));
+    }
+    if (sel("s").value !== "sac") p.set("s", "price");
+    if (sel("md").value !== "term") p.set("md", "installment");
+    if (kind() !== "selic") p.set("k", kind());
+    const qs = p.toString();
+    history.replaceState(history.state, "", qs ? `?${qs}` : location.pathname);
+    // a outra aba leva o contrato e o investimento (não o CDI e o IPCA: lá são as taxas de hoje)
+    const shared = new URLSearchParams([...p].filter(([key, x]) => SHARED.has(key) && !(key === "tr" && Number(x) === DEF.tr)));
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("#mode-tabs a")) {
+      a.dataset.base ??= a.getAttribute("href")!;
+      a.href = shared.size ? `${a.dataset.base}?${shared}` : a.dataset.base;
+    }
+  }
+  function syncKind() {
+    $("iv-label").textContent = t(`ai.iv.${kind()}`);
+    $("iv-label").dataset.t = `ai.iv.${kind()}`;
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function fail(msg: string, id?: string) {
+    $("error").textContent = msg;
+    $("error").hidden = false;
+    $("hero").classList.add("stale");
+    $("mbar-value").textContent = "—";
+    $("mbar-extra").textContent = "";
+    if (id) {
+      inp(id).classList.add("invalid");
+      const sec = inp(id).closest("details");
+      if (sec) sec.open = true;
+    }
+  }
+
+  /** Rendimento bruto ao ano (fração) do investimento escolhido. */
+  function grossAnnual(v: Record<string, number>): number {
+    const k = kind();
+    if (k === "pre") return v.iv / 100;
+    if (k === "ipca") return (1 + v.iv / 100) * (1 + v.ipca / 100) - 1;
+    return (v.cdi / 100) * (v.iv / 100);
+  }
+
+  function render() {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    const v: Record<string, number> = {};
+    for (const id of ALL) {
+      v[id] = read(id);
+      if (Number.isNaN(v[id]) || v[id] < 0) return fail(t("ai.err.number"), id);
+    }
+    const k = kind();
+    const plan: Plan = {
+      balance: v.bal,
+      months: v.n,
+      rate: monthlyRate(v.r / 100, "effective"),
+      system: sel("s").value as "sac" | "price",
+      index: monthlyRate(v.tr / 100, "effective"),
+      mipRate: v.mip / 100,
+      fixed: v.fx,
+      lump: v.lump,
+      monthly: v.mon,
+      mode: sel("md").value as "term" | "installment",
+      invest: { annual: grossAnnual(v), taxed: k !== "lci", custody: v.cus / 100, custodyExempt: k === "selic" ? SELIC_CUSTODY_EXEMPT : 0 },
+    };
+    hints(plan, v);
+    const code = validate(plan);
+    if (code) return fail(t(`ai.err.${code}`), { balance: "bal", months: "n", rate: "r", money: "lump", return: "iv" }[code]);
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+    const o = compare(plan);
+    const end = monthOf(o.months);
+    const amortizeWins = o.diff >= 0;
+    $("verdict-label").textContent = t(amortizeWins ? "ai.verdict.amortize" : "ai.verdict.invest", { date: end });
+    $("verdict").textContent = brl(Math.abs(o.diff));
+    $("lead").textContent = tieLine(o, v, amortizeWins);
+    $("flip").textContent = t("ai.cost", { cost: pct(o.loanCost * 100) });
+
+    const dur = (m: number) =>
+      m === 1 ? t("ai.dur.m1") : m < 12 ? t("ai.dur.m", { m: String(m) }) : t("ai.dur.y", { y: fmt.one.format(m / 12) });
+    const stat = (key: string, value: string, sub = "") =>
+      `<div><dt>${esc(t(key))}</dt><dd class="num">${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
+    const sooner = o.months - o.amortize.debtFree;
+    const stats = [
+      stat("ai.stat.today", brl(Math.abs(o.diff) / Math.pow(1 + v.ipca / 100, o.months / 12)), t("ai.today.sub", { ipca: pct(v.ipca) })),
+      stat("ai.stat.amortize", brl(o.amortize.final)),
+      stat("ai.stat.invest", brl(o.invest.final)),
+      stat("ai.stat.freeA", monthOf(o.amortize.debtFree), sooner > 0 ? t("ai.sooner", { time: dur(sooner) }) : ""),
+      stat("ai.stat.freeB", monthOf(o.invest.debtFree), o.months - o.invest.debtFree > 0 ? t("ai.sooner", { time: dur(o.months - o.invest.debtFree) }) : ""),
+      stat("ai.stat.interest", brl(o.invest.interest - o.amortize.interest)),
+    ];
+    if (plan.invest.taxed) stats.push(stat("ai.stat.tax", brl(o.invest.tax)));
+    // só com um valor de uma vez: o valor mensal baixa a parcela aos poucos, não de uma vez
+    if (plan.mode === "installment" && o.installment - o.installmentAfter >= 1) stats.push(stat("ai.stat.installment", brl(o.installmentAfter), t("ai.was", { value: brl(o.installment) })));
+    stats.push(stat(plan.mode === "term" ? "ai.stat.other.installment" : "ai.stat.other.term", brl(o.otherModeFinal)));
+    $("stats").innerHTML = stats.join("");
+    $("mbar-label").textContent = $("verdict-label").textContent;
+    $("mbar-value").textContent = brl(Math.abs(o.diff));
+    $("mbar-extra").textContent = t("ai.leg.amortize") + ": " + monthOf(o.amortize.debtFree);
+
+    renderChart(o);
+    renderYears(o);
+    syncUrl();
+  }
+
+  /** A taxa de empate, dita na unidade do campo: CDI/Selic médio, taxa do título ou IPCA + x. */
+  function tieLine(o: Outcome, v: Record<string, number>, amortizeWins: boolean): string {
+    if (o.tie === null) return t("ai.tie.none");
+    const k = kind();
+    const side = amortizeWins ? "above" : "below";
+    if (k === "pre") return t(`ai.tie.pre.${side}`, { x: pct(o.tie * 100), now: pct(v.iv) });
+    if (k === "ipca") return t(`ai.tie.ipca.${side}`, { x: pct(((1 + o.tie) / (1 + v.ipca / 100) - 1) * 100), now: pct(v.iv) });
+    return t(`ai.tie.cdi.${side}`, { x: v.iv > 0 ? pct((o.tie / (v.iv / 100)) * 100) : "—", now: pct(v.cdi) });
+  }
+
+  function hints(p: Plan, v: Record<string, number>) {
+    $("r-hint").textContent = Number.isFinite(p.rate) ? t("ai.rate.hint", { month: `${nf({ maximumFractionDigits: 4 }).format(p.rate * 100)}%` }) : "";
+    $("n-hint").textContent = p.months > 0 ? t("ai.months.hint", { years: fmt.one.format(p.months / 12) }) : "";
+    $("lump-hint").textContent = p.balance > 0 && p.lump > 0 ? t("ai.lump.hint", { pct: `${fmt.one.format((p.lump / p.balance) * 100)}%` }) : "";
+    $("iv-hint").textContent = t(p.invest.taxed ? "ai.iv.hint.taxed" : "ai.iv.hint.exempt", { gross: pct(p.invest.annual * 100) });
+    $("charges-sum").textContent = t("ai.charges.sum", { tr: pct(v.tr), mip: `${fmt.rate.format(v.mip)}%`, fixed: brl(v.fx) });
+    $("assume-sum").textContent = t("ai.assume.sum", { cdi: pct(v.cdi), ipca: pct(v.ipca), custody: pct(v.cus) });
+  }
+
+  /**
+   * Patrimônio (investido − saldo) mês a mês, nos dois caminhos. SVG simples, sem biblioteca,
+   * desenhado na largura real do cartão (um viewBox fixo encolhia o texto para 6 px no celular).
+   */
+  let drawn: { o: Outcome; a: number[]; b: number[]; px: (i: number) => number; py: (y: number) => number; W: number; top: number; bottom: number } | null = null;
+  function renderChart(o: Outcome) {
+    const W = Math.max(280, Math.round($("chart-box").clientWidth) || 600);
+    const narrow = W < 460;
+    const H = narrow ? 230 : 260, L = narrow ? 70 : 74, R = narrow ? 86 : 78, TOP = 14, B = 40;
+    const n = o.months;
+    const a = o.amortize.invested.map((x, i) => x - o.amortize.balance[i]);
+    const b = o.invest.invested.map((x, i) => x - o.invest.balance[i]);
+    const hi = Math.max(...a, ...b, 1);
+    const lo = Math.min(...a, ...b, 0);
+    const px = (i: number) => L + ((W - L - R) * i) / Math.max(1, n - 1);
+    const py = (y: number) => TOP + (H - TOP - B) * (1 - (y - lo) / (hi - lo));
+    const line = (ys: number[]) => ys.map((y, i) => `${i ? "L" : "M"} ${px(i).toFixed(1)} ${py(y).toFixed(1)}`).join(" ");
+    // grade: zero sempre, mais quatro níveis "redondos" entre o mínimo e o máximo
+    const span = hi - lo;
+    const unit = Math.pow(10, Math.floor(Math.log10(span / 4)));
+    const stepY = [1, 2, 2.5, 5, 10].map((m) => m * unit).find((s) => span / s <= 5)!;
+    const ticks: number[] = [];
+    for (let y = Math.ceil(lo / stepY) * stepY; y <= hi + 1e-6; y += stepY) ticks.push(Math.abs(y) < 1e-6 ? 0 : y);
+    const grid = ticks
+      .map((y) => `<line x1="${L}" x2="${W - R}" y1="${py(y)}" y2="${py(y)}" class="${y === 0 ? "zero" : "grid"}"/><text x="${L - 6}" y="${py(y) + 4}" class="ax" text-anchor="end">${esc(fmt.brlShort.format(y))}</text>`)
+      .join("");
+    const years = Math.floor(n / 12);
+    // rótulos de ano com pelo menos 28 px entre eles
+    const room = (W - L - R) / Math.max(1, years);
+    const stepX = [1, 2, 5, 10].find((s) => s * room >= 28) ?? 10;
+    let xt = "";
+    for (let y = stepX; y <= years; y += stepX) xt += `<text x="${px(y * 12 - 1)}" y="${H - B + 16}" class="ax" text-anchor="middle">${y}</text>`;
+    xt += `<text x="${(L + W - R) / 2}" y="${H - 6}" class="ax" text-anchor="middle">${esc(t("ai.chart.x"))}</text>`;
+    let yA = py(a[n - 1]) + 4;
+    let yB = py(b[n - 1]) + 4;
+    if (Math.abs(yA - yB) < 14) {
+      const mid = (yA + yB) / 2;
+      [yA, yB] = a[n - 1] >= b[n - 1] ? [mid - 7, mid + 7] : [mid + 7, mid - 7];
+    }
+    const ends = `<text x="${W - R + 6}" y="${yA}" class="end buy">${esc(fmt.brlShort.format(a[n - 1]))}</text><text x="${W - R + 6}" y="${yB}" class="end rent">${esc(fmt.brlShort.format(b[n - 1]))}</text>`;
+    const svg = $("chart");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("width", String(W));
+    svg.setAttribute("height", String(H));
+    svg.innerHTML =
+      `<desc id="chart-desc">${esc(t("ai.chart.desc", { years: fmt.one.format(n / 12), a: brl(a[n - 1]), b: brl(b[n - 1]) }))}</desc>` +
+      grid + xt + `<path d="${line(b)}" class="line rent"/><path d="${line(a)}" class="line buy"/>` + ends +
+      `<g id="hov" visibility="hidden"><line class="cross" y1="${TOP}" y2="${H - B}"/><circle class="dot rent" r="4.5"/><circle class="dot buy" r="4.5"/></g>`;
+    drawn = { o, a, b, px, py, W, top: TOP, bottom: H - B };
+    hideTip();
+  }
+
+  /** Leitura do mês sob o ponteiro (ou o dedo): linha vertical, um ponto por caminho e os valores. */
+  function showTip(clientX: number) {
+    if (!drawn) return;
+    const { o, a, b, px, py, W } = drawn;
+    const box = $("chart").getBoundingClientRect();
+    const x = ((clientX - box.left) / box.width) * W;
+    const x0 = px(0), x1 = px(o.months - 1);
+    const i = Math.max(0, Math.min(o.months - 1, Math.round(((x - x0) / Math.max(1, x1 - x0)) * (o.months - 1))));
+    const hov = $("hov") as unknown as SVGGElement;
+    const [cross, dotB, dotA] = Array.from(hov.children);
+    cross.setAttribute("x1", String(px(i)));
+    cross.setAttribute("x2", String(px(i)));
+    dotA.setAttribute("cx", String(px(i)));
+    dotA.setAttribute("cy", String(py(a[i])));
+    dotB.setAttribute("cx", String(px(i)));
+    dotB.setAttribute("cy", String(py(b[i])));
+    hov.setAttribute("visibility", "visible");
+    const row = (cls: string, label: string, value: string) => `<div class="tip-row"><span class="tip-key ${cls}">${esc(label)}</span><span class="tip-val">${esc(value)}</span></div>`;
+    const tip = $("tip");
+    tip.innerHTML =
+      `<div class="tip-head">${esc(monthOf(i + 1))}</div>` +
+      row("buy", t("ai.leg.amortize"), brl(a[i])) +
+      row("rent", t("ai.leg.invest"), brl(b[i])) +
+      row("diff", t("ai.col.diff"), brl(a[i] - b[i]));
+    tip.hidden = false;
+    // do lado oposto ao ponteiro, sem sair do cartão
+    const left = px(i) > W / 2 ? px(i) - tip.offsetWidth - 12 : px(i) + 12;
+    tip.style.left = `${Math.max(0, Math.min(W - tip.offsetWidth, left))}px`;
+  }
+  function hideTip() {
+    $("tip").hidden = true;
+    document.getElementById("hov")?.setAttribute("visibility", "hidden");
+  }
+  $("chart").addEventListener("pointermove", (e) => showTip(e.clientX));
+  $("chart").addEventListener("pointerdown", (e) => showTip(e.clientX));
+  $("chart").addEventListener("pointerleave", hideTip);
+  // redesenha quando a largura do cartão muda (girar o celular, redimensionar a janela)
+  new ResizeObserver(() => {
+    if (drawn && Math.abs($("chart-box").clientWidth - drawn.W) >= 1) renderChart(drawn.o);
+  }).observe($("chart-box"));
+
+  function renderYears(o: Outcome) {
+    const head = ["ai.col.year", "ai.col.aBal", "ai.col.aInv", "ai.col.bBal", "ai.col.bInv", "ai.col.diff"];
+    const rows: string[] = [];
+    for (let m = 12; ; m += 12) {
+      const i = Math.min(m, o.months) - 1;
+      const diff = o.amortize.invested[i] - o.amortize.balance[i] - (o.invest.invested[i] - o.invest.balance[i]);
+      rows.push(
+        `<tr><td>${esc(addMonths(start, i + 1).slice(0, 4))}</td><td>${esc(brl(o.amortize.balance[i]))}</td><td>${esc(brl(o.amortize.invested[i]))}</td><td>${esc(brl(o.invest.balance[i]))}</td><td>${esc(brl(o.invest.invested[i]))}</td><td class="${diff >= 0 ? "win" : ""}">${esc(brl(diff))}</td></tr>`,
+      );
+      if (m >= o.months) break;
+    }
+    $("years").innerHTML = `<thead><tr>${head.map((k) => `<th>${esc(t(k))}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>`;
+  }
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", (e) => {
+    if ((e.target as HTMLElement).id === "k") {
+      // outro investimento: a taxa e a custódia voltam ao padrão dele
+      write("iv", KIND_DEF[kind()].iv);
+      write("cus", KIND_DEF[kind()].cus);
+      syncKind();
+    }
+    render();
+  });
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("reset").addEventListener("click", () => {
+    for (const id of ["cdi", "ipca", "cus"]) write(id, def(id));
+    render();
+  });
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!(el instanceof HTMLInputElement) || !el.value.trim() || INTS.includes(el.id)) return;
+    const x = read(el.id);
+    if (!Number.isNaN(x)) write(el.id, x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+
+  function staticTexts() {
+    $("cdi-hint").textContent = t("ai.cdi.hint", { from: formatMonth(rates.cdiAvg10.from), until: formatMonth(rates.cdiAvg10.until), now: pct(rates.cdi.rate) });
+  }
+  onLocaleChange(() => {
+    const vals = Object.fromEntries(ALL.map((id) => [id, inp(id).value.trim() ? read(id) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) write(id, x);
+    staticTexts();
+    syncKind();
+    render();
+  });
+
+  loadFromUrl();
+  staticTexts();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  }
+  .form { display: grid; gap: 22px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+  legend { font-weight: 650; font-size: 1rem; padding: 0; margin-bottom: 12px; color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .span2 { grid-column: 1 / -1; margin: 0; }
+  .g-box { padding: 14px; border-radius: var(--radius); background: var(--sunken); }
+  .g-box[hidden] { display: none; }
+  .combo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .add { justify-self: start; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: -6px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+  .hint.top { margin: 0; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-top > div { flex: 1 1 260px; min-width: 0; }
+  .lead-line { margin: 4px 0 0; font-size: 0.9375rem; color: var(--accent-text); }
+  .flip-line { margin: 2px 0 0; font-size: 0.875rem; color: var(--accent-text); opacity: 0.85; }
+  .flip-line:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  /* cada item ocupa duas linhas da grade (rótulo, valor): os valores de uma fileira ficam alinhados mesmo com rótulos de 1 a 3 linhas */
+  .stats :global(> div) { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); align-self: end; }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+  .note { margin: 0; }
+
+  .chart-card h2, .sunk h2 { margin: 0 0 6px; font-size: 1.0625rem; }
+  .legend { display: flex; gap: 18px; font-size: 0.875rem; color: var(--muted); margin-bottom: 6px; }
+  .key::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .key.buy::before { background: var(--accent); }
+  .key.rent::before { background: var(--muted); }
+  .chart-box { position: relative; }
+  /* max-width: a largura em px do desenho anterior não segura o cartão antes do ResizeObserver redesenhar */
+  #chart { display: block; max-width: 100%; height: auto; touch-action: pan-y; }
+  #chart :global(.cross) { stroke: var(--muted); stroke-width: 1; }
+  #chart :global(.dot) { stroke: var(--surface); stroke-width: 2; }
+  #chart :global(.dot.buy) { fill: var(--accent); }
+  #chart :global(.dot.rent) { fill: var(--muted); }
+  .tip { position: absolute; top: 6px; z-index: 1; pointer-events: none; padding: 8px 10px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); font-size: 0.8125rem; white-space: nowrap; }
+  .tip :global(.tip-head) { font-weight: 650; margin-bottom: 4px; }
+  .tip :global(.tip-row) { display: flex; justify-content: space-between; gap: 14px; }
+  .tip :global(.tip-key) { color: var(--muted); }
+  .tip :global(.tip-key)::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .tip :global(.tip-key.buy)::before { background: var(--accent); }
+  .tip :global(.tip-key.rent)::before { background: var(--muted); }
+  .tip :global(.tip-key.diff)::before { background: none; }
+  .tip :global(.tip-val) { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .tip :global(.tip-row:last-child) { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+  #chart :global(.grid) { stroke: var(--border); stroke-width: 1; }
+  #chart :global(.ax) { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  #chart :global(.line) { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  #chart :global(.line.buy) { stroke: var(--accent); }
+  #chart :global(.line.rent) { stroke: var(--muted); stroke-dasharray: 6 4; }
+  #chart :global(.be) { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.7; }
+  #chart :global(.be-label) { fill: var(--accent-text); font-size: 11px; font-weight: 600; }
+  #chart :global(.end) { font-size: 12px; font-weight: 650; }
+  #chart :global(.end.buy) { fill: var(--text); }
+  #chart :global(.end.rent) { fill: var(--muted); }
+
+  .sunk p { margin: 0 0 12px; }
+  .sunk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 520px) { .sunk-grid { grid-template-columns: 1fr; } }
+  .sunk-grid :global(h3) { margin: 0 0 6px; font-size: 0.9375rem; }
+  .sunk-grid :global(.sl) { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 0.9375rem; }
+  .sunk-grid :global(.sl .num) { font-family: inherit; font-variant-numeric: tabular-nums; }
+  .sunk-grid :global(.sl.total) { font-weight: 650; }
+
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about summary h2 { margin: 0; font-size: inherit; font-weight: inherit; }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+
+  .years-sec { margin-top: 28px; }
+  .years-sec h2 { margin: 0 0 10px; }
+  .years-sec .card { padding: 6px 18px; }
+  .scroll { overflow-x: auto; }
+  #years { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 720px; }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  #years :global(td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  #years :global(th:first-child), #years :global(td:first-child) { text-align: left; }
+  #years :global(td.win) { color: var(--accent-text); font-weight: 600; }
+  #years :global(tr.be-row td) { background: var(--accent-soft); }
+  /* celular: só ano, os dois saldos e a diferença (o investido de cada caminho fica de fora) */
+  @media (max-width: 560px) {
+    .years-sec .card { padding: 4px 10px; }
+    #years { min-width: 0; font-size: 0.8125rem; }
+    #years :global(th:nth-child(3)), #years :global(td:nth-child(3)), #years :global(th:nth-child(5)), #years :global(td:nth-child(5)) { display: none; }
+    #years :global(th), #years :global(td) { padding-inline: 4px; }
+  }
+  .lede { margin: 0 0 8px; }
+  .years-sec > p { margin: 8px 2px 0; }
+  .stats :global(small) { display: block; font-family: var(--sans, inherit); font-size: 0.8125rem; font-weight: 400; color: var(--accent-text); opacity: 0.85; }
+  #chart :global(.zero) { stroke: var(--muted); stroke-width: 1; }
+  .field.span2 { grid-column: 1 / -1; }
+</style>

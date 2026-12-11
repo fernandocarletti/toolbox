@@ -1,0 +1,479 @@
+---
+import Base from "../layouts/Base.astro";
+import ToolHeader from "../components/ToolHeader.astro";
+import Tabs from "../components/Tabs.astro";
+import Icon from "../components/Icon.astro";
+import ResultBar from "../components/ResultBar.astro";
+import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
+import "../i18n/amortize-or-invest";
+import { nf } from "../i18n/format";
+import rates from "../../data/rates.json";
+import { decideMonth, exampleMonth, EXAMPLE_RATE } from "../lib/amortize-or-invest";
+
+const { lang = "en" } = Astro.props as { lang?: Locale };
+setBuildLocale(lang);
+const T = (key: string, params?: Record<string, string>) => ({
+  "data-t": key,
+  ...(params ? { "data-t-params": JSON.stringify(params) } : {}),
+});
+const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
+const HOLD = [6, 12, 24, 60, 120];
+
+// "Quando vale a pena": o exemplo com que a página abre, com as taxas do build, já no HTML
+// (o script reescreve os números no idioma da tela).
+const trYear = Math.round((rates.tr.months.reduce((f, [, x]) => f * (1 + Number(x) / 100), 1) ** (12 / rates.tr.months.length) - 1) * 10000) / 100;
+const ex = decideMonth(exampleMonth(rates.cdi.rate, trYear));
+const pct2 = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (x: number) => `${pct2.format(x)}%`;
+const exDate = new Intl.DateTimeFormat({ en: "en-US", pt: "pt-BR", es: "es-MX" }[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${rates.cdi.date}T00:00:00Z`));
+const exParams = { date: exDate, cdi: pct(rates.cdi.rate), tr: pct(trYear), r: pct(EXAMPLE_RATE), a: pct(ex.loanCost * 100), b: pct(ex.investNet * 100) };
+---
+
+<Base titleKey="ai.title" descriptionKey="ai.description" category="fin" wide sharePt>
+  <ToolHeader icon="arrows-split" titleKey="ai.title" summaryKey="ai.now.summary">
+    <Tabs
+      id="mode-tabs"
+      labelKey="tool.amortize-or-invest.name"
+      current="now"
+      items={[
+        { value: "now", labelKey: "ai.tab.now", href: "/amortize-or-invest/", icon: "calendar-month" },
+        { value: "time", labelKey: "ai.tab.time", href: "/amortize-or-invest/over-time/", icon: "chart-line" },
+      ]}
+    />
+  </ToolHeader>
+
+  <div class="layout">
+    <form id="form" class="card form" novalidate>
+      <div class="grid2">
+        <div class="field">
+          <label for="r" {...T("ai.now.rate")}>{t("ai.now.rate")}</label>
+          <input id="r" inputmode="decimal" autocomplete="off" class="num pct" />
+          <span id="r-hint" class="hint"></span>
+        </div>
+        <div class="field">
+          <label for="amt" {...T("ai.now.amount")}>{t("ai.now.amount")}</label>
+          <input id="amt" inputmode="decimal" autocomplete="off" class="num money" />
+          <span class="hint" {...T("ai.now.amount.hint")}>{t("ai.now.amount.hint")}</span>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend {...T("ai.sec.invest")}>{t("ai.sec.invest")}</legend>
+        <div class="grid2">
+          <div class="field">
+            <label for="k" {...T("ai.kind")}>{t("ai.kind")}</label>
+            <select id="k">
+              {KINDS.map((k) => <option value={k} {...T(`ai.kind.${k}`)}>{t(`ai.kind.${k}`)}</option>)}
+            </select>
+          </div>
+          <div class="field">
+            <label for="iv" id="iv-label" {...T("ai.iv.selic")}>{t("ai.iv.selic")}</label>
+            <input id="iv" inputmode="decimal" autocomplete="off" class="num pct" />
+          </div>
+          <span id="iv-hint" class="hint span2"></span>
+          <div class="field span2">
+            <label for="h" {...T("ai.now.hold")}>{t("ai.now.hold")}</label>
+            <select id="h">
+              {HOLD.map((m) => <option value={String(m)} {...T(`ai.now.hold.${m}`)}>{t(`ai.now.hold.${m}`)}</option>)}
+            </select>
+            <span id="h-hint" class="hint"></span>
+          </div>
+        </div>
+      </fieldset>
+
+      <details class="section" id="sec-rates">
+        <summary><span class="sec-title" {...T("ai.now.sec.rates")}>{t("ai.now.sec.rates")}</span><span class="sec-sum" id="rates-sum"></span></summary>
+        <div class="section-body">
+          <div class="grid2">
+            <div class="field">
+              <label for="cdi" {...T("ai.now.cdi")}>{t("ai.now.cdi")}</label>
+              <input id="cdi" inputmode="decimal" autocomplete="off" class="num pct" />
+              <span id="cdi-hint" class="hint"></span>
+            </div>
+            <div class="field">
+              <label for="ipca" {...T("ai.now.ipca")}>{t("ai.now.ipca")}</label>
+              <input id="ipca" inputmode="decimal" autocomplete="off" class="num pct" />
+              <span id="ipca-hint" class="hint"></span>
+            </div>
+            <div class="field">
+              <label for="tr" {...T("ai.tr")}>{t("ai.tr")}</label>
+              <input id="tr" inputmode="decimal" autocomplete="off" class="num pct" />
+              <span class="hint" {...T("ai.tr.hint")}>{t("ai.tr.hint")}</span>
+            </div>
+            <div class="field">
+              <label for="mip" {...T("ai.mip")}>{t("ai.mip")}</label>
+              <input id="mip" inputmode="decimal" autocomplete="off" class="num pct" />
+            </div>
+            <div class="field span2">
+              <label for="cus" {...T("ai.custody")}>{t("ai.custody")}</label>
+              <input id="cus" inputmode="decimal" autocomplete="off" class="num pct" />
+              <span class="hint" {...T("ai.custody.hint")}>{t("ai.custody.hint")}</span>
+            </div>
+          </div>
+          <button type="button" id="reset" class="btn btn-sm btn-ghost add"><Icon name="refresh" /> <span {...T("ai.reset")}>{t("ai.reset")}</span></button>
+        </div>
+      </details>
+    </form>
+
+    <section class="result" aria-live="polite">
+      <div class="hero" id="hero">
+        <div class="hero-top">
+          <div>
+            <p class="hero-label" {...T("ai.now.label")}>{t("ai.now.label")}</p>
+            <p id="verdict" class="hero-value">—</p>
+            <p id="lead" class="lead-line"></p>
+          </div>
+          <button id="share" type="button" class="btn btn-sm"><Icon name="link" /> <span {...T("btn.copyLink")}>{t("btn.copyLink")}</span></button>
+        </div>
+        <div class="bars" id="bars"></div>
+        <dl class="stats" id="stats"></dl>
+      </div>
+      <p id="error" class="note note-error" hidden></p>
+      <p class="note note-info" {...T("ai.reserve")}>{t("ai.reserve")}</p>
+
+      <details class="card about" open>
+        <summary><Icon name="info-circle" size={18} /> <h2 {...T("ai.about.title")}>{t("ai.about.title")}</h2></summary>
+        <ul data-list="ai.now.about.items">
+          {tList("ai.now.about.items", getLocale()).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
+    </section>
+
+    <section class="card answer">
+      <h2 {...T("ai.now.answer.title")}>{t("ai.now.answer.title")}</h2>
+      <p {...T("ai.now.answer.p1")}>{t("ai.now.answer.p1")}</p>
+      <p>
+        <span id="ans-ex">{t("ai.now.answer.ex", exParams)}</span>{" "}
+        <span id="ans-tie">{ex.tieLoanRate !== null ? t("ai.now.answer.tie", { tie: pct(ex.tieLoanRate * 100) }) : ""}</span>
+      </p>
+    </section>
+  </div>
+
+  <ResultBar goKey="ai.bar.go" labelKey="ai.now.label" />
+
+  <Fragment slot="footer">
+    <p id="footer-note"></p>
+  </Fragment>
+</Base>
+
+<script>
+  import rates from "../../data/rates.json";
+  import { decideMonth, exampleMonth, EXAMPLE_RATE, validateMonth, type MonthInput } from "../lib/amortize-or-invest";
+  import { SELIC_CUSTODY_EXEMPT } from "../lib/fixed-income";
+  import { monthlyRate } from "../lib/mortgage/mortgage";
+  import { parseAmount } from "../lib/inflation";
+  import { copyText } from "../scripts/ui";
+  import { getLocale, onLocaleChange, t } from "../i18n";
+  import { decimalSep, formatMonth, nf } from "../i18n/format";
+  import "../i18n/amortize-or-invest";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = (id: string) => $<HTMLInputElement>(id);
+  const sel = (id: string) => $<HTMLSelectElement>(id);
+  const round2 = (x: number) => Math.round(x * 100) / 100;
+
+  // Padrões = as taxas mais recentes: CDI do dia, IPCA e TR dos últimos 12 meses. O link só
+  // leva o que a pessoa mudou: aberto no mês que vem, usa as taxas do mês que vem.
+  const TR_YEAR = round2((rates.tr.months.reduce((f, [, x]) => f * (1 + Number(x) / 100), 1) ** (12 / rates.tr.months.length) - 1) * 100);
+  type Kind = "selic" | "pre" | "ipca" | "cdb" | "lci";
+  const KINDS: Kind[] = ["selic", "pre", "ipca", "cdb", "lci"];
+  const KIND_DEF: Record<Kind, { iv: number; cus: number }> = {
+    selic: { iv: 100, cus: 0.2 },
+    pre: { iv: 13.5, cus: 0.2 },
+    ipca: { iv: 7.5, cus: 0.2 },
+    cdb: { iv: 100, cus: 0 },
+    lci: { iv: 90, cus: 0 },
+  };
+  const HOLD = ["6", "12", "24", "60", "120"];
+  const DEF: Record<string, number> = { r: EXAMPLE_RATE, amt: 10000, cdi: rates.cdi.rate, ipca: rates.ipca12.rate, tr: TR_YEAR, mip: 0.02 };
+  const MONEY = ["amt"];
+  const PCT = ["r", "iv", "cdi", "ipca", "tr", "mip", "cus"];
+  const ALL = [...MONEY, ...PCT];
+  // o que a outra aba também usa (a simulação tem os seus próprios CDI e IPCA: médias)
+  const SHARED = new Set(["r", "k", "iv", "tr", "mip", "cus"]);
+  const kind = () => sel("k").value as Kind;
+  const def = (id: string) => (id === "iv" || id === "cus" ? KIND_DEF[kind()][id] : DEF[id]);
+
+  let sep = decimalSep();
+  const num = (s: string) => parseAmount(s, sep);
+  const pnum = (s: string) => {
+    const x = s.trim();
+    return (x.match(/[.,]/g) ?? []).length === 1 && /^-?[\d.,]+$/.test(x) ? Number(x.replace(",", ".")) : num(x);
+  };
+  let fmt = makeFormats();
+  function makeFormats() {
+    return {
+      money: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      brl: nf({ style: "currency", currency: "BRL", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }),
+      pct: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      rate: nf({ minimumFractionDigits: 0, maximumFractionDigits: 4 }),
+      one: nf({ maximumFractionDigits: 1 }),
+    };
+  }
+  const brl = (v: number) => fmt.brl.format(v);
+  const pct = (v: number) => `${fmt.pct.format(v)}%`;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  const OPTIONAL = ["tr", "mip", "cus"];
+  const read = (id: string) => (OPTIONAL.includes(id) && !inp(id).value.trim() ? 0 : (PCT.includes(id) ? pnum : num)(inp(id).value));
+  const write = (id: string, x: number) => (inp(id).value = MONEY.includes(id) ? fmt.money.format(x) : fmt.rate.format(x));
+  const fmtDate = (iso: string) => new Intl.DateTimeFormat({ en: "en-US", pt: "pt-BR", es: "es-MX" }[getLocale()], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+
+  // ---------------------------------------------------------------- URL
+  function loadFromUrl() {
+    const q = new URLSearchParams(location.search);
+    sel("k").value = KINDS.includes(q.get("k") as Kind) ? q.get("k")! : "selic";
+    sel("h").value = HOLD.includes(q.get("h") ?? "") ? q.get("h")! : "60";
+    for (const id of ALL) {
+      const x = Number(q.get(id));
+      write(id, q.has(id) && q.get(id) !== "" && Number.isFinite(x) ? x : def(id));
+    }
+    syncKind();
+  }
+  function syncUrl() {
+    const p = new URLSearchParams();
+    for (const id of ALL) {
+      const x = read(id);
+      if (Number.isFinite(x) && x !== def(id)) p.set(id, String(x));
+    }
+    if (kind() !== "selic") p.set("k", kind());
+    if (sel("h").value !== "60") p.set("h", sel("h").value);
+    const qs = p.toString();
+    history.replaceState(history.state, "", qs ? `?${qs}` : location.pathname);
+    const shared = new URLSearchParams([...p].filter(([k]) => SHARED.has(k)));
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("#mode-tabs a")) {
+      a.dataset.base ??= a.getAttribute("href")!;
+      a.href = shared.size ? `${a.dataset.base}?${shared}` : a.dataset.base;
+    }
+  }
+  function syncKind() {
+    $("iv-label").textContent = t(`ai.iv.${kind()}`);
+    $("iv-label").dataset.t = `ai.iv.${kind()}`;
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function fail(msg: string, id?: string) {
+    $("error").textContent = msg;
+    $("error").hidden = false;
+    $("hero").classList.add("stale");
+    $("mbar-value").textContent = "—";
+    $("mbar-extra").textContent = "";
+    if (id) {
+      inp(id).classList.add("invalid");
+      const sec = inp(id).closest("details");
+      if (sec) sec.open = true;
+    }
+  }
+
+  function render() {
+    for (const el of document.querySelectorAll(".invalid")) el.classList.remove("invalid");
+    const v: Record<string, number> = {};
+    for (const id of ALL) {
+      v[id] = read(id);
+      if (Number.isNaN(v[id]) || v[id] < 0) return fail(t("ai.err.number"), id);
+    }
+    const k = kind();
+    const gross = k === "pre" ? v.iv / 100 : k === "ipca" ? (1 + v.iv / 100) * (1 + v.ipca / 100) - 1 : (v.cdi / 100) * (v.iv / 100);
+    const m: MonthInput = {
+      rate: monthlyRate(v.r / 100, "effective"),
+      index: monthlyRate(v.tr / 100, "effective"),
+      mipRate: v.mip / 100,
+      invest: { annual: gross, taxed: k !== "lci", custody: v.cus / 100, custodyExempt: k === "selic" ? SELIC_CUSTODY_EXEMPT : 0 },
+      amount: v.amt,
+      months: Number(sel("h").value),
+    };
+    $("r-hint").textContent = Number.isFinite(m.rate) ? t("ai.rate.hint", { month: `${nf({ maximumFractionDigits: 4 }).format(m.rate * 100)}%` }) : "";
+    $("iv-hint").textContent = t(m.invest.taxed ? "ai.iv.hint.taxed" : "ai.iv.hint.exempt", { gross: pct(gross * 100) });
+    $("rates-sum").textContent = t("ai.now.rates.sum", { cdi: pct(v.cdi), ipca: pct(v.ipca), tr: pct(v.tr), mip: `${fmt.rate.format(v.mip)}%` });
+    const code = validateMonth(m);
+    if (code) return fail(t(`ai.err.${code === "months" ? "number" : code}`), { rate: "r", amount: "amt", months: "r", return: "iv" }[code]);
+    $("error").hidden = true;
+    $("hero").classList.remove("stale");
+    const o = decideMonth(m);
+    const amortize = o.diff >= 0;
+    const name = t(`ai.kind.${k}`);
+    const time = t(`ai.now.hold.${m.months}`);
+    $("h-hint").textContent = m.invest.taxed ? t("ai.now.hold.hint", { tax: `${fmt.one.format(o.taxRate * 100)}%` }) : t("ai.now.hold.exempt");
+    $("verdict").textContent = t(amortize ? "ai.now.amortize" : "ai.now.invest");
+    $("lead").textContent = t(amortize ? "ai.now.lead.amortize" : "ai.now.lead.invest", { a: pct(o.loanCost * 100), b: pct(o.investNet * 100), name, time });
+
+    // duas barras na mesma escala: a taxa de cada caminho
+    const top = Math.max(o.loanCost, o.investNet, 0.0001);
+    const bar = (label: string, rate: number, win: boolean) =>
+      `<div class="bar${win ? " win" : ""}"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.max(2, (Math.max(0, rate) / top) * 100).toFixed(1)}%"></span></span><span class="bar-value num">${esc(pct(rate * 100))}</span></div>`;
+    $("bars").innerHTML = bar(t("ai.now.bar.amortize"), o.loanCost, amortize) + bar(t(m.invest.taxed ? "ai.now.bar.invest" : "ai.now.bar.exempt", { name }), o.investNet, !amortize);
+
+    const stat = (label: string, value: string, sub = "") => `<div><dt>${esc(label)}</dt><dd class="num">${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
+    const tie =
+      o.tieGross === null
+        ? "—"
+        : k === "pre"
+          ? pct(o.tieGross * 100)
+          : k === "ipca"
+            ? `IPCA + ${pct(((1 + o.tieGross) / (1 + v.ipca / 100) - 1) * 100)}`
+            : v.iv > 0
+              ? pct((o.tieGross / (v.iv / 100)) * 100)
+              : "—";
+    const tieNow = k === "pre" ? pct(v.iv) : k === "ipca" ? `IPCA + ${pct(v.iv)}` : pct(v.cdi);
+    $("stats").innerHTML = [
+      stat(t("ai.now.stat.diff", { amount: brl(m.amount), time }), brl(Math.abs(o.diff))),
+      stat(t("ai.now.stat.gross"), pct(gross * 100)),
+      stat(t(`ai.now.stat.tie.${k === "pre" || k === "ipca" ? k : "cdi"}`), tie, t(k === "pre" || k === "ipca" ? "ai.now.yours" : "ai.now.today", { now: tieNow })),
+      stat(t("ai.now.stat.tieLoan"), o.tieLoanRate === null ? t("ai.now.never") : pct(o.tieLoanRate * 100), t("ai.now.yours", { now: pct(v.r) })),
+    ].join("");
+    $("mbar-value").textContent = $("verdict").textContent;
+    $("mbar-extra").textContent = t("ai.now.mbar", { a: pct(o.loanCost * 100), b: pct(o.investNet * 100) });
+    syncUrl();
+  }
+
+  // ---------------------------------------------------------------- eventos
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", (e) => {
+    if ((e.target as HTMLElement).id === "k") {
+      write("iv", KIND_DEF[kind()].iv);
+      write("cus", KIND_DEF[kind()].cus);
+      syncKind();
+    }
+    render();
+  });
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("reset").addEventListener("click", () => {
+    for (const id of ["cdi", "ipca", "tr", "mip", "cus"]) write(id, def(id));
+    render();
+  });
+  $("form").addEventListener("focusout", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!(el instanceof HTMLInputElement) || !el.value.trim()) return;
+    const x = read(el.id);
+    if (!Number.isNaN(x)) write(el.id, x);
+  });
+  $("share").addEventListener("click", () => void copyText(location.href, t("toast.linkCopied")));
+
+  function staticTexts() {
+    $("cdi-hint").textContent = t("ai.now.cdi.hint", { date: fmtDate(rates.cdi.date) });
+    $("ipca-hint").textContent = t("ai.now.ipca.hint", { month: formatMonth(rates.ipca12.until) });
+    $("footer-note").textContent = t("ai.now.footer", { date: fmtDate(rates.cdi.date) });
+    // "quando vale a pena": o mesmo exemplo do build, nos números do idioma da tela
+    const ex = decideMonth(exampleMonth(rates.cdi.rate, TR_YEAR));
+    $("ans-ex").textContent = t("ai.now.answer.ex", { date: fmtDate(rates.cdi.date), cdi: pct(rates.cdi.rate), tr: pct(TR_YEAR), r: pct(EXAMPLE_RATE), a: pct(ex.loanCost * 100), b: pct(ex.investNet * 100) });
+    $("ans-tie").textContent = ex.tieLoanRate !== null ? t("ai.now.answer.tie", { tie: pct(ex.tieLoanRate * 100) }) : "";
+  }
+  onLocaleChange(() => {
+    const vals = Object.fromEntries(ALL.map((id) => [id, inp(id).value.trim() ? read(id) : NaN]));
+    fmt = makeFormats();
+    sep = decimalSep();
+    for (const [id, x] of Object.entries(vals)) if (!Number.isNaN(x)) write(id, x);
+    staticTexts();
+    syncKind();
+    render();
+  });
+
+  loadFromUrl();
+  staticTexts();
+  render();
+</script>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  /* de 1000 px: formulário e "quando vale a pena" à esquerda, o resultado à direita; no celular o texto vem depois do resultado */
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; }
+    .layout > .form { grid-column: 1; grid-row: 1; }
+    .layout > .answer { grid-column: 1; grid-row: 2; }
+    .layout > .result { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  .form { display: grid; gap: 22px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+  legend { font-weight: 650; font-size: 1rem; padding: 0; margin-bottom: 12px; color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .span2 { grid-column: 1 / -1; margin: 0; }
+  .g-box { padding: 14px; border-radius: var(--radius); background: var(--sunken); }
+  .g-box[hidden] { display: none; }
+  .combo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .add { justify-self: start; }
+  :global(.invalid) { border-color: var(--danger) !important; }
+
+  .section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: -6px; }
+  .section summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .section summary::-webkit-details-marker { display: none; }
+  .section summary::before { content: "›"; color: var(--faint); width: 10px; transition: transform 0.15s; }
+  .section[open] summary::before { transform: rotate(90deg); }
+  .sec-title { font-weight: 650; font-size: 1rem; color: var(--text); }
+  .sec-sum { font-size: 0.8125rem; color: var(--muted); }
+  .section[open] .sec-sum { display: none; }
+  .section-body { display: grid; gap: 14px; margin-top: 14px; }
+  .hint.top { margin: 0; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero { display: grid; gap: 14px; transition: opacity 0.2s; }
+  .hero.stale { opacity: 0.45; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .hero-top > div { flex: 1 1 260px; min-width: 0; }
+  .lead-line { margin: 4px 0 0; font-size: 0.9375rem; color: var(--accent-text); }
+  .flip-line { margin: 2px 0 0; font-size: 0.875rem; color: var(--accent-text); opacity: 0.85; }
+  .flip-line:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px 24px; margin: 0; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  /* cada item ocupa duas linhas da grade (rótulo, valor): os valores de uma fileira ficam alinhados mesmo com rótulos de 1 a 3 linhas */
+  .stats :global(> div) { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+  .stats :global(dt) { font-size: 0.8125rem; color: var(--accent); align-self: end; }
+  .stats :global(dd) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+  .note { margin: 0; }
+
+  .chart-card h2, .sunk h2 { margin: 0 0 6px; font-size: 1.0625rem; }
+  .legend { display: flex; gap: 18px; font-size: 0.875rem; color: var(--muted); margin-bottom: 6px; }
+  .key::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .key.buy::before { background: var(--accent); }
+  .key.rent::before { background: var(--muted); }
+  #chart { width: 100%; height: auto; display: block; }
+  #chart :global(.grid) { stroke: var(--border); stroke-width: 1; }
+  #chart :global(.ax) { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  #chart :global(.line) { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  #chart :global(.line.buy) { stroke: var(--accent); }
+  #chart :global(.line.rent) { stroke: var(--muted); stroke-dasharray: 6 4; }
+  #chart :global(.be) { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0.7; }
+  #chart :global(.be-label) { fill: var(--accent-text); font-size: 11px; font-weight: 600; }
+  #chart :global(.end) { font-size: 12px; font-weight: 650; }
+  #chart :global(.end.buy) { fill: var(--accent-text); }
+  #chart :global(.end.rent) { fill: var(--muted); }
+
+  .sunk p { margin: 0 0 12px; }
+  .sunk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 520px) { .sunk-grid { grid-template-columns: 1fr; } }
+  .sunk-grid :global(h3) { margin: 0 0 6px; font-size: 0.9375rem; }
+  .sunk-grid :global(.sl) { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 0.9375rem; }
+  .sunk-grid :global(.sl .num) { font-family: inherit; font-variant-numeric: tabular-nums; }
+  .sunk-grid :global(.sl.total) { font-weight: 650; }
+
+  .about summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; }
+  .about summary::-webkit-details-marker { display: none; }
+  .about summary :global(svg) { color: var(--accent); }
+  .about summary h2 { margin: 0; font-size: inherit; font-weight: inherit; }
+  .answer h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .answer p { margin: 0 0 8px; font-size: 0.9375rem; }
+  .answer p:last-child { margin-bottom: 0; }
+  .about ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+
+  .years-sec { margin-top: 28px; }
+  .years-sec h2 { margin: 0 0 10px; }
+  .years-sec .card { padding: 6px 18px; }
+  .scroll { overflow-x: auto; }
+  #years { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; min-width: 720px; }
+  #years :global(th) { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.8125rem; padding: 8px 6px; }
+  #years :global(td) { text-align: right; padding: 6px; border-top: 1px solid var(--border); white-space: nowrap; }
+  #years :global(th:first-child), #years :global(td:first-child) { text-align: left; }
+  #years :global(td.win) { color: var(--accent-text); font-weight: 600; }
+  #years :global(tr.be-row td) { background: var(--accent-soft); }
+  .lede { margin: 0 0 8px; }
+  .years-sec > p { margin: 8px 2px 0; }
+  .stats :global(small) { display: block; font-family: var(--sans, inherit); font-size: 0.8125rem; font-weight: 400; color: var(--accent-text); opacity: 0.85; }
+  #chart :global(.zero) { stroke: var(--muted); stroke-width: 1; }
+  .field.span2 { grid-column: 1 / -1; }
+  .bars { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--accent-line); }
+  .bars :global(.bar) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+  .bars :global(.bar-label) { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--accent); }
+  .bars :global(.bar-track) { height: 12px; border-radius: 6px; background: var(--accent-line); overflow: hidden; }
+  .bars :global(.bar-fill) { display: block; height: 100%; border-radius: 6px; background: var(--accent); opacity: 0.45; }
+  .bars :global(.bar.win .bar-fill) { opacity: 1; }
+  .bars :global(.bar-value) { font-size: 1.0625rem; font-weight: 600; min-width: 7ch; text-align: right; }
+  .bars :global(.bar.win .bar-label) { font-weight: 650; color: var(--accent-text); }
+</style>

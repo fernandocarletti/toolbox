@@ -71,6 +71,8 @@ export function pagePaths(): string[] {
     "/fixed-income/",
     "/compound-interest/",
     "/rent-or-buy/",
+    "/amortize-or-invest/",
+    "/amortize-or-invest/over-time/",
     "/salary/",
     "/clt-vs-pj/",
     "/pj-tax-regime/",

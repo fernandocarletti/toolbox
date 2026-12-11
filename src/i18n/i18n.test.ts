@@ -8,6 +8,7 @@ import "./inflation";
 import "./mortgage";
 import "./fixed-income";
 import "./rent-or-buy";
+import "./amortize-or-invest";
 import "./salary";
 import "./clt-pj";
 import "./pj-regime";
