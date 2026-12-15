@@ -47,40 +47,31 @@ function getJson<T>(url: string): Promise<T> {
 type Point = { data: string; valor: string };
 const iso = (br: string) => br.split("/").reverse().join("-"); // dd/mm/aaaa → aaaa-mm-dd
 
-async function last(code: number, n: number): Promise<{ date: string; value: number }[]> {
-  const rows = await getJson<Point[]>(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados/ultimos/${n}?formato=json`);
-  // a API nem sempre devolve em ordem: ordena, e descarta datas futuras
-  const today = new Date().toISOString().slice(0, 10);
-  return rows
-    .map((r) => ({ date: iso(r.data), value: Number(r.valor) }))
-    .filter((r) => Number.isFinite(r.value) && r.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-
-const latest = async (code: number) => {
-  const rows = await last(code, 10);
-  const r = rows.at(-1);
-  if (!r) throw new Error(`série ${code} sem dados`);
-  return r;
-};
-
 const br = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().join("/"); // → dd/mm/aaaa
 
 /**
- * Último valor até hoje de uma série diária que já traz datas futuras. A meta da Selic (432) é
- * publicada dia a dia até a reunião seguinte do Copom: logo depois de uma reunião, "últimos 10"
- * são todos de dias que ainda não chegaram, e por isso ela é pedida por intervalo de datas.
+ * Últimos `n` valores até hoje, dos últimos `days` dias. Sempre por intervalo de datas, nunca
+ * por "ultimos/N": sem intervalo a API às vezes responde um 304 vazio (o euro, 21619, em
+ * dez/2026; o IGP-M em update-indices.ts), e a meta da Selic (432) é publicada dia a dia até a
+ * reunião seguinte do Copom, então logo depois de uma reunião os "últimos 10" são todos de dias
+ * que ainda não chegaram.
  */
-const latestUntilToday = async (code: number) => {
+async function last(code: number, n: number, days: number): Promise<{ date: string; value: number }[]> {
   const now = new Date();
-  const from = new Date(now.getTime() - 30 * 86_400_000);
-  const raw = await getJson<Point[]>(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json&dataInicial=${br(from)}&dataFinal=${br(now)}`);
+  const from = new Date(now.getTime() - days * 86_400_000);
+  const rows = await getJson<Point[]>(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados?formato=json&dataInicial=${br(from)}&dataFinal=${br(now)}`);
+  // a API nem sempre devolve em ordem: ordena, e descarta datas futuras
   const today = now.toISOString().slice(0, 10);
-  const r = raw
-    .map((x) => ({ date: iso(x.data), value: Number(x.valor) }))
-    .filter((x) => Number.isFinite(x.value) && x.date <= today)
+  return rows
+    .map((r) => ({ date: iso(r.data), value: Number(r.valor) }))
+    .filter((r) => Number.isFinite(r.value) && r.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .at(-1);
+    .slice(-n);
+}
+
+/** Último valor até hoje. 120 dias: as médias de juros do BCB saem com 1 a 2 meses de atraso. */
+const latest = async (code: number) => {
+  const r = (await last(code, 1, 120)).at(-1);
   if (!r) throw new Error(`série ${code} sem dados`);
   return r;
 };
@@ -118,8 +109,8 @@ async function monthly(code: number, from: string): Promise<[string, number][]> 
 const [cdi, selicOver, selicTarget, trRows, usd, eur, vehicle, personal, property, cdiAvg10, savingsAvg10, vehicleHistory, propertyHistory] = await Promise.all([
   latest(4389),
   latest(1178),
-  latestUntilToday(432),
-  last(7811, 12),
+  latest(432),
+  last(7811, 12, 460),
   latest(1),
   latest(21619),
   latest(25471),
