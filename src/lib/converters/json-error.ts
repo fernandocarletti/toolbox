@@ -68,7 +68,7 @@ export function locateJsonError(text: string): JsonErrorAt | null {
       i++;
       value();
       ws();
-      if (i >= text.length) end("fechar o objeto com }");
+      if (i >= text.length) end("closeObject");
       if (text[i] === ",") {
         i++;
         continue;

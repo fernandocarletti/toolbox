@@ -164,3 +164,31 @@ describe("csv-json converter", () => {
     expect(value(csvJson.toB("[]", opts))).toBe("");
   });
 });
+
+describe("CSV ↔ JSON sem perder nada", () => {
+  const o = { delimiter: "comma", header: "yes", types: "auto", indent: "2" };
+  const toA = (csv: string) => {
+    const r = csvJson.toA(csv, o);
+    if (!r.ok) throw new Error(r.error.code);
+    return r.value;
+  };
+  const toB = (json: string) => {
+    const r = csvJson.toB(json, o);
+    if (!r.ok) throw new Error(r.error.code);
+    return r.value;
+  };
+  it("nome repetido não passa por cima de outra coluna", () => {
+    expect(JSON.parse(toA("a,a,a_2\n1,2,3"))).toEqual([{ a: 1, a_3: 2, a_2: 3 }]);
+    expect(JSON.parse(toA(",_1\n1,2"))).toEqual([{ _1_2: 1, _1: 2 }]);
+    expect(toA("__proto__,b\nx,y")).toContain('"__proto__": "x"');
+  });
+  it("versões ficam texto; preços continuam números", () => {
+    expect(JSON.parse(toA("v\n1.9\n1.10"))).toEqual([{ v: "1.9" }, { v: "1.10" }]);
+    expect(JSON.parse(toA("p\n10.50\n3.00\n7"))).toEqual([{ p: 10.5 }, { p: 3 }, { p: 7 }]);
+    expect(JSON.parse(toA("x\n0.12345678901234567890123"))).toEqual([{ x: "0.12345678901234567890123" }]);
+  });
+  it("inteiros longos e textos vazios sobrevivem à ida", () => {
+    expect(toB('[{"id":1234567890123456789,"l":[1234567890123456789]}]')).toBe("id,l\n1234567890123456789,[1234567890123456789]");
+    expect(JSON.parse(toA(toB('["a","","b"]')))).toHaveLength(3);
+  });
+});

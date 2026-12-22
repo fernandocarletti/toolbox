@@ -57,6 +57,30 @@ describe("registry", () => {
   });
 });
 
+describe("JSON ↔ YAML sem perder nada", () => {
+  const o = { indent: "2" };
+  it("inteiros longos mantêm todos os dígitos nos dois sentidos", () => {
+    const json = '{"id":1234567890123456789,"m":-98765432109876543210,"s":"1234567890123456789","l":[9007199254740993]}';
+    const yaml = value(jsonYaml.toB(json, o));
+    expect(yaml).toBe('id: 1234567890123456789\nm: -98765432109876543210\ns: "1234567890123456789"\nl:\n  - 9007199254740993\n');
+    expect(value(jsonYaml.toA(yaml, o)).replace(/\s/g, "")).toBe(json);
+    expect(JSON.parse(value(jsonYaml.toA("a: 12\nb: 0x1F\nc: 1.5\n7: x", o)))).toEqual({ a: 12, b: 31, c: 1.5, 7: "x" });
+  });
+  it("textos que o YAML 1.1 leria como outra coisa saem entre aspas", () => {
+    expect(value(jsonYaml.toB('["no","on","12:30","1_000","dev"]', o))).toBe('- "no"\n- "on"\n- "12:30"\n- "1_000"\n- dev\n');
+  });
+  it("<< junta o mapa da âncora", () => {
+    expect(JSON.parse(value(jsonYaml.toA("base: &b\n  x: 1\n  y: 2\nc:\n  <<: *b\n  y: 3", o)))).toEqual({ base: { x: 1, y: 2 }, c: { x: 1, y: 3 } });
+  });
+  it("objeto sem fechar dá uma mensagem traduzida", () => {
+    for (const text of ['{"a": 1', '{"a": 1, ', "{", '{"a"', "[1", '{"a":']) {
+      const e = error(jsonYaml.toB(text, o));
+      expect(e.code).toBe("json.end");
+      for (const l of LOCALES) expect(t(`conv.err.json.end.${e.params!.what}`, undefined, l)).not.toContain("conv.err");
+    }
+  });
+});
+
 describe("lineCol", () => {
   it("conta linhas e colunas a partir de 1", () => {
     expect(lineCol("abc", 0)).toEqual({ line: 1, column: 1 });
@@ -70,12 +94,12 @@ describe("JSON ↔ YAML", () => {
   it("JSON → YAML e volta", () => {
     const json = '{"nome":"toolbox","tags":["dev","texto"],"n":1.5,"ok":true,"nada":null}';
     const yaml = value(jsonYaml.toB(json, opts));
-    expect(yaml).toBe("nome: toolbox\ntags:\n  - dev\n  - texto\nn: 1.5\nok: true\nnada: null\n");
+    expect(yaml).toBe("nome: toolbox\ntags:\n  - dev\n  - texto\n\"n\": 1.5\nok: true\nnada: null\n");
     expect(JSON.parse(value(jsonYaml.toA(yaml, opts)))).toEqual(JSON.parse(json));
   });
 
   it("indentação e ordenação de chaves", () => {
-    expect(value(jsonYaml.toB('{"b":{"y":1,"x":2},"a":0}', { indent: "4", sort: "sort" }))).toBe("a: 0\nb:\n    x: 2\n    y: 1\n");
+    expect(value(jsonYaml.toB('{"b":{"y":1,"x":2},"a":0}', { indent: "4", sort: "sort" }))).toBe('a: 0\nb:\n    x: 2\n    "y": 1\n');
     expect(value(jsonYaml.toA("b: 1\na: 2", { indent: "2", sort: "sort" }))).toBe('{\n  "a": 2,\n  "b": 1\n}');
   });
 

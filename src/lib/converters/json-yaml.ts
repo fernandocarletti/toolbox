@@ -1,6 +1,6 @@
 import { parseAllDocuments, stringify, visit, type Document } from "yaml";
-import { locateJsonError } from "./json-error";
-import { fail, lineCol, ok, type Converter, type Msg, type OptionValues, type Result } from "./types";
+import { parseJson, toJson } from "./json-value";
+import { fail, ok, type Converter, type Msg, type OptionValues, type Result } from "./types";
 
 // Ordena as chaves de objetos em qualquer profundidade (listas mantêm a ordem).
 function sortKeys(v: unknown): unknown {
@@ -15,14 +15,12 @@ function sortKeys(v: unknown): unknown {
   return v;
 }
 
-function parseJson(text: string): { ok: true; value: unknown } | { ok: false; result: Result } {
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch (e) {
-    const at = locateJsonError(text);
-    if (at) return { ok: false, result: fail(`json.${at.code}`, at.params, lineCol(text, at.offset)) };
-    return { ok: false, result: fail("jsonInvalid", { detail: (e as Error).message }) };
-  }
+// Com intAsBigInt todo inteiro do YAML chega como BigInt: volta a number o que cabe sem perda.
+function shrink(v: unknown): unknown {
+  if (typeof v === "bigint") return v >= Number.MIN_SAFE_INTEGER && v <= Number.MAX_SAFE_INTEGER ? Number(v) : v;
+  if (Array.isArray(v)) return v.map(shrink);
+  if (v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shrink(x)]));
+  return v;
 }
 
 function hasComments(doc: Document): boolean {
@@ -46,13 +44,14 @@ export const jsonYaml: Converter = {
     const parsed = parseJson(a);
     if (!parsed.ok) return parsed.result;
     const value = opts.sort === "sort" ? sortKeys(parsed.value) : parsed.value;
-    return ok(stringify(value, { indent: Number(opts.indent) || 2, lineWidth: 0 }));
+    // compat: textos que o YAML 1.1 (PyYAML, Ruby…) leria como outra coisa (no, on, 12:30) saem entre aspas
+    return ok(stringify(value, { indent: Number(opts.indent) || 2, lineWidth: 0, compat: "yaml-1.1" }));
   },
 
   toA(b: string, opts: OptionValues): Result {
     if (b.trim() === "") return ok("");
     // prettyErrors (padrão) preenche linePos; a mensagem traz um trecho do texto depois da 1ª linha
-    const docs = parseAllDocuments(b);
+    const docs = parseAllDocuments(b, { intAsBigInt: true, merge: true });
     if (!Array.isArray(docs)) return ok(""); // só comentários/diretivas, sem documento
     for (const d of docs) {
       const err = d.errors[0];
@@ -66,7 +65,7 @@ export const jsonYaml: Converter = {
     const warnings: Msg[] = [];
     let values: unknown[];
     try {
-      values = docs.map((d) => d.toJS({ maxAliasCount: 1000 }));
+      values = docs.map((d) => shrink(d.toJS({ maxAliasCount: 1000 })));
     } catch (e) {
       return fail("yamlInvalid", { detail: (e as Error).message });
     }
@@ -77,7 +76,7 @@ export const jsonYaml: Converter = {
       value = values;
     }
     if (opts.sort === "sort") value = sortKeys(value);
-    const json = JSON.stringify(value, (_, v) => (typeof v === "bigint" ? Number(v) : v), Number(opts.indent) || 2);
+    const json = toJson(value, Number(opts.indent) || 2);
     if (json === undefined) return fail("yamlNoJson");
     return ok(json, warnings);
   },

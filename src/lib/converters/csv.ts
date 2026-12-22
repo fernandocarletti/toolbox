@@ -20,10 +20,13 @@ export function parseCsv(text: string, delimiter: string): CsvParse {
   let field = "";
   let i = 0;
   const n = text.length;
+  let quoted = false; // a linha tem algum campo entre aspas
   const endRow = () => {
     row.push(field);
-    rows.push(row);
+    // linha em branco não conta; uma com "" é uma célula vazia de verdade
+    if (row.length > 1 || field !== "" || quoted) rows.push(row);
     row = [];
+    quoted = false;
     field = "";
   };
   while (i < n) {
@@ -31,6 +34,7 @@ export function parseCsv(text: string, delimiter: string): CsvParse {
     if (c === '"' && field === "") {
       // campo entre aspas
       const start = i;
+      quoted = true;
       i++;
       for (;;) {
         if (i >= n) return { ok: false, code: "csvUnclosedQuote", offset: start };
@@ -70,8 +74,7 @@ export function parseCsv(text: string, delimiter: string): CsvParse {
   }
   // texto sem quebra final: fecha a última linha (se começou)
   if (field !== "" || row.length) endRow();
-  // linhas totalmente vazias (uma célula vazia) não contam
-  return { ok: true, rows: rows.filter((r) => !(r.length === 1 && r[0] === "")) };
+  return { ok: true, rows };
 }
 
 /**
@@ -116,5 +119,6 @@ export function quoteCell(s: string, delimiter: string): string {
 }
 
 export function formatCsv(rows: readonly (readonly string[])[], delimiter: string): string {
-  return rows.map((r) => r.map((c) => quoteCell(c, delimiter)).join(delimiter)).join("\n");
+  // uma linha só com uma célula vazia sairia em branco e seria ignorada na volta: vai como ""
+  return rows.map((r) => (r.length === 1 && r[0] === "" ? '""' : r.map((c) => quoteCell(c, delimiter)).join(delimiter))).join("\n");
 }
