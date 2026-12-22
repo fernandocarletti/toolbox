@@ -3,6 +3,9 @@ import { extend } from "./index";
 
 extend({
   en: {
+    "cron.lossy": "This format can't say the same schedule in one line, so the days changed: check the next runs below.",
+    "cron.eq.cronNone": "Cron can't express this one: with a day of the month and a weekday, it runs when either matches, and here both must. Use the systemd timer, or test the weekday inside the script.",
+    "cron.eq.k8s": "Regular cron runs this only on days that match both the day of the month and the weekday. Kubernetes reads the step (*/n) differently and runs when either matches.",
     "cron.shortcut.cron": "Cron explainer",
     "cron.shortcut.systemd": "systemd OnCalendar",
     "cron.title": "Cron expression generator and explainer (crontab)",
@@ -72,6 +75,9 @@ extend({
     "cron.err.unsupported": "“{value}” isn't supported here.",
   },
   pt: {
+    "cron.lossy": "Este formato não diz o mesmo agendamento numa linha só, então os dias mudaram: confira as próximas execuções abaixo.",
+    "cron.eq.cronNone": "O cron não consegue dizer isto: com dia do mês e dia da semana, ele roda quando um dos dois bate, e aqui os dois precisam bater. Use o timer do systemd ou teste o dia da semana dentro do script.",
+    "cron.eq.k8s": "O cron comum só roda isto nos dias que batem com o dia do mês e com o dia da semana. O Kubernetes lê o passo (*/n) de outro jeito e roda quando um dos dois bate.",
     "cron.shortcut.cron": "Explicar cron",
     "cron.shortcut.systemd": "OnCalendar do systemd",
     "cron.title": "Expressões cron: gerador e tradutor (crontab e systemd)",
@@ -141,6 +147,9 @@ extend({
     "cron.err.unsupported": "“{value}” não é aceito aqui.",
   },
   es: {
+    "cron.lossy": "Este formato no puede decir la misma programación en una sola línea, así que los días cambiaron: revisa las próximas ejecuciones abajo.",
+    "cron.eq.cronNone": "Cron no puede expresar esto: con día del mes y día de la semana, corre cuando coincide uno de los dos, y aquí deben coincidir ambos. Usa el timer de systemd o comprueba el día de la semana dentro del script.",
+    "cron.eq.k8s": "El cron común corre esto solo en los días que coinciden con el día del mes y con el día de la semana. Kubernetes lee el paso (*/n) de otra forma y corre cuando coincide uno de los dos.",
     "cron.shortcut.cron": "Explicar cron",
     "cron.shortcut.systemd": "OnCalendar de systemd",
     "cron.title": "Expresiones cron: generador y traductor (crontab y systemd)",

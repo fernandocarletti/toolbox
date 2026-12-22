@@ -2,7 +2,7 @@
 // OnCalendar do systemd. Lê, valida, calcula as próximas execuções num fuso e converte entre
 // os formatos. Sem DOM, sem texto: erros e descrições são códigos; a página traduz.
 //
-// Regras do cron (Vixie/cronie, e o parser robfig/cron do Kubernetes):
+// Regras do cron (Vixie/cronie; o parser robfig/cron do Kubernetes só difere no passo, ver parseCron):
 // - campos: minuto (0–59), hora (0–23), dia do mês (1–31), mês (1–12 ou JAN–DEC),
 //   dia da semana (0–7 ou SUN–SAT; 0 e 7 são domingo);
 // - "*", listas "a,b", intervalos "a-b", passos "*/n", "a-b/n" e "a/n" (de a até o fim);
@@ -115,14 +115,18 @@ export function parseCron(expr: string): Schedule {
   if (parts.length === 6) throw new CronError("seconds");
   if (parts.length !== 5) throw new CronError("fields", { count: String(parts.length) });
   const [minute, hour, dom, month, dow] = parts.map((p, i) => parseField(p, FIELDS[i]));
-  // Regra do dia como no cronie (DOM_STAR/DOW_STAR em entry.c) e no robfig/cron do Kubernetes
-  // (starBit): o campo conta como "*" quando COMEÇA com "*" (ou "?"), passo incluído. Se um dos dois
+  // Regra do dia como no cronie (DOM_STAR/DOW_STAR em entry.c): o campo conta como "*" quando COMEÇA com "*" (ou "?"), passo incluído. Se um dos dois
   // começa assim, o dia tem de bater nos dois campos ("0 0 */2 * 1" = dias ímpares que caem na
   // segunda); só com os dois restritos sem "*" vale o OU.
+  // No Kubernetes (robfig/cron v3, getRange) um passo maior que 1 desliga o starBit: lá "*/2" é OU
+  // (kubernetesDiffers avisa a página).
   const star = (p: string) => p.startsWith("*") || p.startsWith("?");
   const and = star(parts[2]) || star(parts[4]);
   return { minute, hour, dom, month, dow, domStar: star(parts[2]) && dom.length === 31, dowStar: star(parts[4]) && dow.length === 7, dayRule: and ? "and" : "or" };
 }
+
+/** O mesmo texto cron roda em dias diferentes no Kubernetes: E por causa de um passo ("*\/2") nos campos de dia. */
+export const kubernetesDiffers = (s: Schedule) => s.dayRule === "and" && !s.domStar && !s.dowStar;
 
 // ------------------------------------------------------------------ systemd OnCalendar
 
@@ -246,8 +250,26 @@ export function compact(values: number[], f: FieldName, sep = "-", stepFrom = "*
   return parts.join(",");
 }
 
-export function toCron(s: Schedule): string {
-  return FIELDS.map((f) => (f === "dom" && s.domStar ? "*" : f === "dow" && s.dowStar ? "*" : compact(s[f], f))).join(" ");
+/** Os cinco campos, um a um, sem cuidar da regra do dia (para o construtor da página). */
+export const cronFields = (s: Schedule): string[] => FIELDS.map((f) => ((f === "dom" && s.domStar) || (f === "dow" && s.dowStar) ? "*" : compact(s[f], f)));
+
+/**
+ * Expressão cron equivalente. Com dia do mês e dia da semana restritos, um campo que começa com "*"
+ * muda a regra de OU para E: o texto sai de um jeito que mantém a regra do original. Devolve null
+ * quando o cron não consegue dizer o mesmo ("Mon *-*-01..07" do systemd: a primeira segunda do mês).
+ */
+export function toCron(s: Schedule): string | null {
+  const text = Object.fromEntries(cronFields(s).map((x, i) => [FIELDS[i], x])) as Record<FieldName, string>;
+  const starred = () => text.dom.startsWith("*") || text.dow.startsWith("*");
+  if (!s.domStar && !s.dowStar && (s.dayRule === "or") === starred()) {
+    if (s.dayRule === "or") {
+      text.dom = compact(s.dom, "dom", "-", "1-31").replace(/^\*$/, "1-31");
+      text.dow = compact(s.dow, "dow", "-", "0-6").replace(/^\*$/, "0-6");
+    } else if (s.dom[0] === 1) text.dom = `*/31,${text.dom}`; // "*/31" = só o dia 1, que já está na lista
+    else if (s.dow[0] === 0) text.dow = `*/7,${text.dow}`; // idem, só o domingo
+    else return null;
+  }
+  return FIELDS.map((f) => text[f]).join(" ");
 }
 
 const SYSTEMD_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

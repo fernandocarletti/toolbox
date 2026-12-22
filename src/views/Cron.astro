@@ -54,7 +54,8 @@ const presets = [
         </div>
         <span id="expr-hint" class="hint" {...T("cron.hint.cron")}>{t("cron.hint.cron")}</span>
       </div>
-      <p id="error" class="note note-error" hidden></p>
+      <p id="error" class="note note-error" role="alert" hidden></p>
+      <p id="lossy" class="note note-info" hidden {...T("cron.lossy")}>{t("cron.lossy")}</p>
 
       <div class="fields" id="fields" role="group" aria-labelledby="fields-title">
         <span class="label" id="fields-title" {...T("cron.builder")}>{t("cron.builder")}</span>
@@ -93,8 +94,9 @@ const presets = [
     <h2 {...T("cron.equiv")}>{t("cron.equiv")}</h2>
     <div class="equiv-grid">
       <div class="card">
-        <div class="eq-head"><h3>cron</h3><button type="button" class="btn btn-sm btn-ghost" data-copy-from="eq-cron"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button></div>
+        <div class="eq-head"><h3>cron</h3><button type="button" id="eq-cron-copy" class="btn btn-sm btn-ghost" data-copy-from="eq-cron"><Icon name="copy" /> <span {...T("btn.copy")}>{t("btn.copy")}</span></button></div>
         <pre id="eq-cron"></pre>
+        <p class="note note-info" id="eq-cron-warn" hidden></p>
         <p class="muted small" {...T("cron.eq.cron")}>{t("cron.eq.cron")}</p>
       </div>
       <div class="card">
@@ -113,7 +115,7 @@ const presets = [
 </Base>
 
 <script>
-  import { CronError, describe, FIELDS, nextRuns, parseCron, parseSystemd, segments, toCron, toSystemd, type Description, type FieldName, type Schedule } from "../lib/cron/cron";
+  import { CronError, cronFields, describe, FIELDS, kubernetesDiffers, nextRuns, parseCron, parseSystemd, segments, toCron, toSystemd, type Description, type FieldName, type Schedule } from "../lib/cron/cron";
   import { localCity, resolveZone, zoneDatalistId, zoneLabel } from "../scripts/zone-input";
   import type { City } from "../lib/datetime/meeting";
   import { copyText } from "../scripts/ui";
@@ -131,7 +133,9 @@ const presets = [
   const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
   const parse = (text: string, d: Dialect) => (d === "systemd" ? parseSystemd(text) : parseCron(text));
-  const render = (s: Schedule, d: Dialect) => (d === "systemd" ? toSystemd({ ...s, dayRule: "and" })[0] : toCron(s));
+  const render = (s: Schedule, d: Dialect) => (d === "systemd" ? toSystemd({ ...s, dayRule: "and" })[0] : (toCron(s) ?? cronFields(s).join(" ")));
+  /** O outro formato não diz o mesmo numa linha só: OU no systemd (duas linhas) ou E no cron. */
+  const exact = (s: Schedule, d: Dialect) => (d === "systemd" ? toSystemd(s).length === 1 : toCron(s) !== null);
 
   // ---------------------------------------------------------------- descrição no idioma atual
   const list = (items: string[]) => new Intl.ListFormat(tag(), { type: "conjunction" }).format(items);
@@ -181,6 +185,8 @@ const presets = [
 
   // ---------------------------------------------------------------- estado
   function setDialect(d: Dialect, convert: boolean) {
+    const lossy = convert && d !== dialect && !!current && !exact(current, d);
+    $("lossy").hidden = !lossy;
     if (convert && current) expr.value = render(current, d);
     dialect = d;
     for (const b of document.querySelectorAll<HTMLElement>("[data-dialect]")) b.setAttribute("aria-selected", String(b.dataset.dialect === d));
@@ -192,7 +198,7 @@ const presets = [
     hint.textContent = t(hint.dataset.t);
   }
   function syncFields(s: Schedule) {
-    const c = toCron(s).split(" ");
+    const c = cronFields(s);
     FIELDS.forEach((f, i) => {
       const el = $<HTMLInputElement>(`f-${f}`);
       if (document.activeElement !== el) el.value = c[i];
@@ -246,7 +252,12 @@ const presets = [
       : `<li class="muted">${esc(t("cron.none"))}</li>`;
     paintMirror();
     // equivalentes
-    $("eq-cron").textContent = toCron(s);
+    const cron = toCron(s);
+    $("eq-cron").textContent = cron ?? "—";
+    $<HTMLButtonElement>("eq-cron-copy").hidden = cron === null;
+    const warn = $("eq-cron-warn");
+    warn.hidden = cron !== null && !kubernetesDiffers(s);
+    warn.textContent = warn.hidden ? "" : t(cron === null ? "cron.eq.cronNone" : "cron.eq.k8s");
     const sys = toSystemd(s);
     $("eq-systemd").textContent = `[Timer]\n${sys.map((l) => `OnCalendar=${l} ${zone.tz}`).join("\n")}\nPersistent=true`;
     $("eq-systemd-note").textContent = t(sys.length > 1 ? "cron.eq.systemdTwo" : "cron.eq.systemd");
@@ -301,6 +312,7 @@ const presets = [
   $("expr-copy").addEventListener("click", () => void copyText(expr.value.trim()));
 
   expr.addEventListener("input", () => {
+    $("lossy").hidden = true;
     update();
     fromCaret();
   });

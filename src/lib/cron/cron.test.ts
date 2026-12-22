@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { CronError, describe, nextRuns, parseCron, parseField, parseSystemd, segments, toCron, toSystemd } from "./cron";
+import { CronError, cronFields, describe, kubernetesDiffers, nextRuns, parseCron, parseField, parseSystemd, segments, toCron, toSystemd } from "./cron";
 
 const iso = (ms: number, tz = "UTC") =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
@@ -66,6 +66,24 @@ group("próximas execuções", () => {
     expect(describe(s)).toMatchObject({ dayRule: "and", dow: [1] });
     // o mesmo do outro lado: dia 13, se cair em dia de semana par
     expect(nextRuns(parseCron("0 0 13 * */2"), from, "UTC", 1).map((ms) => iso(ms))).toEqual(["2026-12-13 00:00"]);
+  });
+  it("toCron mantém a regra do dia (OU/E) do original", () => {
+    for (const e of ["0 0 1-31/2 * 1", "0 0 */2 * 1", "0 0 1-7 * 0-6/2", "0 0 */10,15 * 3", "0 0 13 * 5", "0 0 13 * */2", "0 0 1-31 * 1", "0 0 5 * 0-6"]) {
+      const s = parseCron(e);
+      const again = parseCron(toCron(s)!);
+      expect(again.dayRule, e).toBe(s.dayRule);
+      expect(nextRuns(again, from, "UTC", 20), e).toEqual(nextRuns(s, from, "UTC", 20));
+    }
+    expect(toCron(parseCron("0 0 1-31/2 * 1"))).toBe("0 0 1-31/2 * 1");
+    // primeira segunda do mês: "*/31" (só o dia 1) liga o E sem mudar os dias
+    const first = parseSystemd("Mon *-*-01..07 00:00");
+    expect(nextRuns(parseCron(toCron(first)!), from, "UTC", 5)).toEqual(nextRuns(first, from, "UTC", 5));
+    expect(toCron(parseSystemd("Mon *-*-08..14 00:00"))).toBeNull(); // segunda segunda-feira: o cron não diz
+    expect(cronFields(parseSystemd("Mon *-*-08..14 00:00"))).toEqual(["0", "0", "8-14", "*", "1"]);
+  });
+  it("Kubernetes: um passo no campo de dia vira OU", () => {
+    expect(kubernetesDiffers(parseCron("0 0 */2 * 1"))).toBe(true);
+    for (const e of ["0 0 * * 1", "0 0 13 * 5", "0 0 */2 * *"]) expect(kubernetesDiffers(parseCron(e))).toBe(false);
   });
   it("cron: ? vale como * nos campos de dia", () => {
     const runs = (e: string) => nextRuns(parseCron(e), from, "UTC", 5);
