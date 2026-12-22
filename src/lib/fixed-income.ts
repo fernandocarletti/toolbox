@@ -82,7 +82,19 @@ export interface Period {
 
 export type FixedIncomeError = "amount" | "dates" | "rate";
 
-export const TAX_EXEMPT: Record<Kind, boolean> = { cdb: false, lci: true, selic: false, pre: false, ipca: false, savings: true };
+/** Isentos de IOF nesta conta e fora da tabela regressiva (a LCI/LCA tem alíquota própria, ver lciRate). */
+const OUTSIDE_TABLE: Record<Kind, boolean> = { cdb: false, lci: true, selic: false, pre: false, ipca: false, savings: true };
+
+/**
+ * IR de LCI, LCA, CRI, CRA e LIG para pessoa física: isentos se emitidos e integralizados até
+ * 31/12/2026 (até o vencimento, mesmo revendidos); 5% nos emitidos depois (Lei 15.588/2026,
+ * arts. 36, 38 e 40, IV). A data da aplicação faz as vezes da emissão.
+ */
+export const LCI_TAX = { from: "2027-01-01", rate: 0.05 } as const;
+export const lciRate = (start: string) => (start >= LCI_TAX.from ? LCI_TAX.rate : 0);
+
+/** Alíquota de IR do investimento aplicado em `start` e resgatado depois de `days` dias corridos. */
+export const taxRate = (kind: Kind, start: string, days: number) => (kind === "savings" ? 0 : kind === "lci" ? lciRate(start) : irRate(days));
 
 /** Alíquota de IR pelos dias corridos. */
 export function irRate(days: number): number {
@@ -116,6 +128,14 @@ export function period(start: string, end: string): Period | null {
     calendarDays: dayNumber(b) - dayNumber(a),
     months: monthsBetween(a, b),
   };
+}
+
+/** % do CDI (fração) com que uma LCI a `tax` de IR empata com um CDB de 100% do CDI no mesmo período. */
+export function lciTie(s: Scenario, tax: number): number {
+  const p = period(s.start, s.end)!;
+  const gross = simulate({ kind: "cdb", rate: 1 }, s).netYield / (1 - tax);
+  const daily = Math.pow(1 + s.cdi, 1 / 252) - 1;
+  return (Math.pow(1 + gross / s.amount, 1 / p.businessDays) - 1) / daily;
 }
 
 export function validate(s: Scenario): FixedIncomeError | null {
@@ -153,15 +173,14 @@ function cdbNet(pct: number, s: Scenario, p: Period): number {
 
 export function simulate(inv: Investment, s: Scenario): Result {
   const p = period(s.start, s.end)!;
-  const exempt = TAX_EXEMPT[inv.kind];
   const gross = s.amount * grossFactor(inv, s, p);
   const grossYield = gross - s.amount;
   // com isenção, paga só a fração do saldo acima dela (medida no saldo final, o maior do período)
   const charged = gross > 0 ? Math.max(0, 1 - (inv.custodyExempt ?? 0) / gross) : 0;
   const custody = (inv.custody ?? 0) > 0 ? gross * charged * (1 - Math.pow(1 - inv.custody!, p.calendarDays / 365)) : 0;
-  const iof = exempt ? 0 : Math.max(0, grossYield) * iofRate(p.calendarDays);
+  const iof = OUTSIDE_TABLE[inv.kind] ? 0 : Math.max(0, grossYield) * iofRate(p.calendarDays);
   const base = grossYield - iof - custody;
-  const rate = exempt ? 0 : irRate(p.calendarDays);
+  const rate = taxRate(inv.kind, s.start, p.calendarDays);
   const ir = Math.max(0, base) * rate;
   const netYield = grossYield - iof - custody - ir;
   const net = s.amount + netYield;

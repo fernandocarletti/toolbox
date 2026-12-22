@@ -29,6 +29,8 @@ export interface Investment {
   annual: number;
   /** Paga IR pela tabela regressiva (LCI/LCA: false). */
   taxed: boolean;
+  /** Alíquota única no lugar da tabela, com `taxed: false` (LCI/LCA emitidas desde 2027: 0,05). */
+  flatTax?: number;
   /** Custódia ao ano (fração), ex. 0,002 no Tesouro Direto. */
   custody?: number;
   /** Saldo isento de custódia (Tesouro Selic: R$ 10 mil). */
@@ -132,6 +134,9 @@ function loanOf(p: Plan, extras = false, mode = p.mode): Loan {
   };
 }
 
+/** Alíquota de IR de um aporte com essa idade em meses. */
+const rateAt = (inv: Investment, months: number) => (inv.taxed ? irRate(Math.round((months * 365) / 12)) : (inv.flatTax ?? 0));
+
 /**
  * Conta de investimento com aportes mensais (deposits[0] = mês 1). Devolve o valor líquido de
  * IR se tudo fosse resgatado em cada mês (`series`) ou só no último (`final`, `tax`).
@@ -163,7 +168,7 @@ export function account(deposits: number[], inv: Investment, series = true): { n
       const d = deposits[k];
       if (!(d > 0)) continue;
       const value = (d * I[t]) / I[k];
-      const due = inv.taxed ? irRate(Math.round(((t - k) * 365) / 12)) * Math.max(0, value - d) : 0;
+      const due = rateAt(inv, t - k) * Math.max(0, value - d);
       net += value - due;
       tax += due;
     }
@@ -327,7 +332,7 @@ export function decideMonth(m: MonthInput): MonthOutcome {
   return {
     loanCost: cost,
     investNet,
-    taxRate: m.invest.taxed ? irRate(Math.round((m.months * 365) / 12)) : 0,
+    taxRate: rateAt(m.invest, m.months),
     amortizeValue,
     investValue,
     diff: amortizeValue - investValue,

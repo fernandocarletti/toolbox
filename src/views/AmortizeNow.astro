@@ -159,7 +159,7 @@ const exParams = { date: exDate, cdi: pct(rates.cdi.rate), tr: pct(trYear), r: p
 <script>
   import rates from "../../data/rates.json";
   import { decideMonth, exampleMonth, EXAMPLE_RATE, validateMonth, type MonthInput } from "../lib/amortize-or-invest";
-  import { SELIC_CUSTODY_EXEMPT } from "../lib/fixed-income";
+  import { lciRate, SELIC_CUSTODY_EXEMPT } from "../lib/fixed-income";
   import { monthlyRate } from "../lib/mortgage/mortgage";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
@@ -192,6 +192,8 @@ const exParams = { date: exDate, cdi: pct(rates.cdi.rate), tr: pct(trYear), r: p
   // o que a outra aba também usa (a simulação tem os seus próprios CDI e IPCA: médias)
   const SHARED = new Set(["r", "k", "iv", "tr", "mip", "cus"]);
   const kind = () => sel("k").value as Kind;
+  // a data de hoje no fuso de quem usa: define se uma LCI comprada agora é isenta (até 2026) ou paga 5%
+  const todayIso = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const def = (id: string) => (id === "iv" || id === "cus" ? KIND_DEF[kind()][id] : DEF[id]);
 
   let sep = decimalSep();
@@ -277,12 +279,13 @@ const exParams = { date: exDate, cdi: pct(rates.cdi.rate), tr: pct(trYear), r: p
       rate: monthlyRate(v.r / 100, "effective"),
       index: monthlyRate(v.tr / 100, "effective"),
       mipRate: v.mip / 100,
-      invest: { annual: gross, taxed: k !== "lci", custody: v.cus / 100, custodyExempt: k === "selic" ? SELIC_CUSTODY_EXEMPT : 0 },
+      invest: { annual: gross, taxed: k !== "lci", flatTax: k === "lci" ? lciRate(todayIso()) : 0, custody: v.cus / 100, custodyExempt: k === "selic" ? SELIC_CUSTODY_EXEMPT : 0 },
       amount: v.amt,
       months: Number(sel("h").value),
     };
+    const taxed = m.invest.taxed || m.invest.flatTax! > 0;
     $("r-hint").textContent = Number.isFinite(m.rate) ? t("ai.rate.hint", { month: `${nf({ maximumFractionDigits: 4 }).format(m.rate * 100)}%` }) : "";
-    $("iv-hint").textContent = t(m.invest.taxed ? "ai.iv.hint.taxed" : "ai.iv.hint.exempt", { gross: pct(gross * 100) });
+    $("iv-hint").textContent = t(taxed ? "ai.iv.hint.taxed" : "ai.iv.hint.exempt", { gross: pct(gross * 100) });
     $("rates-sum").textContent = t("ai.now.rates.sum", { cdi: pct(v.cdi), ipca: pct(v.ipca), tr: pct(v.tr), mip: `${fmt.rate.format(v.mip)}%` });
     const code = validateMonth(m);
     if (code) return fail(t(`ai.err.${code === "months" ? "number" : code}`), { rate: "r", amount: "amt", months: "r", return: "iv" }[code]);
@@ -292,7 +295,7 @@ const exParams = { date: exDate, cdi: pct(rates.cdi.rate), tr: pct(trYear), r: p
     const amortize = o.diff >= 0;
     const name = t(`ai.kind.${k}`);
     const time = t(`ai.now.hold.${m.months}`);
-    $("h-hint").textContent = m.invest.taxed ? t("ai.now.hold.hint", { tax: `${fmt.one.format(o.taxRate * 100)}%` }) : t("ai.now.hold.exempt");
+    $("h-hint").textContent = taxed ? t("ai.now.hold.hint", { tax: `${fmt.one.format(o.taxRate * 100)}%` }) : t("ai.now.hold.exempt");
     $("verdict").textContent = t(amortize ? "ai.now.amortize" : "ai.now.invest");
     $("lead").textContent = t(amortize ? "ai.now.lead.amortize" : "ai.now.lead.invest", { a: pct(o.loanCost * 100), b: pct(o.investNet * 100), name, time });
 
@@ -300,7 +303,7 @@ const exParams = { date: exDate, cdi: pct(rates.cdi.rate), tr: pct(trYear), r: p
     const top = Math.max(o.loanCost, o.investNet, 0.0001);
     const bar = (label: string, rate: number, win: boolean) =>
       `<div class="bar${win ? " win" : ""}"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.max(2, (Math.max(0, rate) / top) * 100).toFixed(1)}%"></span></span><span class="bar-value num">${esc(pct(rate * 100))}</span></div>`;
-    $("bars").innerHTML = bar(t("ai.now.bar.amortize"), o.loanCost, amortize) + bar(t(m.invest.taxed ? "ai.now.bar.invest" : "ai.now.bar.exempt", { name }), o.investNet, !amortize);
+    $("bars").innerHTML = bar(t("ai.now.bar.amortize"), o.loanCost, amortize) + bar(t(taxed ? "ai.now.bar.invest" : "ai.now.bar.exempt", { name }), o.investNet, !amortize);
 
     const stat = (label: string, value: string, sub = "") => `<div><dt>${esc(label)}</dt><dd class="num">${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
     const tie =

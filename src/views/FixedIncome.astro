@@ -7,6 +7,7 @@ import { getLocale, setBuildLocale, t, tag, tList, type Locale } from "../i18n";
 import { formatMonth } from "../i18n/format";
 import "../i18n/fixed-income";
 import rates from "../../data/rates.json";
+import { LCI_TAX, lciTie } from "../lib/fixed-income";
 
 const { lang = "en" } = Astro.props as { lang?: Locale };
 // taxas de hoje no HTML (os buscadores e quem abre a página veem sem esperar o script)
@@ -20,6 +21,17 @@ const today = [
   { key: "fi.today.ipca10", value: rates.ipcaAvg10.rate },
 ];
 const todayNote = { date: buildDate(rates.cdi.date), month: formatMonth(rates.ipca12.until, lang) };
+// LCI que empata com um CDB de 100% do CDI, isenta (emitida até 2026) e com 5% de IR (desde 2027)
+const ties = [
+  { key: "fi.y27.t6", end: "2027-07-05" },
+  { key: "fi.y27.t12", end: "2028-01-04" },
+  { key: "fi.y27.t24", end: "2029-01-04" },
+  { key: "fi.y27.t60", end: "2032-01-05" },
+].map(({ key, end }) => {
+  const s = { amount: 10000, start: "2027-01-04", end, cdi: rates.cdi.rate / 100, selic: 0, selicTarget: 0, ipca: 0, tr: 0 };
+  const pct = (tax: number) => Math.round(lciTie(s, tax) * 10000) / 100;
+  return { key, exempt: pct(0), taxed: pct(LCI_TAX.rate) };
+});
 setBuildLocale(lang);
 const T = (key: string, params?: Record<string, string>) => ({
   "data-t": key,
@@ -107,6 +119,7 @@ const units = ["d", "m", "y"];
       </div>
       <p id="error" class="note note-error" role="alert" hidden></p>
       <p id="iof-note" class="note note-info" hidden></p>
+      <p id="lci-note" class="note note-info" hidden></p>
 
       <div class="card ranking">
         <h2 {...T("fi.ranking")}>{t("fi.ranking")}</h2>
@@ -119,6 +132,27 @@ const units = ["d", "m", "y"];
         <ul id="be-list"></ul>
         <p class="muted small" {...T("fi.be.hint")}>{t("fi.be.hint")}</p>
       </div>
+
+      <section class="card y27">
+        <h2 {...T("fi.y27.title")}>{t("fi.y27.title")}</h2>
+        <p {...T("fi.y27.p1")}>{t("fi.y27.p1")}</p>
+        <p {...T("fi.y27.p2")}>{t("fi.y27.p2")}</p>
+        <table>
+          <thead>
+            <tr>{["fi.y27.term", "fi.y27.until", "fi.y27.from"].map((k) => <th scope="col" {...T(k)}>{t(k)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {ties.map((x) => (
+              <tr>
+                <th scope="row" {...T(x.key)}>{t(x.key)}</th>
+                <td class="num" data-rate={x.exempt}>{ratePct(x.exempt)}</td>
+                <td class="num" data-rate={x.taxed}>{ratePct(x.taxed)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="muted small" {...T("fi.y27.note")}>{t("fi.y27.note")}</p>
+      </section>
 
       <section class="card today">
         <h2 {...T("fi.today.title")}>{t("fi.today.title")}</h2>
@@ -152,7 +186,7 @@ const units = ["d", "m", "y"];
 
 <script>
   import rates from "../../data/rates.json";
-  import { breakEven, dependsOn, KINDS, period, SELIC_CUSTODY_EXEMPT, simulate, TAX_EXEMPT, validate, type BreakEvenVar, type Investment, type Kind, type Scenario } from "../lib/fixed-income";
+  import { breakEven, dependsOn, KINDS, period, LCI_TAX, SELIC_CUSTODY_EXEMPT, simulate, validate, type BreakEvenVar, type Investment, type Kind, type Scenario } from "../lib/fixed-income";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
   import { icons } from "../scripts/icons";
@@ -376,13 +410,16 @@ const units = ["d", "m", "y"];
       stat("fi.stat.yield", `${brl(best.res.netYield)} (${pct(best.res.netReturn)})`),
       stat("fi.stat.annual", pct(best.res.netAnnual)),
       stat("fi.stat.real", pct(best.res.realAnnual)),
-      stat("fi.stat.ir", TAX_EXEMPT[best.row.kind] ? t("fi.exempt") : pct(best.res.irRate)),
+      stat("fi.stat.ir", best.res.irRate === 0 ? t("fi.exempt") : pct(best.res.irRate)),
     ].join("");
 
     const period0 = period(s.start, s.end)!;
     const iof = $("iof-note");
     iof.hidden = period0.calendarDays >= 30;
     iof.textContent = t("fi.iof.note");
+    const lci = $("lci-note");
+    lci.hidden = !rows.some((r) => r.kind === "lci");
+    lci.textContent = t(s.start >= LCI_TAX.from ? "fi.lci.taxed" : "fi.lci.exempt");
 
     // ranking
     const max = Math.max(...ranked.map((x) => x.res.netYield), 0.01);
@@ -510,6 +547,14 @@ const units = ["d", "m", "y"];
 </script>
 
 <style>
+  .y27 h2 { margin: 0 0 8px; font-size: 1.0625rem; }
+  .y27 p { margin: 0 0 10px; font-size: 0.9375rem; }
+  .y27 table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 0.9375rem; }
+  .y27 th, .y27 td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 400; }
+  .y27 thead th { color: var(--muted); font-size: 0.8125rem; }
+  .y27 tr > :first-child { text-align: left; padding-left: 0; }
+  .y27 td:last-child { font-weight: 650; }
+  .y27 p:last-child { margin: 0; }
   .today h2 { margin: 0 0 10px; font-size: 1.0625rem; }
   .today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 20px; margin: 0 0 10px; }
   .today-grid dt { font-size: 0.8125rem; color: var(--muted); }

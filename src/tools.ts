@@ -130,7 +130,7 @@ export const tools: Tool[] = [
     category: "fin",
     icon: "pig-money",
     shortcuts: [
-      { key: "cdbLci", href: "/fixed-income/?i=cdb:100,lci:92", words: "cdb lci lca isenta isento tax-free exento" },
+      { key: "cdbLci", href: "/fixed-income/?i=cdb:100,lci:92", words: "cdb lci lca cri cra isenta isento tax-free exento 2027 5% tributação taxação" },
       { key: "tesouro", href: "/fixed-income/?i=selic:100:0.2,pre:13.5:0.2,ipca:7.5:0.2", words: "tesouro direto selic prefixado ipca treasury" },
       { key: "savings", href: "/fixed-income/?i=savings,cdb:100", words: "poupança savings ahorro" },
     ].map((s) => ({

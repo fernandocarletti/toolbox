@@ -53,6 +53,8 @@ describe("conta de investimento", () => {
   });
   it("custódia: descontada do saldo antes do IR; isenta até o limite", () => {
     const flat = new Array(12).fill(0);
+    const lci = account([1000, ...new Array(12).fill(0)], { annual: 0.12, taxed: false, flatTax: 0.05 });
+    expect(lci.tax).toBeCloseTo(120 * 0.05, 8); // LCI de 2027: 5% em qualquer prazo
     const free = account([5000, ...flat], { annual: 0.1, taxed: true, custody: 0.002, custodyExempt: 10_000 });
     expect(free.final).toBeCloseTo(account([5000, ...flat], taxed(0.1)).final, 8);
     const paid = account([50_000, ...flat], { annual: 0.1, taxed: false, custody: 0.002 });

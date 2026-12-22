@@ -195,7 +195,7 @@ const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
 <script>
   import rates from "../../data/rates.json";
   import { compare, validate, type Outcome, type Plan } from "../lib/amortize-or-invest";
-  import { SELIC_CUSTODY_EXEMPT } from "../lib/fixed-income";
+  import { LCI_TAX, SELIC_CUSTODY_EXEMPT } from "../lib/fixed-income";
   import { addMonths, monthlyRate } from "../lib/mortgage/mortgage";
   import { parseAmount } from "../lib/inflation";
   import { copyText } from "../scripts/ui";
@@ -341,7 +341,7 @@ const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
       lump: v.lump,
       monthly: v.mon,
       mode: sel("md").value as "term" | "installment",
-      invest: { annual: grossAnnual(v), taxed: k !== "lci", custody: v.cus / 100, custodyExempt: k === "selic" ? SELIC_CUSTODY_EXEMPT : 0 },
+      invest: { annual: grossAnnual(v), taxed: k !== "lci", flatTax: k === "lci" ? LCI_TAX.rate : 0, custody: v.cus / 100, custodyExempt: k === "selic" ? SELIC_CUSTODY_EXEMPT : 0 },
     };
     hints(plan, v);
     const code = validate(plan);
@@ -369,7 +369,7 @@ const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
       stat("ai.stat.freeB", monthOf(o.invest.debtFree), o.months - o.invest.debtFree > 0 ? t("ai.sooner", { time: dur(o.months - o.invest.debtFree) }) : ""),
       stat("ai.stat.interest", brl(o.invest.interest - o.amortize.interest)),
     ];
-    if (plan.invest.taxed) stats.push(stat("ai.stat.tax", brl(o.invest.tax)));
+    if (plan.invest.taxed || plan.invest.flatTax) stats.push(stat("ai.stat.tax", brl(o.invest.tax)));
     // só com um valor de uma vez: o valor mensal baixa a parcela aos poucos, não de uma vez
     if (plan.mode === "installment" && o.installment - o.installmentAfter >= 1) stats.push(stat("ai.stat.installment", brl(o.installmentAfter), t("ai.was", { value: brl(o.installment) })));
     stats.push(stat(plan.mode === "term" ? "ai.stat.other.installment" : "ai.stat.other.term", brl(o.otherModeFinal)));
@@ -397,7 +397,7 @@ const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
     $("r-hint").textContent = Number.isFinite(p.rate) ? t("ai.rate.hint", { month: `${nf({ maximumFractionDigits: 4 }).format(p.rate * 100)}%` }) : "";
     $("n-hint").textContent = p.months > 0 ? t("ai.months.hint", { years: fmt.one.format(p.months / 12) }) : "";
     $("lump-hint").textContent = p.balance > 0 && p.lump > 0 ? t("ai.lump.hint", { pct: `${fmt.one.format((p.lump / p.balance) * 100)}%` }) : "";
-    $("iv-hint").textContent = t(p.invest.taxed ? "ai.iv.hint.taxed" : "ai.iv.hint.exempt", { gross: pct(p.invest.annual * 100) });
+    $("iv-hint").textContent = t(p.invest.taxed || p.invest.flatTax ? "ai.iv.hint.taxed" : "ai.iv.hint.exempt", { gross: pct(p.invest.annual * 100) });
     $("charges-sum").textContent = t("ai.charges.sum", { tr: pct(v.tr), mip: `${fmt.rate.format(v.mip)}%`, fixed: brl(v.fx) });
     $("assume-sum").textContent = t("ai.assume.sum", { cdi: pct(v.cdi), ipca: pct(v.ipca), custody: pct(v.cus) });
   }

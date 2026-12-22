@@ -29,7 +29,7 @@ const COLORS = {
 const IMAGES: { name: string; icon: string; color: keyof typeof COLORS; title: string; sub: string }[] = [
   { name: "inflation", icon: "trending-up", color: "fin", title: "Correção monetária", sub: "IPCA · IGP-M · INPC · CPI · HICP" },
   { name: "mortgage", icon: "home-dollar", color: "fin", title: "Financiamento imobiliário", sub: "SAC e PRICE · seguros · TR · CET" },
-  { name: "fixed-income", icon: "pig-money", color: "fin", title: "Renda fixa", sub: "CDB · LCI/LCA · Tesouro · poupança" },
+  { name: "fixed-income", icon: "pig-money", color: "fin", title: "Renda fixa", sub: "CDB · LCI/LCA · Tesouro · regras de 2027" },
   { name: "rent-or-buy", icon: "home-question", color: "fin", title: "Alugar ou comprar?", sub: "Patrimônio ano a ano, alugando ou financiando" },
   { name: "amortize-or-invest", icon: "arrows-split", color: "fin", title: "Amortizar ou investir?", sub: "Financiamento × Tesouro Direto · com as taxas de hoje" },
   { name: "amortize-or-invest-over-time", icon: "chart-line", color: "fin", title: "Amortizar ou investir, ano a ano", sub: "Patrimônio até o fim do prazo · já com IR" },

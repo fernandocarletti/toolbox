@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakEven, iofRate, irRate, period, savingsMonthly, simulate, validate, type Scenario, SELIC_CUSTODY_EXEMPT } from "./fixed-income";
+import { breakEven, iofRate, irRate, period, savingsMonthly, simulate, validate, type Scenario, SELIC_CUSTODY_EXEMPT, lciTie } from "./fixed-income";
 
 const base: Scenario = {
   amount: 10000,
@@ -140,5 +140,27 @@ describe("ponto de equilíbrio", () => {
   it("sem sentido quando os dois dependem (ou nenhum) da variável", () => {
     expect(breakEven({ kind: "cdb", rate: 1 }, { kind: "lci", rate: 0.9 }, base, "cdi")).toBeNull();
     expect(breakEven({ kind: "pre", rate: 0.1 }, { kind: "savings", rate: 0 }, base, "ipca")).toBeNull();
+  });
+});
+
+describe("LCI e LCA em 2027 (Lei 15.588/2026)", () => {
+  const s = (start: string, end: string): Scenario => ({ amount: 10_000, start, end, cdi: 0.1365, selic: 0.1365, selicTarget: 0.1375, ipca: 0.05, tr: 0.0016 });
+  it("isenta até 31/12/2026, 5% do rendimento a partir de 01/01/2027", () => {
+    const old = simulate({ kind: "lci", rate: 0.9 }, s("2026-12-31", "2028-12-29"));
+    expect([old.ir, old.irRate]).toEqual([0, 0]);
+    const now = simulate({ kind: "lci", rate: 0.9 }, s("2027-01-01", "2028-12-29"));
+    expect(now.irRate).toBe(0.05);
+    expect(now.ir).toBeCloseTo(now.grossYield * 0.05, 8);
+    expect(simulate({ kind: "lci", rate: 0.9 }, s("2027-01-04", "2027-01-14")).iof).toBe(0);
+  });
+  it("poupança segue isenta e o CDB na tabela regressiva", () => {
+    expect(simulate({ kind: "savings", rate: 0 }, s("2027-01-04", "2029-01-04")).ir).toBe(0);
+    expect(simulate({ kind: "cdb", rate: 1 }, s("2027-01-04", "2029-01-04")).irRate).toBe(0.15);
+  });
+  it("lciTie: a LCI nessa taxa rende o mesmo que o CDB de 100%", () => {
+    const x = s("2027-01-04", "2029-01-04");
+    const cdb = simulate({ kind: "cdb", rate: 1 }, x).net;
+    expect(simulate({ kind: "lci", rate: lciTie(x, 0.05) }, x).net).toBeCloseTo(cdb, 6);
+    expect(lciTie(x, 0)).toBeLessThan(lciTie(x, 0.05));
   });
 });
