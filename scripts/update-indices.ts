@@ -242,6 +242,11 @@ async function update(idx: IndexInfo): Promise<string> {
     }
   }
 
+  // uma resposta cortada não pode encolher a série gravada
+  if (previous?.months?.length && (months[0][0] > previous.months[0][0] || months.at(-1)![0] < prevLast!)) {
+    throw new Error(`${idx.slug}: a série nova (${months[0][0]} → ${months.at(-1)![0]}) é menor que a gravada (${previous.months[0][0]} → ${prevLast})`);
+  }
+
   // Uma linha por mês: diffs no git ficam legíveis (um mês novo = uma linha nova).
   const body = [
     "{",

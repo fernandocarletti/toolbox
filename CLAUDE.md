@@ -57,6 +57,8 @@ See README.md for layout and commands.
 - `src/lib/inflation.ts` and `src/lib/indices.ts` must stay free of JSON/data imports: `scripts/update-indices.ts` imports them under plain Node. They (and anything else a script imports) must also use only TypeScript that Node can run by stripping types: no constructor parameter properties (`constructor(public x)`), enums or namespaces, or the script stops with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX on any Node version (that broke the updater from the i18n commit until dec/2026). The update workflow runs Node 26, like local, with setup-node v5 and `package-manager-cache: false` (v5 turns on a pnpm cache when it sees `packageManager`, and the workflow has no pnpm).
 
 ## Languages (i18n)
+- The update workflow commits what was downloaded even when one source fails (`continue-on-error` on both steps), then fails at the end so it still shows red; `update-indices.ts` refuses a series shorter than the saved one.
+
 
 - Core in `src/i18n/index.ts`: `t(key, params)`, `tList`, `setLocale`, `onLocaleChange`, `applyDom`. Dictionaries per area (`common`, `inflation`, `indices`, `converters`, `datetime`) call `extend({ en, pt, es })`; a page imports the areas it uses. `src/i18n/i18n.test.ts` fails if the three languages don't have the same keys and the same `{params}`, so add every key to all three.
 - Pages are built in English. Server-rendered text gets `data-t="key"` (+ `data-t-params` JSON) or `data-t-attr="placeholder:key;aria-label:key2"`, and `<ul data-list="key">` for "a|b|c" lists (one `<li>` per item); the browser swaps it, on load and on language change, so pages don't re-render these themselves. Script-rendered text calls `t()` directly and re-renders on `onLocaleChange`.

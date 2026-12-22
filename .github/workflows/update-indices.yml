@@ -20,10 +20,15 @@ jobs:
           node-version: 26 # o mesmo Node local
           # o v5 liga o cache do pnpm sozinho ao ver packageManager no package.json; aqui não há pnpm
           package-manager-cache: false
-      - run: node scripts/update-indices.ts
+      # uma fonte fora do ar não pode segurar as outras: o que baixou é commitado e o job falha no fim
+      - id: indices
+        continue-on-error: true
+        run: node scripts/update-indices.ts
         env:
           BANXICO_TOKEN: ${{ secrets.BANXICO_TOKEN }} # sem ele, o México vem da OCDE
-      - run: node scripts/update-rates.ts # CDI, Selic, TR e IPCA 12 meses (padrões da renda fixa)
+      - id: rates
+        continue-on-error: true
+        run: node scripts/update-rates.ts # CDI, Selic, TR e IPCA 12 meses (padrões da renda fixa)
       - run: |
           git diff --quiet data/ && exit 0
           changed=$(git diff --name-only data/ | xargs -n1 basename | sed 's/\.json$//' | paste -sd, -)
@@ -32,3 +37,7 @@ jobs:
           git add data/
           git commit -m "data: update ${changed}"
           git push
+      - if: steps.indices.outcome == 'failure' || steps.rates.outcome == 'failure'
+        run: |
+          echo "::error::alguma fonte falhou (veja os passos acima); o resto foi atualizado"
+          exit 1
