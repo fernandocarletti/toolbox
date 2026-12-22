@@ -50,7 +50,7 @@ const versionName = (v: string) => (v === "nil" || v === "max" ? `${v[0].toUpper
             <option value="x500">X.500</option>
             <option value="custom" {...T("uuid.ns.custom")}>{t("uuid.ns.custom")}</option>
           </select>
-          <input id="ns-custom" class="num" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false" hidden />
+          <input id="ns-custom" class="num" aria-label={t("uuid.nsCustom")} data-t-attr="aria-label:uuid.nsCustom" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false" hidden />
         </div>
         <div class="field">
           <label for="name" {...T("uuid.name")}>{t("uuid.name")}</label>

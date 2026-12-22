@@ -141,10 +141,10 @@ const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
       </details>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" id="verdict-label">—</p>
             <p id="verdict" class="hero-value">—</p>
             <p id="lead" class="lead-line"></p>
@@ -154,7 +154,7 @@ const KINDS = ["selic", "pre", "ipca", "cdb", "lci"];
         </div>
         <dl class="stats" id="stats"></dl>
       </div>
-      <p id="error" class="note note-error" hidden></p>
+      <p id="error" class="note note-error" role="alert" hidden></p>
       <p class="note note-info" {...T("ai.reserve")}>{t("ai.reserve")}</p>
 
       <div class="card chart-card">

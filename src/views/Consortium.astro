@@ -258,11 +258,11 @@ const KINDS = [
       </details>
     </form>
 
-    <section class="result cancel-result" aria-live="polite" hidden={sim}>
+    <section class="result cancel-result" hidden={sim}>
       <div class="res-main">
         <div class="hero" id={sim ? undefined : "hero"}>
           <div class="hero-top">
-            <div>
+            <div aria-live="polite">
               <p class="hero-label" {...T("cs.cancel.hero")}>{t("cs.cancel.hero")}</p>
               <p class="hero-value" id="x-value">—</p>
               <p class="lead-line" id="x-line"></p>
@@ -284,11 +284,11 @@ const KINDS = [
       </div>
     </section>
 
-    <section class="result sim-result" aria-live="polite" hidden={!sim}>
+    <section class="result sim-result" hidden={!sim}>
       <div class="res-main">
         <div class="hero" id={sim ? "hero" : undefined}>
           <div class="hero-top">
-            <div>
+            <div aria-live="polite">
               <p class="hero-label" {...T("cs.hero")}>{t("cs.hero")}</p>
               <p class="hero-value" id="h-value">—</p>
               <p class="lead-line" id="h-line"></p>

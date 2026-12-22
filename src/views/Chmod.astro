@@ -32,7 +32,7 @@ const T = (key: string, params?: Record<string, string>) => ({
             <button type="button" class="btn btn-sm" data-copy-from="o-sym"><Icon name="copy" /> <span {...T("chm.copySymbolic")}>{t("chm.copySymbolic")}</span></button>
           </div>
         </div>
-        <p class="hero-line" id="hero-line"></p>
+        <p class="hero-line" id="hero-line" aria-live="polite"></p>
       </div>
 
       <div class="field">
@@ -83,7 +83,7 @@ const T = (key: string, params?: Record<string, string>) => ({
       </div>
     </section>
 
-    <section class="side" aria-live="polite">
+    <section class="side">
       <div class="card">
         <h2 {...T("chm.commands")}>{t("chm.commands")}</h2>
         <ul class="commands">

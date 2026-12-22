@@ -3,6 +3,7 @@ import { extend } from "./index";
 
 extend({
   en: {
+    "uuid.nsCustom": "UUID of the custom namespace",
     "uuid.inspect.default": "Showing the first generated UUID. Paste another one to read it.",
     "uuid.shortcut.v4": "UUID v4",
     "uuid.shortcut.v7": "UUID v7",
@@ -90,6 +91,7 @@ extend({
       "Everything follows RFC 9562 (2024), which replaced RFC 4122 and added v6, v7 and v8.|Random bits come from the browser's secure generator (crypto.getRandomValues).|v7 lists generated at once are in order: within the same millisecond a counter keeps them sorted.|v1 and v6 here use a random node with the multicast bit set, so they never expose a real MAC address.|Don't use UUIDs as secrets (session tokens, passwords): v1, v6 and v7 reveal when they were made, and none is designed to be unguessable.",
   },
   pt: {
+    "uuid.nsCustom": "UUID do namespace personalizado",
     "uuid.inspect.default": "Mostrando o primeiro UUID gerado. Cole outro para ler.",
     "uuid.shortcut.v4": "UUID v4",
     "uuid.shortcut.v7": "UUID v7",
@@ -177,6 +179,7 @@ extend({
       "Tudo segue o RFC 9562 (2024), que substituiu o RFC 4122 e criou o v6, o v7 e o v8.|Os bits aleatórios vêm do gerador seguro do navegador (crypto.getRandomValues).|Listas de v7 geradas de uma vez saem em ordem: no mesmo milissegundo, um contador mantém a ordem.|O v1 e o v6 daqui usam um nó aleatório com o bit de multicast ligado, então nunca expõem um endereço MAC de verdade.|Não use UUID como segredo (token de sessão, senha): v1, v6 e v7 revelam quando foram criados, e nenhum foi feito para ser imprevisível.",
   },
   es: {
+    "uuid.nsCustom": "UUID del namespace personalizado",
     "uuid.inspect.default": "Mostrando el primer UUID generado. Pega otro para leerlo.",
     "uuid.shortcut.v4": "UUID v4",
     "uuid.shortcut.v7": "UUID v7",

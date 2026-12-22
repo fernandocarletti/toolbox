@@ -135,10 +135,10 @@ const ICONS: Record<LaborMode, string> = { termination: "door-exit", vacation: "
       </div>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" {...T(`lab.hero.${mode}`)}>{t(`lab.hero.${mode}`)}</p>
             <p id="hero-value" class="hero-value">—</p>
           </div>

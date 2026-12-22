@@ -68,10 +68,10 @@ const T = (key: string, params?: Record<string, string>) => ({
       </div>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" id="hero-label">—</p>
             <p id="hero-value" class="hero-value">—</p>
             <p id="lead" class="lead-line"></p>
@@ -80,7 +80,7 @@ const T = (key: string, params?: Record<string, string>) => ({
         </div>
         <dl class="stats" id="stats"></dl>
       </div>
-      <p id="error" class="note note-error" hidden></p>
+      <p id="error" class="note note-error" role="alert" hidden></p>
 
       <div class="card slip">
         <h2 {...T("sal.slip")}>{t("sal.slip")}</h2>

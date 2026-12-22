@@ -111,10 +111,10 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
       </fieldset>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" {...T("cp.hero.label")}>{t("cp.hero.label")}</p>
             <p id="hero-value" class="hero-value">—</p>
           </div>

@@ -180,10 +180,10 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
       </details>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" {...T("mtg.hero.first")}>{t("mtg.hero.first")}</p>
             <p id="first" class="hero-value">—</p>
           </div>
@@ -191,7 +191,7 @@ const rateKinds = [opt("effective", "mtg.rateKind.effective"), opt("nominal", "m
         </div>
         <dl class="stats" id="stats"></dl>
       </div>
-      <p id="error" class="note note-error" hidden></p>
+      <p id="error" class="note note-error" role="alert" hidden></p>
       <p id="income-note" class="note note-info" hidden></p>
       <p id="budget-note" class="note note-info" hidden></p>
       <p id="saving" class="note note-info" hidden></p>

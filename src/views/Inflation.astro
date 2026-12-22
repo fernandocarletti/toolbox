@@ -114,10 +114,10 @@ const T = (key: string, params?: Record<string, string>) => ({
     }
   </form>
 
-  <section id="result" class="result" aria-live="polite">
+  <section id="result" class="result">
     <div class="hero" id="hero">
       <div class="hero-top">
-        <div>
+        <div aria-live="polite">
           <p class="hero-label" {...T("inf.corrected")}>{t("inf.corrected")}</p>
           <p id="corrected" class="hero-value">—</p>
         </div>
@@ -129,7 +129,7 @@ const T = (key: string, params?: Record<string, string>) => ({
         <div><dt {...T("inf.months")}>{t("inf.months")}</dt><dd id="months" class="num">—</dd></div>
       </dl>
     </div>
-    <p id="error" class="note note-error" hidden></p>
+    <p id="error" class="note note-error" role="alert" hidden></p>
     <p id="convention" class="note note-info" hidden></p>
     <div id="reforms" class="note note-info reforms" hidden>
       <Icon name="coins" />

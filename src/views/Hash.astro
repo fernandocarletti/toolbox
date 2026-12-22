@@ -42,7 +42,7 @@ const T = (key: string, params?: Record<string, string>) => ({
 
     </section>
 
-    <section class="card results" aria-live="polite">
+    <section class="card results">
       <div class="results-head">
         <h2 {...T("hash.results")}>{t("hash.results")}</h2>
         <div class="controls">
@@ -63,7 +63,7 @@ const T = (key: string, params?: Record<string, string>) => ({
       <div class="field">
         <label for="expected" {...T("hash.expected")}>{t("hash.expected")}</label>
         <input id="expected" autocomplete="off" spellcheck="false" class="num" placeholder={t("hash.expected.placeholder")} data-t-attr="placeholder:hash.expected.placeholder" />
-        <span id="verdict" class="hint"></span>
+        <span id="verdict" class="hint" aria-live="polite"></span>
       </div>
       <div class="field">
         <label for="key" {...T("hash.key")}>{t("hash.key")}</label>

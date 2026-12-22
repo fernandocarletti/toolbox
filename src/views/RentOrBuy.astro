@@ -134,10 +134,10 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
       </details>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" id="verdict-label">—</p>
             <p id="verdict" class="hero-value">—</p>
             <p id="lead" class="lead-line"></p>
@@ -147,7 +147,7 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
         </div>
         <dl class="stats" id="stats"></dl>
       </div>
-      <p id="error" class="note note-error" hidden></p>
+      <p id="error" class="note note-error" role="alert" hidden></p>
 
       <div class="card chart-card">
         <h2 {...T("rb.chart")}>{t("rb.chart")}</h2>

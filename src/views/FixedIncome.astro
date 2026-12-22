@@ -93,10 +93,10 @@ const units = ["d", "m", "y"];
       </details>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" id="best-label">—</p>
             <p id="best" class="hero-value">—</p>
             <p id="lead" class="lead-line"></p>
@@ -105,7 +105,7 @@ const units = ["d", "m", "y"];
         </div>
         <dl class="stats" id="stats"></dl>
       </div>
-      <p id="error" class="note note-error" hidden></p>
+      <p id="error" class="note note-error" role="alert" hidden></p>
       <p id="iof-note" class="note note-info" hidden></p>
 
       <div class="card ranking">

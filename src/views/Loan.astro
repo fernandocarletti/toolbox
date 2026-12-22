@@ -102,10 +102,10 @@ const T = (key: string, params?: Record<string, string>) => ({
       </fieldset>
     </form>
 
-    <section class="result" aria-live="polite">
+    <section class="result">
       <div class="hero" id="hero">
         <div class="hero-top">
-          <div>
+          <div aria-live="polite">
             <p class="hero-label" id="hero-label"></p>
             <p id="hero-value" class="hero-value">—</p>
             <p id="hero-sub" class="hero-sub"></p>
@@ -115,7 +115,7 @@ const T = (key: string, params?: Record<string, string>) => ({
         <dl class="stats" id="stats"></dl>
         <p class="market" id="market"></p>
       </div>
-      <p class="note note-error" id="error" hidden></p>
+      <p class="note note-error" id="error" role="alert" hidden></p>
       <div class="card breakdown">
         <h2 {...T("ln.breakdown")}>{t("ln.breakdown")}</h2>
         <table id="table"></table>
