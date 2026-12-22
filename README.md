@@ -52,6 +52,7 @@ public/_headers        Cloudflare cache headers
 ```bash
 pnpm install
 pnpm dev            # http://localhost:4321
+pnpm check          # types, including the pages' <script> blocks
 pnpm test
 pnpm build          # → dist/
 pnpm update:indices # refresh data/indices/*.json from BCB SGS (or: pnpm update:indices ipca igp-m)

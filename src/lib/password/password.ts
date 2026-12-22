@@ -6,7 +6,7 @@
 export type Rand = (n: number) => number;
 
 /** Bytes aleatórios: crypto.getRandomValues por padrão. */
-export type Source = (buf: Uint32Array) => Uint32Array;
+export type Source = (buf: Uint32Array<ArrayBuffer>) => Uint32Array<ArrayBuffer>;
 
 const cryptoSource: Source = (buf) => crypto.getRandomValues(buf);
 

@@ -265,7 +265,7 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
     const q = new URLSearchParams(location.search);
     for (const id of [...MONEY, ...PCT, ...INTS]) {
       const x = Number(q.get(id));
-      write(id, q.has(id) && Number.isFinite(x) ? x : (DEF as Record<string, number>)[id]);
+      write(id, q.has(id) && Number.isFinite(x) ? x : (DEF as unknown as Record<string, number>)[id]);
     }
     $<HTMLSelectElement>("s").value = q.get("s") === "price" ? "price" : "sac";
     $<HTMLSelectElement>("ga").value = KINDS.includes(q.get("ga") as GKind) ? q.get("ga")! : "insurance";
@@ -277,7 +277,7 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
     const p = new URLSearchParams();
     for (const id of [...MONEY, ...PCT, ...INTS]) {
       const x = read(id);
-      if (Number.isFinite(x) && x !== (DEF as Record<string, number>)[id]) p.set(id, String(x));
+      if (Number.isFinite(x) && x !== (DEF as unknown as Record<string, number>)[id]) p.set(id, String(x));
     }
     if ($<HTMLSelectElement>("s").value !== "sac") p.set("s", "price");
     if (gkind() !== "insurance") p.set("ga", gkind());
@@ -456,7 +456,7 @@ const field = (id: string, key: string, cls = "money") => ({ id, key, cls });
   });
   $("form").addEventListener("submit", (e) => e.preventDefault());
   $("reset").addEventListener("click", () => {
-    for (const id of ASSUME) write(id, (DEF as Record<string, number>)[id]);
+    for (const id of ASSUME) write(id, (DEF as unknown as Record<string, number>)[id]);
     render();
   });
   $("form").addEventListener("focusout", (e) => {

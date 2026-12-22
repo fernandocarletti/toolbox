@@ -25,4 +25,4 @@ export function formatMonth(m: string, l: Locale = getLocale()): string {
 export const nf = (opts: Intl.NumberFormatOptions = {}, l: Locale = getLocale()) => new Intl.NumberFormat(tag(l), opts);
 
 /** Separador decimal do idioma ("," em pt, "." em en/es). */
-export const decimalSep = (l: Locale = getLocale()) => (l === "pt" ? "," : ".");
+export const decimalSep = (l: Locale = getLocale()): "," | "." => (l === "pt" ? "," : ".");

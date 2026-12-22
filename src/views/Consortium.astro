@@ -763,7 +763,7 @@ const KINDS = [
       idxDefault = avg;
       idxDefaultSlug = slug;
     }
-    market = marketPaths({ start: startYm(), now: NOW, months: v.n, index: idxS, indexAnnual: v.idx / 100, ipca: ipcaS, ipcaAnnual: IPCA / 100, invest: v.inv / 100 });
+    market = marketPaths({ start: startYm(), now: NOW, months: v.n, index: idxS ?? null, indexAnnual: v.idx / 100, ipca: ipcaS, ipcaAnnual: IPCA / 100, invest: v.inv / 100 });
     const p: ConsortiumInput = {
       adjustments: market.adjustments,
       inflation: market.inflation,

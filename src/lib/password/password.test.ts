@@ -20,7 +20,7 @@ import { loadWordlist } from "./wordlists";
 /** Fonte previsível: devolve os valores dados, em ciclo. */
 const fixed = (...values: number[]) => {
   let i = 0;
-  return (buf: Uint32Array) => {
+  return (buf: Uint32Array<ArrayBuffer>) => {
     buf[0] = values[i++ % values.length];
     return buf;
   };
