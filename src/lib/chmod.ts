@@ -20,6 +20,7 @@ export const SETGID = 0o2000;
 export const STICKY = 0o1000;
 
 const SHIFT: Record<Who, number> = { u: 6, g: 3, o: 0 };
+const SPECIAL: Record<Who, number> = { u: SETUID, g: SETGID, o: STICKY };
 
 /** "755", "0755", "4755", "00755" → modo; null se não for octal de 3 ou 4 dígitos. */
 export function parseOctal(s: string): Mode | null {
@@ -91,30 +92,26 @@ export function applyExpr(mode: Mode, expr: string, dir = false): Mode | ExprErr
     if (!mm) return "syntax";
     const who: Who[] = !mm[1] || mm[1].includes("a") ? WHO : WHO.filter((w) => mm[1].includes(w));
     for (const [, op, perms] of mm[2].matchAll(/([-+=])([ugo]|[rwxXst]*)/g)) {
-      // permissões copiadas de outra classe ("u=g") ou letras
-      let bits = 0;
-      let special = 0;
-      if (/^[ugo]$/.test(perms)) bits = bitsOf(m, perms as Who);
+      // como o mode_adjust do GNU: cada classe tem o seu bit especial (u: setuid, g: setgid,
+      // o: sticky), e uma cláusula só mexe nos bits das classes citadas
+      let value = 0;
+      if (/^[ugo]$/.test(perms)) value = bitsOf(m, perms as Who) * 0o111; // copiadas de outra classe ("u=g")
       else {
-        if (perms.includes("r")) bits |= 4;
-        if (perms.includes("w")) bits |= 2;
-        if (perms.includes("x")) bits |= 1;
-        if (perms.includes("X") && (dir || m & 0o111)) bits |= 1;
-        if (perms.includes("s")) special |= (who.includes("u") ? SETUID : 0) | (who.includes("g") ? SETGID : 0);
-        if (perms.includes("t")) special |= STICKY;
+        if (perms.includes("r")) value |= 0o444;
+        if (perms.includes("w")) value |= 0o222;
+        if (perms.includes("x")) value |= 0o111;
+        if (perms.includes("s")) value |= SETUID | SETGID;
+        if (perms.includes("t")) value |= STICKY;
       }
-      let mask = 0;
-      for (const w of who) mask |= bits << SHIFT[w];
-      if (op === "+") m |= mask | special;
-      else if (op === "-") m &= ~(mask | special);
-      else {
-        // "=": limpa rwx de quem foi citado (e os especiais dessa classe) e põe os novos
-        let clear = 0;
-        for (const w of who) clear |= 7 << SHIFT[w];
-        if (who.includes("u")) clear |= SETUID;
-        if (who.includes("g")) clear |= SETGID;
-        m = (m & ~clear) | mask | special;
-      }
+      let affected = 0;
+      for (const w of who) affected |= (7 << SHIFT[w]) | SPECIAL[w];
+      // em diretório, setuid e setgid só mudam quando a cláusula os cita
+      const keep = dir ? (SETUID | SETGID) & ~(affected & value) : 0;
+      if (perms.includes("X") && (dir || m & 0o111)) value |= 0o111;
+      value &= affected & ~keep;
+      if (op === "+") m |= value;
+      else if (op === "-") m &= ~value;
+      else m = (m & (~affected | keep)) | value;
     }
   }
   return m;

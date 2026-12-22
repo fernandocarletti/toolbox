@@ -57,6 +57,16 @@ describe("expressão do chmod", () => {
     expect(applyExpr(0o777, "+t")).toBe(0o1777);
     expect(applyExpr(0o4755, "u=rwx")).toBe(0o755); // = limpa o setuid de u
   });
+  it("bits especiais só mudam pela classe deles, como no GNU chmod", () => {
+    expect(applyExpr(0o1755, "o=rx")).toBe(0o755); // o= limpa o sticky
+    expect(applyExpr(0o755, "u+t")).toBe(0o755); // t é da classe "outros"
+    expect(applyExpr(0o1755, "g-t")).toBe(0o1755);
+    expect(applyExpr(0o755, "o+t")).toBe(0o1755);
+    // em diretório, setuid e setgid só saem quando citados
+    expect(applyExpr(0o2755, "g=rx", true)).toBe(0o2755);
+    expect(applyExpr(0o2755, "g=rx", false)).toBe(0o755);
+    expect(applyExpr(0o2755, "g-s", true)).toBe(0o755);
+  });
   it("erros de sintaxe", () => {
     expect(applyExpr(0o644, "u+q")).toBe("syntax");
     expect(applyExpr(0o644, "u")).toBe("syntax");
