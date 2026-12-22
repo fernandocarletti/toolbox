@@ -209,7 +209,7 @@ export const tools: Tool[] = [
       {
         labelKey: "cp.shortcut",
         href: "/clt-vs-pj/",
-        keywords: `${allLangs("tool.clt-vs-pj.name")} ${allLangs("cp.shortcut")} clt pj pessoa jurídica empresa simples nacional fator r anexo iii anexo v pró-labore pro labore das contractor freelancer empregado employee salário salary salario`,
+        keywords: `${allLangs("tool.clt-vs-pj.name")} ${allLangs("cp.shortcut")} clt pj pessoa jurídica empresa simples nacional fator r anexo iii anexo v pró-labore pro labore das 2027 cbs reforma tributária contractor freelancer empregado employee salário salary salario`,
         featured: true,
       },
     ],
@@ -222,7 +222,7 @@ export const tools: Tool[] = [
       {
         labelKey: "rg.shortcut",
         href: "/pj-tax-regime/",
-        keywords: `${allLangs("tool.pj-tax-regime.name")} ${allLangs("rg.shortcut")} regime tributário tributario tax regime simples nacional lucro presumido anexo iii anexo v fator r pj pessoa jurídica empresa mei lucro real das pró-labore pro labore contador accountant iss pis cofins irpj csll`,
+        keywords: `${allLangs("tool.pj-tax-regime.name")} ${allLangs("rg.shortcut")} regime tributário tributario tax regime simples nacional lucro presumido anexo iii anexo v fator r pj pessoa jurídica empresa mei lucro real das pró-labore pro labore contador accountant iss pis cofins irpj csll 2027 cbs ibs reforma tributária`,
         featured: true,
       },
     ],

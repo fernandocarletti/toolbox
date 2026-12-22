@@ -5,7 +5,7 @@ import { extend } from "./index";
 extend({
   en: {
     "rg.title": "Simples Nacional or Lucro Presumido: which tax regime pays more for a PJ",
-    "rg.description": "Simples Nacional (Annex III or V) or Lucro Presumido for your one-partner company: 2026 taxes, Fator R, pró-labore and what's left each year.",
+    "rg.description": "Simples Nacional (Annex III or V) or Lucro Presumido for your one-partner company: 2026 taxes, Fator R and what changes in 2027 with the CBS.",
     "rg.summary": "For a one-partner service company: what's left each year in the Simples Nacional (Annex III with the Fator R, or Annex V) and in the Lucro Presumido, and the revenue at which the answer changes.",
     "rg.shortcut": "Best tax regime for a PJ",
     "rg.company": "Your company",
@@ -50,7 +50,7 @@ extend({
   },
   pt: {
     "rg.title": "Simples Nacional ou Lucro Presumido: qual regime tributário compensa para PJ",
-    "rg.description": "Simples Nacional (Anexo III ou V) ou Lucro Presumido para a sua empresa: impostos de 2026, Fator R, pró-labore e quanto sobra no ano em cada regime.",
+    "rg.description": "Simples Nacional (Anexo III ou V) ou Lucro Presumido para a sua empresa: impostos de 2026, Fator R e o que muda em 2027 com a CBS.",
     "rg.summary": "Para empresa de um sócio que presta serviço: quanto sobra no ano no Simples Nacional (Anexo III com o Fator R, ou Anexo V) e no Lucro Presumido, e o faturamento em que a resposta muda.",
     "rg.shortcut": "Melhor regime tributário para PJ",
     "rg.company": "Sua empresa",
@@ -95,7 +95,7 @@ extend({
   },
   es: {
     "rg.title": "Simples Nacional o Lucro Presumido: qué régimen tributario conviene a un PJ",
-    "rg.description": "Simples Nacional (Anexo III o V) o Lucro Presumido para tu empresa en Brasil: impuestos 2026, Fator R, pró-labore y lo que queda al año en cada uno.",
+    "rg.description": "Simples Nacional (Anexo III o V) o Lucro Presumido para tu empresa en Brasil: impuestos 2026, Fator R y qué cambia en 2027 con la CBS.",
     "rg.summary": "Para una empresa de un socio que presta servicios: lo que queda al año en el Simples Nacional (Anexo III con el Fator R, o Anexo V) y en el Lucro Presumido, y la facturación en la que cambia la respuesta.",
     "rg.shortcut": "Mejor régimen tributario para un PJ",
     "rg.company": "Tu empresa",

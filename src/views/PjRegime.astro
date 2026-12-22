@@ -5,6 +5,7 @@
 import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
+import Pj2027 from "../components/Pj2027.astro";
 import ResultBar from "../components/ResultBar.astro";
 import { getLocale, setBuildLocale, t, tList, type Locale } from "../i18n";
 import "../i18n/clt-pj";
@@ -120,6 +121,8 @@ const T = (key: string, params?: Record<string, string>) => ({
       </div>
     </section>
   </div>
+
+  <Pj2027 />
 
   <section class="card missing">
     <h2 {...T("rg.missing.title")}>{t("rg.missing.title")}</h2>

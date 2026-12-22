@@ -3,8 +3,10 @@ import { extend } from "./index";
 
 extend({
   en: {
+    "cp.y27.title": "What changes for a PJ in 2027: CBS replaces PIS and COFINS",
+    "cp.y27.items": "This page still calculates with the 2026 rules. The Lucro Presumido result is the one most likely to change in 2027.|The CBS replaces PIS and COFINS in 2027 (LC 214/2025). The Senate set the reference rate at 10.5% (Resolution 61/2026). The starting month was taken to the Supreme Court in December 2026: check the date before deciding.|Lucro Presumido: the 3.65% of PIS and COFINS gives way to the CBS, charged on top of the price. A business client in the regular regime can take it as a credit; for an individual it is a cost. ISS, IRPJ, CSLL and INSS remain.|Simples Nacional: the CBS goes inside the DAS, in place of PIS and COFINS.|Regulated professions (lawyers, accountants, engineers, architects and others) get 30% off the CBS rate (LC 214, art. 127). Software and IT aren't on the list.|Exported services stay free of CBS (LC 214, arts. 8 and 80) when they are consumed abroad.|The minimum wage and the INSS ceiling change in January, and the lowest pró-labore changes with them.",
     "cp.title": "CLT vs PJ calculator: which pays more?",
-    "cp.description": "Compare a CLT salary with working as a PJ in the Simples Nacional or the Lucro Presumido: 2026 taxes, Fator R, pró-labore, 13th and FGTS.",
+    "cp.description": "Compare a CLT salary with working as a PJ in the Simples Nacional or the Lucro Presumido: 2026 taxes, what changes in 2027 (CBS), Fator R and FGTS.",
     "cp.summary": "What's left in a year as an employee (CLT) and as a company in the Simples Nacional or the Lucro Presumido (PJ), and how much the PJ has to invoice to break even.",
     "cp.shortcut": "Compare CLT and PJ",
     "cp.clt": "CLT (employee)",
@@ -95,8 +97,10 @@ extend({
     "cp.footer": "A simulation with the 2026 rules, not tax advice: check your case with an accountant.",
   },
   pt: {
+    "cp.y27.title": "O que muda para o PJ em 2027: CBS no lugar do PIS e da COFINS",
+    "cp.y27.items": "Esta página ainda calcula com as regras de 2026. O resultado do Lucro Presumido é o que mais pode mudar em 2027.|A CBS substitui o PIS e a COFINS em 2027 (LC 214/2025). O Senado fixou a alíquota de referência em 10,5% (Resolução 61/2026). O mês de início foi levado ao STF em dezembro de 2026: confirme a data antes de decidir.|Lucro Presumido: os 3,65% de PIS e COFINS dão lugar à CBS, somada ao preço. Um cliente empresa no regime regular pode usá-la como crédito; para pessoa física, ela é custo. ISS, IRPJ, CSLL e INSS continuam.|Simples Nacional: a CBS entra no DAS, no lugar do PIS e da COFINS.|Profissões regulamentadas (advogados, contadores, engenheiros, arquitetos e outras) têm 30% de desconto na alíquota da CBS (LC 214, art. 127). Software e TI não estão na lista.|Serviço exportado continua sem CBS (LC 214, arts. 8º e 80) quando é consumido fora do Brasil.|O salário mínimo e o teto do INSS mudam em janeiro, e o pró-labore mínimo muda junto.",
     "cp.title": "CLT ou PJ: calculadora de qual compensa mais",
-    "cp.description": "Compare salário CLT e PJ no Simples Nacional ou no Lucro Presumido com as regras de 2026: Fator R, pró-labore, 13º, férias e FGTS.",
+    "cp.description": "Compare salário CLT e PJ no Simples Nacional ou no Lucro Presumido com as regras de 2026 e o que muda em 2027 com a CBS.",
     "cp.summary": "O que sobra no ano como empregado (CLT) e como empresa no Simples Nacional ou no Lucro Presumido (PJ), e quanto o PJ precisa faturar para empatar.",
     "cp.shortcut": "Comparar CLT e PJ",
     "cp.clt": "CLT (empregado)",
@@ -187,8 +191,10 @@ extend({
     "cp.footer": "Simulação com as regras de 2026, não é consultoria tributária: confirme o seu caso com um contador.",
   },
   es: {
+    "cp.y27.title": "Qué cambia para un PJ en 2027: la CBS reemplaza a PIS y COFINS",
+    "cp.y27.items": "Esta página todavía calcula con las reglas de 2026. El resultado del Lucro Presumido es el que más puede cambiar en 2027.|La CBS reemplaza a PIS y COFINS en 2027 (LC 214/2025). El Senado fijó la tasa de referencia en 10,5% (Resolución 61/2026). El mes de inicio llegó al Supremo Tribunal en diciembre de 2026: confirma la fecha antes de decidir.|Lucro Presumido: el 3,65% de PIS y COFINS da lugar a la CBS, sumada al precio. Un cliente empresa en el régimen regular puede usarla como crédito; para una persona física es un costo. ISS, IRPJ, CSLL e INSS continúan.|Simples Nacional: la CBS entra en el DAS, en lugar de PIS y COFINS.|Las profesiones reguladas (abogados, contadores, ingenieros, arquitectos y otras) tienen 30% de descuento en la tasa de la CBS (LC 214, art. 127). Software y TI no están en la lista.|El servicio exportado sigue sin CBS (LC 214, arts. 8 y 80) cuando se consume fuera de Brasil.|El salario mínimo y el tope del INSS cambian en enero, y el pró-labore mínimo cambia con ellos.",
     "cp.title": "CLT o PJ: calculadora de cuál conviene más (Brasil)",
-    "cp.description": "Compara un salario CLT con trabajar como PJ en el Simples Nacional o el Lucro Presumido de Brasil: impuestos 2026, Fator R, pró-labore y FGTS.",
+    "cp.description": "Compara un salario CLT con trabajar como PJ en el Simples Nacional o el Lucro Presumido: impuestos 2026 y qué cambia en 2027 con la CBS.",
     "cp.summary": "Lo que queda en un año como empleado (CLT) y como empresa en el Simples Nacional o el Lucro Presumido (PJ), y cuánto debe facturar el PJ para empatar.",
     "cp.shortcut": "Comparar CLT y PJ",
     "cp.clt": "CLT (empleado)",

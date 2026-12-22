@@ -1,0 +1,19 @@
+---
+// O que muda em 2027 para o PJ (CBS no lugar de PIS e COFINS): texto comum ao CLT ou PJ e ao regime
+// tributário. As contas das duas páginas ainda são de 2026, e o primeiro item diz isso.
+import { getLocale, t, tList } from "../i18n";
+import "../i18n/clt-pj";
+---
+
+<section class="card y27">
+  <h2 data-t="cp.y27.title">{t("cp.y27.title")}</h2>
+  <ul data-list="cp.y27.items">
+    {tList("cp.y27.items", getLocale()).map((x) => <li>{x}</li>)}
+  </ul>
+</section>
+
+<style>
+  .y27 { margin-top: 16px; }
+  .y27 h2 { margin: 0 0 10px; font-size: 1.0625rem; }
+  .y27 ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.9375rem; }
+</style>

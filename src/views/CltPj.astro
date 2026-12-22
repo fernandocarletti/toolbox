@@ -4,6 +4,7 @@
 import Base from "../layouts/Base.astro";
 import ToolHeader from "../components/ToolHeader.astro";
 import Icon from "../components/Icon.astro";
+import Pj2027 from "../components/Pj2027.astro";
 import ResultBar from "../components/ResultBar.astro";
 import { getLocale, setBuildLocale, t, tag, tList, type Locale } from "../i18n";
 import "../i18n/clt-pj";
@@ -145,6 +146,8 @@ const minWage = new Intl.NumberFormat(tag(lang), { style: "currency", currency: 
       </div>
     </section>
   </div>
+
+  <Pj2027 />
 
   <section class="card missing">
     <h2 {...T("cp.missing.title")}>{t("cp.missing.title")}</h2>
