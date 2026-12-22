@@ -13,8 +13,8 @@
 //   férias vencidas; sem multa nem saque; aviso não cumprido pode ser descontado (art. 487 §2º).
 // - Justa causa: saldo e férias vencidas; perde 13º e férias proporcionais.
 // - Férias vencidas fora do prazo de concessão pagas em dobro (art. 137).
-// - Impostos: INSS e IRRF no saldo de salário (tabela mensal) e no 13º (separado, só deduções
-//   legais); férias indenizadas + 1/3 e aviso indenizado sem INSS nem IRRF.
+// - Impostos: INSS e IRRF no saldo de salário (tabela mensal) e no 13º (separado, melhor entre
+//   deduções legais e desconto simplificado); férias indenizadas + 1/3 e aviso indenizado sem INSS nem IRRF.
 // - FGTS: 8% sobre saldo, aviso indenizado e 13º (não sobre férias indenizadas); a multa incide
 //   sobre o saldo da conta mais esses depósitos.
 import { CURRENT, monthly, type Tables } from "../payroll";
